@@ -57,7 +57,7 @@ export default function TopicUI({
         {/* Topic header */}
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-blue-600 flex items-center justify-center flex-shrink-0">
+            <div /* 2 Dec 2026: new design */ className="w-12 h-12 rounded-2xl bg-ink flex items-center justify-center flex-shrink-0">
               <Hash className="w-6 h-6 text-white" aria-hidden="true" />
             </div>
             <div className="min-w-0">

@@ -40,7 +40,7 @@ function SkeletonCircle({
 function PageHeaderSkeleton() {
   return (
     <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-      <div className="bg-gradient-to-br from-indigo-600 via-violet-600 to-blue-600 p-6 sm:p-8">
+      <div /* 2 Dec 2026: new design */ className="night-sky p-6 sm:p-8">
         <SkeletonBox className="h-6 w-40 bg-white/25" />
         <SkeletonBox className="mt-5 h-10 w-72 bg-white/25" />
         <SkeletonBox className="mt-4 h-4 w-full max-w-xl bg-white/20" />
@@ -310,7 +310,7 @@ function ProfileSkeleton() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
       <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-        <div className="h-40 bg-gradient-to-br from-indigo-600 via-violet-600 to-blue-600" />
+        <div /* 2 Dec 2026: new design */ className="h-40 bg-ink" />
 
         <div className="-mt-12 px-6 pb-6">
           <SkeletonCircle className="h-24 w-24 ring-4 ring-white" />

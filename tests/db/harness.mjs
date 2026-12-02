@@ -24,13 +24,17 @@ export const MIGRATIONS = [
   '20261110000000_academicorbit_rename.sql',
   // 14 Nov 2026: edit, delete for me / everyone, pin
   '20261114000000_message_actions.sql',
+  // 2 Dec 2026: public pages, new Terms date, post type check
+  '20261116000000_public_pages.sql',
 ];
 
 const SETUP = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth; create schema storage; create schema extensions; create schema test; create schema vault;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb, created_at timestamptz default now());
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb, created_at timestamptz default now(),
+    -- 2 Dec 2026: as in Supabase (banned and deleted accounts get no public page)
+    banned_until timestamptz, deleted_at timestamptz);
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, owner_id text, created_at timestamptz default now());
   alter table storage.objects enable row level security;

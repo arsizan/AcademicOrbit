@@ -368,7 +368,8 @@ function getInitials(name: string) {
 }
 
 function colorFromString(s: string) {
-  const palette = ["#4f46e5", "#7c3aed", "#0e7490", "#047857", "#dc2626", "#b45309"];
+  // 2 Dec 2026: new design (the brand's avatar colours; white initials read at 5:1 or more)
+  const palette = ["#1d3fa8", "#16224a", "#0e7490", "#047857", "#8a3566", "#a64b08"];
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return palette[Math.abs(hash) % palette.length];
@@ -644,7 +645,7 @@ if (loading) {
             </div>
 
             {/* Tip card */}
-            <div className="bg-gradient-to-br from-indigo-50 via-blue-50 to-indigo-50 rounded-2xl border border-indigo-100 p-4">
+            <div /* 2 Dec 2026: new design */ className="bg-accent rounded-2xl border border-indigo-100 p-4">
               <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-widest mb-2 flex items-center gap-1">
                 <Sparkles className="w-3 h-3" /> Workspace Tip
               </p>
@@ -732,7 +733,8 @@ if (loading) {
                     <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-700"
-                        style={{ width: `${progress}%`, background: "linear-gradient(90deg, #4f46e5, #3b82f6)" }}
+                        // 2 Dec 2026: new design (brand blue)
+                        style={{ width: `${progress}%`, background: "#1d3fa8" }}
                       />
                     </div>
                   </div>
@@ -1280,7 +1282,7 @@ if (loading) {
                     </div>
 
                     {isPersonal ? (
-                      <div className="m-5 p-5 rounded-2xl border border-indigo-100" style={{ background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)" }}>
+                      <div /* 2 Dec 2026: new design */ className="m-5 p-5 rounded-2xl border border-indigo-100 bg-accent">
                         <div className="flex items-start gap-3">
                           <Lock className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
                           <div className="flex-1">

@@ -63,6 +63,11 @@ syncingMetrics: boolean;
   downloadingData?: boolean;
   deletingAccount?: boolean;
   handleDownloadData?: () => void;
+  // 2 Dec 2026: the public page (null: not known, the SQL is not run yet)
+  publicPageUrl?: string;
+  publicPage?: boolean | null;
+  savingPublicPage?: boolean;
+  handleTogglePublicPage?: () => void;
   handleDeleteAccount?: (typedConfirmation: string) => void;
 
   profilePicUrl: string;
@@ -165,6 +170,11 @@ downloadingData = false,
 deletingAccount = false,
 handleDownloadData,
 handleDeleteAccount,
+// 2 Dec 2026: the public page
+publicPageUrl = "",
+publicPage = null,
+savingPublicPage = false,
+handleTogglePublicPage,
 profilePicUrl,
   coverPhotoUrl,
   previewProfileUrl,
@@ -230,7 +240,7 @@ handleProfilePicSelect,
       <AppNav activePage="profile" />
 
       {/* ── Cover ────────────────────────────────────────────────────────── */}
-      <div className="relative h-52 lg:h-60 overflow-hidden bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 group">
+      <div /* 2 Dec 2026: new design */ className="relative h-52 lg:h-60 overflow-hidden bg-ink group">
         {/* Cover photo from Supabase Storage (or the default picture): a plain
             <img> so it does not use Vercel's image-optimization quota. If it
             cannot load, the gradient behind it shows instead of a broken image. */}
@@ -244,7 +254,7 @@ handleProfilePicSelect,
           }}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-indigo-900/60 via-indigo-700/20 to-transparent pointer-events-none" />
+        <div /* 2 Dec 2026: new design */ className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/15 to-transparent pointer-events-none" />
 
         {/* Cover photo controls */}
         {/* 10 Nov 2026: cover buttons moved out from under the profile card.
@@ -312,7 +322,8 @@ handleProfilePicSelect,
               <div className="-mt-20 flex-shrink-0 relative group">
                 <div
                   className="w-24 h-24 lg:w-28 lg:h-28 rounded-2xl border-[5px] border-white shadow-lg overflow-hidden flex items-center justify-center text-white text-2xl font-extrabold"
-                  style={{ backgroundColor: "#4f46e5" }}
+                  // 2 Dec 2026: new design (brand blue)
+                  style={{ backgroundColor: "#1d3fa8" }}
                 >
                   {displayProfile ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -459,7 +470,8 @@ handleProfilePicSelect,
                 className="h-full rounded-full transition-all duration-700"
                 style={{
                   width: `${completionScore}%`,
-                  background: "linear-gradient(90deg, #4f46e5, #3b82f6)",
+                  // 2 Dec 2026: new design (brand blue)
+                  background: "#1d3fa8",
                 }}
               />
             </div>
@@ -917,7 +929,8 @@ handleProfilePicSelect,
             <div
               className="rounded-2xl border border-indigo-100 p-5"
               style={{
-                background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)",
+                // 2 Dec 2026: new design
+                background: "#eff3fc",
               }}
             >
               <div className="flex items-center justify-between mb-3">
@@ -936,6 +949,53 @@ handleProfilePicSelect,
                 <Star className="w-4 h-4" /> Find Mentors
               </a>
             </div>
+
+            {/* 2 Dec 2026: the public page (what people without an account see) */}
+            {publicPage !== null && handleTogglePublicPage && (
+              <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 id="public-page-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-primary" aria-hidden="true" /> Public page
+                    </h2>
+                    <p id="public-page-text" className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      {publicPage
+                        ? "On: people without an account and search engines can see your profile and your public posts. Your email address and private posts are never shown."
+                        : "Off: only signed-in members can see your profile and posts."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={publicPage}
+                    aria-labelledby="public-page-heading"
+                    aria-describedby="public-page-text"
+                    onClick={handleTogglePublicPage}
+                    disabled={savingPublicPage}
+                    className={`relative mt-0.5 inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
+                      publicPage ? "bg-primary" : "bg-slate-300"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        publicPage ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+                {publicPage && publicPageUrl && (
+                  <a
+                    href={publicPageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                  >
+                    See your public page <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            )}
 
             {/* Account section */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">

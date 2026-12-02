@@ -114,7 +114,8 @@ test.describe('Terms, Privacy Policy and consent', () => {
       expect(response.status()).toBe(200);
       await expect(app).toHaveURL(new RegExp(`${path}$`));
       await expect(app.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      await expect(app.getByText('Last updated: 16 October 2026')).toBeVisible();
+      // 2 Dec 2026: new date (the public page)
+      await expect(app.getByText('Last updated: 16 November 2026')).toBeVisible();
       // 9 Nov 2026: AcademicOrbit rename
       await expect(app.getByRole('link', { name: 'help@academicorbit.test' }).first()).toHaveAttribute('href', 'mailto:help@academicorbit.test');
       expect(await accessibilityProblems(app), path).toEqual([]);
@@ -155,7 +156,8 @@ test.describe('Terms, Privacy Policy and consent', () => {
     await app.goto('/network');
     const dialog = app.getByRole('dialog', { name: 'Our Terms and Privacy Policy' });
     await expect(dialog, 'an older version counts as not accepted').toBeVisible();
-    await expect(dialog).toContainText('We updated our Terms of Service and our Privacy Policy on 16 October 2026.');
+    // 2 Dec 2026: new date (the public page)
+    await expect(dialog).toContainText('We updated our Terms of Service and our Privacy Policy on 16 November 2026.');
     // Escape does not dismiss it, and the page behind cannot be reached.
     await app.keyboard.press('Escape');
     await expect(dialog).toBeVisible();

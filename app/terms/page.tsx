@@ -55,6 +55,11 @@ const sections: LegalSection[] = [
           then, write to us.
         </li>
         <li>
+          {/* 2 Dec 2026: the public page */}
+          Posts you publish as &ldquo;Public&rdquo; or &ldquo;Abstract only&rdquo; also appear on your public page,
+          which anyone can read and search engines can list, unless you switch that page off on your profile.
+        </li>
+        <li>
           Only post what you have the right to share. Many publishers do not allow sharing the published version of a
           paper: check your publishing agreement, and upload it as &ldquo;Request required for full paper&rdquo; where
           needed. Files attached to posts (other than such restricted papers) can be opened by anyone who has their

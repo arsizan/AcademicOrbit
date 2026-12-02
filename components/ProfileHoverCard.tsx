@@ -183,7 +183,7 @@ export default function ProfileHoverCard({
             className="absolute inset-x-0 h-[10px] group-data-[side=below]:bottom-full group-data-[side=above]:top-full"
           />
           <div className="flex items-start gap-4">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100">
+            <div /* 2 Dec 2026: new design */ className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
               {profilePicUrl ? (
                 // Avatar from Supabase Storage: a plain <img> so it does not use
                 // Vercel's image-optimization quota.

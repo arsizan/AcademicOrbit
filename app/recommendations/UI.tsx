@@ -85,7 +85,7 @@ export default function RecommendationsUI({
       <AppNav activePage="feed" />
 
       <section className="mx-auto max-w-6xl px-6 py-8">
-        <div className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-8 text-white shadow-xl">
+        <div /* 2 Dec 2026: new design */ className="night-sky overflow-hidden rounded-[2rem] p-8 text-white shadow-xl">
           <div className="max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[0.25em] text-blue-200">
               AI-style collaborator matching
@@ -197,7 +197,7 @@ export default function RecommendationsUI({
                     className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100">
+                      <div /* 2 Dec 2026: new design */ className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
                         {profile.profile_pic_url ? (
                           // Avatar from Supabase Storage: a plain <img> so it does not use
                           // Vercel's image-optimization quota.

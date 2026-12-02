@@ -96,7 +96,7 @@ function ProfileAvatar({
 
   return (
     <div
-      className={`${sizeClass} shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100`}
+      /* 2 Dec 2026: new design */ className={`${sizeClass} shrink-0 overflow-hidden rounded-2xl bg-accent`}
     >
       {profile.profile_pic_url ? (
         // Avatar from Supabase Storage: a plain <img> so it does not use

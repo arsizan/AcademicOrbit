@@ -56,6 +56,9 @@ const [syncingMetrics, setSyncingMetrics] = useState(false);
   const [orcidVerifiedAt, setOrcidVerifiedAt] = useState("");
 
   const [isAdmin, setIsAdmin] = useState(false);
+  // 2 Dec 2026: the public page switch (null until the SQL file adds the column)
+  const [publicPage, setPublicPage] = useState<boolean | null>(null);
+  const [savingPublicPage, setSavingPublicPage] = useState(false);
   const [downloadingData, setDownloadingData] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
@@ -121,6 +124,8 @@ if (profileData) {
   setBio(profileData.bio ?? "");
   setProfilePicUrl(profileData.profile_pic_url ?? "");
   setCoverPhotoUrl(profileData.cover_photo_url ?? "");
+  // 2 Dec 2026: the public page switch
+  setPublicPage(typeof profileData.public_profile === "boolean" ? profileData.public_profile : null);
 
   setOrcidId(profileData.orcid_id ?? "");
   setGoogleScholarUrl(profileData.google_scholar_url ?? "");
@@ -427,6 +432,29 @@ if (profileData) {
   };
 
   // Everything stored about you, as one JSON file (data portability).
+  // 2 Dec 2026: switch the public page on or off (the database decides what
+  // it shows; see supabase/migrations/20261116000000_public_pages.sql).
+  const handleTogglePublicPage = async () => {
+    if (!userId || publicPage === null || savingPublicPage) return;
+    const next = !publicPage;
+    setPublicPage(next);
+    setSavingPublicPage(true);
+    const { error } = await supabase.from("profiles").update({ public_profile: next }).eq("id", userId);
+    setSavingPublicPage(false);
+    if (error) {
+      logDev("PUBLIC PAGE SWITCH ERROR:", error);
+      setPublicPage(!next);
+      notify(friendlyError(error, "Could not change your public page."), "error");
+      return;
+    }
+    notify(
+      next
+        ? "Your public page is on. People without an account can now find your profile and public posts."
+        : "Your public page is off. Only signed-in members can see your profile now.",
+      "success",
+    );
+  };
+
   const handleDownloadData = async () => {
     setDownloadingData(true);
     try {
@@ -533,6 +561,11 @@ isAdmin={isAdmin}
 downloadingData={downloadingData}
 deletingAccount={deletingAccount}
 handleDownloadData={handleDownloadData}
+// 2 Dec 2026: the public page
+publicPage={publicPage}
+publicPageUrl={userId ? `/scholar/${userId}` : ""}
+savingPublicPage={savingPublicPage}
+handleTogglePublicPage={handleTogglePublicPage}
 handleDeleteAccount={handleDeleteAccount}
 handleSyncExternalMetrics={handleSyncExternalMetrics}
 setOrcidId={setOrcidId}

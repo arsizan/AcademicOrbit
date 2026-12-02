@@ -27,7 +27,14 @@ const PUBLIC_PAGES = new Set([
 ]);
 
 function isPublicPage(pathname: string) {
-  return PUBLIC_PAGES.has(pathname) || pathname.startsWith("/auth/");
+  return (
+    PUBLIC_PAGES.has(pathname) ||
+    pathname.startsWith("/auth/") ||
+    // 2 Dec 2026: public pages (a member's page and public posts). The
+    // database decides what is public; the page says "not found" otherwise.
+    pathname.startsWith("/scholar/") ||
+    pathname.startsWith("/post/")
+  );
 }
 
 // Each call to Supabase Auth, and the whole check (which may retry a session

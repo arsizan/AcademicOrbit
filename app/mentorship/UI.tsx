@@ -138,7 +138,7 @@ export default function MentorshipUI({
       <AppNav activePage="researchers" />
 
       <section className="mx-auto max-w-7xl px-6 py-8">
-        <div className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-8 text-white shadow-xl">
+        <div /* 2 Dec 2026: new design */ className="night-sky overflow-hidden rounded-[2rem] p-8 text-white shadow-xl">
           <p className="text-sm font-bold uppercase tracking-[0.25em] text-blue-200">
             Mentorship matching
           </p>

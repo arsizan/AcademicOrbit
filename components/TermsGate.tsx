@@ -151,6 +151,12 @@ export default function TermsGate({ userId }: { userId: string }) {
         {need === "updated" ? (
           <>
             We updated our {termsLinks} on {TERMS_DATE_LABEL}. Please read them and confirm to continue.
+            {/* 2 Dec 2026: what changed (the public page) */}
+            <span className="mt-2 block">
+              New: your profile and the posts you publish as public get a public page that people without an
+              account and search engines can read. Your email address, private posts and restricted papers are
+              never shown, and you can switch the page off on your profile.
+            </span>
           </>
         ) : (
           <>

@@ -129,7 +129,7 @@ export default function ResearchersUI({
                     className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100">
+                      <div /* 2 Dec 2026: new design */ className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
                         {profile.profile_pic_url ? (
                           // Profile photos are user uploads from Supabase Storage.
                           // eslint-disable-next-line @next/next/no-img-element

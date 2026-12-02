@@ -135,12 +135,13 @@ function Avatar({
   url?: string | null;
 }) {
   const colors = [
-    "#4f46e5",
-    "#dc2626",
-    "#7c3aed",
+    // 2 Dec 2026: new design (the brand's avatar colours)
+    "#1d3fa8",
+    "#8a3566",
+    "#16224a",
     "#0e7490",
     "#047857",
-    "#b45309",
+    "#a64b08",
   ];
 
   const safeName = name || "Researcher";

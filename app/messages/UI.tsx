@@ -283,7 +283,8 @@ function getInitials(name: string) {
 }
 
 function colorFromString(s: string) {
-  const palette = ["#4f46e5", "#7c3aed", "#0e7490", "#047857", "#dc2626", "#b45309"];
+  // 2 Dec 2026: new design (the brand's avatar colours; white initials read at 5:1 or more)
+  const palette = ["#1d3fa8", "#16224a", "#0e7490", "#047857", "#8a3566", "#a64b08"];
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return palette[Math.abs(hash) % palette.length];
@@ -374,7 +375,8 @@ function Avatar({
 function GroupTile({
   initial, type, count,
 }: { initial: string; type: ConversationDivision; count?: number }) {
-  const color = type === "collaboration" ? "#7c3aed" : type === "workspace_group" ? "#0e7490" : "#4f46e5";
+  // 2 Dec 2026: new design colours
+  const color = type === "collaboration" ? "#8a3566" : type === "workspace_group" ? "#0e7490" : "#1d3fa8";
   return (
     <div className="relative flex-shrink-0">
       <div

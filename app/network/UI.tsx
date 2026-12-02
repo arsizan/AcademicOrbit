@@ -97,12 +97,13 @@ function getInitials(name: string) {
 
 function colorFromString(value: string) {
   const palette = [
-    "#4f46e5",
-    "#7c3aed",
+    // 2 Dec 2026: new design (the brand's avatar colours)
+    "#1d3fa8",
+    "#16224a",
     "#0e7490",
     "#047857",
-    "#dc2626",
-    "#b45309",
+    "#8a3566",
+    "#a64b08",
   ];
 
   let hash = 0;
@@ -287,7 +288,7 @@ function NetworkCard({
 
   return (
     <article className="group overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-      <div className="h-20 bg-gradient-to-br from-indigo-600 via-violet-600 to-blue-600" />
+      <div /* 2 Dec 2026: new design */ className="h-20 bg-ink bg-[url(/images/default-cover.svg)] bg-cover bg-center" />
 
       <div className="-mt-9 px-5 pb-5">
         <div className="flex items-start justify-between gap-3">
@@ -428,7 +429,7 @@ export default function NetworkUI({
 
       <section className="mx-auto max-w-7xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
         <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-          <div className="relative bg-gradient-to-br from-indigo-600 via-violet-600 to-blue-600 p-6 text-white sm:p-8">
+          <div /* 2 Dec 2026: new design */ className="night-sky relative p-6 text-white sm:p-8">
             <div className="absolute -right-8 top-4 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
             <div className="absolute bottom-0 left-1/2 h-24 w-24 rounded-full bg-white/10 blur-xl" />
 

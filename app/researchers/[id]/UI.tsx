@@ -172,7 +172,7 @@ export default function ResearcherDetailUI({
 
       <section className="mx-auto max-w-6xl px-4 py-8">
         <div className="overflow-hidden rounded-3xl bg-white shadow-sm">
-          <div className="relative h-64 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600">
+          <div /* 2 Dec 2026: new design */ className="relative h-64 bg-ink bg-[url(/images/default-cover.svg)] bg-cover bg-center">
             {profile.cover_photo_url && (
               // Cover photo from Supabase Storage: a plain <img> so it does not use
               // Vercel's image-optimization quota.
@@ -193,7 +193,7 @@ export default function ResearcherDetailUI({
                 {/* 10 Nov 2026: photo drawn above the cover (relative z-10).
                     The cover is a positioned element, so it was painted over
                     the top half of the photo. shrink-0 keeps it square. */}
-                <div className="relative z-10 -mt-20 h-36 w-36 shrink-0 overflow-hidden rounded-3xl border-4 border-white bg-gradient-to-br from-blue-100 to-indigo-100 shadow-lg">
+                <div /* 2 Dec 2026: new design */ className="relative z-10 -mt-20 h-36 w-36 shrink-0 overflow-hidden rounded-3xl border-4 border-white bg-accent shadow-lg">
                   {profile.profile_pic_url ? (
                     // Avatar from Supabase Storage: a plain <img> so it does not use
                     // Vercel's image-optimization quota.

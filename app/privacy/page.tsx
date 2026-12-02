@@ -97,6 +97,17 @@ const sections: LegalSection[] = [
           only by you and, when a request is required, by the people whose request you approve. Private posts are
           visible only to you.
         </li>
+        {/* 2 Dec 2026: the public page */}
+        <li>
+          <strong>Everyone, also without an account (your public page):</strong> your name, photo, cover image,
+          department, position, institution, research area, bio, skills, interests, research links (Google Scholar,
+          ResearchGate, website), your ORCID iD once ORCID confirmed it, your research numbers, and the posts you
+          publish as &ldquo;Public&rdquo; (in full) or &ldquo;Abstract only&rdquo; (title and abstract only). Search
+          engines can list these pages. Your email address, private posts, full texts of abstract-only posts, files,
+          restricted papers, comments, chats and workspaces are never on it. Co-authors who are members are named
+          only if their own public page is on. The page is on unless you switch it off on your profile; it is never
+          shown before you accepted the Privacy Policy of 16 November 2026.
+        </li>
         <li>
           <strong>Anyone with the link:</strong> profile photos, cover images and the files attached to posts (except
           the restricted full papers above) are stored at web addresses that anyone who has the address can open, even
@@ -194,6 +205,11 @@ const sections: LegalSection[] = [
             you added or did here, in one file, with a list of your stored files. Write to us for anything else.
           </li>
           <li><strong>Correct it:</strong> edit your profile at any time.</li>
+          {/* 2 Dec 2026: the public page */}
+          <li>
+            <strong>Hide your public page:</strong> switch it off on your profile. It disappears at once; search
+            engines drop it from their results over the following days or weeks.
+          </li>
           <li>
             <strong>Delete it:</strong> Profile → Delete my account. This cannot be undone. To have a single post,
             comment or message removed, write to us.

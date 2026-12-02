@@ -6,7 +6,9 @@
  * public.current_terms_version() (a new migration); everyone then sees the
  * notice once more. tests/db/phase5.test.mjs checks that the two match.
  */
-export const TERMS_VERSION = "2026-10-16";
+// 2 Dec 2026: the public page (profiles and public posts readable without an
+// account) is described in both documents; members accept them once more.
+export const TERMS_VERSION = "2026-11-16";
 
 /** "16 October 2026", for the pages. */
 export const TERMS_DATE_LABEL = new Date(`${TERMS_VERSION}T00:00:00Z`).toLocaleDateString("en-GB", {
