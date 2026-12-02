@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
-  BookOpen,
   Bookmark,
   ChevronDown,
-  Clock,
   EyeOff,
   Flag,
-  GitBranch,
-  Hash,
   Link2,
   Lock,
   MessageCircle,
   MoreHorizontal,
   Send,
-  Sparkles,
-  UserPlus,
   Users,
   X,
+  // 16 Nov 2026: new design (icon-only actions under a post)
+  Compass,
+  FileLock2,
+  Handshake,
+  Share2,
+  UserRound,
 } from "lucide-react";
 import FileViewerModal, { type ViewerFile } from "@/components/FileViewerModal";
 import ProfileHoverCard from "@/components/ProfileHoverCard";
@@ -46,6 +46,50 @@ type PostListProps = {
   onGoToResearcher: (profileId: string) => void;
   onGoToRecommendations: (postId: string) => void;
 };
+
+// 16 Nov 2026: one icon-only action under a post. `label` is what the button
+// does (read by screen readers, shown on hover); the number next to the icon
+// is announced with it ("Discuss, 3 comments").
+function IconAction({
+  label,
+  count = 0,
+  countLabel = "",
+  onClick,
+  disabled = false,
+  pressed,
+  expanded,
+  className,
+  children,
+}: {
+  label: string;
+  count?: number;
+  countLabel?: string;
+  onClick: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  expanded?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const name = count > 0 && countLabel ? `${label}, ${count} ${countLabel}` : label;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={name}
+      title={name}
+      aria-pressed={pressed}
+      aria-expanded={expanded}
+      className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium tabular-nums transition-colors ${
+        className ?? "text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"
+      }`}
+    >
+      {children}
+      {count > 0 && <span aria-hidden="true">{count}</span>}
+    </button>
+  );
+}
 
 /**
  * Post cards with their menus, comments, request forms, file viewer and the
@@ -90,6 +134,8 @@ export default function PostList({
   const [viewerIndex, setViewerIndex] = useState(0);
   const [openPostMenuId, setOpenPostMenuId] = useState<string | null>(null);
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  // 16 Nov 2026: long post texts start folded ("Show more")
+  const [expandedTexts, setExpandedTexts] = useState<Record<string, boolean>>({});
 
   const [reportingPost, setReportingPost] = useState<Post | null>(null);
   const [reportReason, setReportReason] = useState("spam");
@@ -193,18 +239,30 @@ export default function PostList({
     const menuOpen = openPostMenuId === post.id;
     const commentInputId = `comment-input-${post.id}`;
 
+    // 16 Nov 2026: new design. A post is a flat white sheet: who and when,
+    // the kind of post as a small label, the title in the serif, the text, and
+    // one row of icon-only actions (no words, like other social apps; each
+    // button says what it does to screen readers and on hover).
+    const postText = !isAbstractOnly ? post.content || "" : "";
+    const longText = postText.length > 420 || postText.split("\n").length > 7;
+    const textOpen = !!expandedTexts[post.id];
+    const paperOnRequest =
+      !isOwnPost && post.content_category === "research_paper" && post.full_paper_access_mode === "request_required";
+    const paperStatus = post.paper_access_request_status;
+    const commentCount = post.comments.length;
+
     return (
       <article
         key={post.id}
         id={`post-${post.id}`}
         aria-label={post.title || "Untitled post"}
-        className={`bg-card rounded-2xl border shadow-sm hover:shadow-md transition-shadow overflow-hidden ${
-          isLinked ? "border-primary/40 ring-2 ring-primary/15" : "border-border"
+        className={`bg-card rounded-2xl border transition-colors ${
+          isLinked ? "border-primary/50 ring-2 ring-primary/15" : "border-border"
         }`}
       >
         {/* Header */}
-        <div className="p-5 pb-0 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
+        <div className="px-4 pt-4 sm:px-5 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {/* A mouse shortcut: the name button next to it opens the same
                 profile, so keyboards and screen readers get one stop, not two. */}
             <button
@@ -217,46 +275,31 @@ export default function PostList({
               <Avatar name={authorName} picUrl={post.profiles?.profile_pic_url} />
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <ProfileHoverCard
-                  profileId={post.user_id || ""}
-                  fullName={post.profiles?.full_name || null}
-                  email={post.profiles?.email || null}
-                  department={post.profiles?.department || null}
-                  profilePicUrl={post.profiles?.profile_pic_url || null}
-                  subtitle={
-                    post.content_category === "research_paper"
-                      ? "This researcher published a research paper. View profile for skills, interests, and recent academic activity."
-                      : "View this researcher's academic profile, skills, interests, and recent posts."
-                  }
-                  onViewProfile={onGoToResearcher}
+              <ProfileHoverCard
+                profileId={post.user_id || ""}
+                fullName={post.profiles?.full_name || null}
+                email={post.profiles?.email || null}
+                department={post.profiles?.department || null}
+                profilePicUrl={post.profiles?.profile_pic_url || null}
+                subtitle={
+                  post.content_category === "research_paper"
+                    ? "This researcher published a research paper. View profile for skills, interests, and recent academic activity."
+                    : "View this researcher's academic profile, skills, interests, and recent posts."
+                }
+                onViewProfile={onGoToResearcher}
+              >
+                <button
+                  type="button"
+                  onClick={() => post.user_id && onGoToResearcher(post.user_id)}
+                  className="text-[15px] font-semibold leading-tight text-foreground hover:underline"
                 >
-                  <button
-                    type="button"
-                    onClick={() => post.user_id && onGoToResearcher(post.user_id)}
-                    className="text-sm font-bold text-foreground hover:text-primary transition-colors"
-                  >
-                    {authorName}
-                  </button>
-                </ProfileHoverCard>
-                <TypeBadge postType={post.post_type} />
-                {post.content_category === "research_paper" && (
-                  <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded-full uppercase tracking-wide">
-                    Research Paper
-                  </span>
-                )}
-              </div>
-              {authorDept && <p className="text-xs text-muted-foreground mt-0.5 truncate">{authorDept}</p>}
-              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                <Clock className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
-                <span className="text-xs text-muted-foreground">{formatPostTime(post.created_at)}</span>
-                {post.doi && (
-                  <>
-                    <span className="text-muted-foreground/50" aria-hidden="true">·</span>
-                    <span className="text-xs font-mono text-muted-foreground">DOI: {post.doi}</span>
-                  </>
-                )}
-              </div>
+                  {authorName}
+                </button>
+              </ProfileHoverCard>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {authorDept ? `${authorDept} · ` : ""}
+                {formatPostTime(post.created_at)}
+              </p>
             </div>
           </div>
 
@@ -271,12 +314,12 @@ export default function PostList({
                 menuTriggerRef.current = e.currentTarget;
                 setOpenPostMenuId((cur) => (cur === post.id ? null : post.id));
               }}
-              className="p-2 hover:bg-muted rounded-xl transition-colors text-muted-foreground hover:text-foreground"
+              className="p-2 hover:bg-muted rounded-full transition-colors text-muted-foreground hover:text-foreground"
               aria-label="Post options"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
             >
-              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+              <MoreHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
             </button>
             {menuOpen && (
               <div
@@ -291,13 +334,13 @@ export default function PostList({
                 }}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={handleMenuKeyDown}
-                className="absolute right-0 top-full mt-1 z-20 w-52 bg-card border border-border rounded-xl shadow-xl overflow-hidden focus:outline-none"
+                className="absolute right-0 top-full mt-1 z-20 w-52 bg-card border border-border rounded-xl shadow-xl overflow-hidden py-1 focus:outline-none"
               >
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => { focusMenuButton(); setOpenPostMenuId(null); handleCopyPostLink(post); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted focus:bg-muted focus:outline-none transition-colors"
                 >
                   <Link2 className="w-4 h-4 text-muted-foreground" aria-hidden="true" /> Copy post link
                 </button>
@@ -305,9 +348,9 @@ export default function PostList({
                   type="button"
                   role="menuitem"
                   onClick={() => { onGoToRecommendations(post.id); setOpenPostMenuId(null); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted focus:bg-muted focus:outline-none transition-colors"
                 >
-                  <Sparkles className="w-4 h-4 text-muted-foreground" aria-hidden="true" /> Similar research
+                  <Compass className="w-4 h-4 text-muted-foreground" aria-hidden="true" /> Similar research
                 </button>
                 {!isOwnPost && (
                   <>
@@ -315,7 +358,7 @@ export default function PostList({
                       type="button"
                       role="menuitem"
                       onClick={() => { focusMenuButton(); setOpenPostMenuId(null); handleHidePost(post); }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted focus:bg-muted focus:outline-none transition-colors"
                     >
                       <EyeOff className="w-4 h-4 text-muted-foreground" aria-hidden="true" /> Hide from feed
                     </button>
@@ -328,7 +371,7 @@ export default function PostList({
                         setReportDetails("");
                         setOpenPostMenuId(null);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-700 hover:bg-red-50 focus:bg-red-50 focus:outline-none transition-colors"
                     >
                       <Flag className="w-4 h-4" aria-hidden="true" /> Report post
                     </button>
@@ -339,49 +382,61 @@ export default function PostList({
           </div>
         </div>
 
-        {/* Co-authors strip */}
-        {post.authors.length > 0 && (
-          <div className="px-5 pt-3 flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Co-authors:</span>
-            {post.authors.map((author) => (
-              <span
-                key={author.id}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground bg-muted/60 px-2 py-0.5 rounded-full border border-border"
-              >
-                <Avatar name={getAuthorName(author)} picUrl={author.profile?.profile_pic_url} size="xs" />
-                {getAuthorName(author)}
-              </span>
-            ))}
+        {/* Kind of post, title, co-authors, text */}
+        <div className="px-4 pb-3 pt-3.5 sm:px-5">
+          <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <TypeBadge postType={post.post_type} />
+            {post.doi && (
+              <span className="font-mono text-[11px] text-muted-foreground">DOI: {post.doi}</span>
+            )}
           </div>
-        )}
 
-        {/* Title + content/abstract */}
-        <div className="px-5 py-4">
-          <h2 className="text-[15px] font-bold text-foreground mb-2.5 leading-snug">
+          <h2 className="font-serif text-[21px] font-semibold leading-snug tracking-tight text-foreground">
             {post.title || "Untitled post"}
           </h2>
 
-          {isAbstractOnly && post.abstract && (
-            <div className="mb-3 p-3 rounded-xl bg-indigo-50/50 border border-indigo-100">
-              <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-widest mb-1">Abstract</p>
-              <p className="text-sm text-indigo-900 leading-relaxed">{post.abstract}</p>
+          {post.authors.length > 0 && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-muted-foreground">
+              <Users className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+              <span>Co-authors:</span>
+              <span className="text-foreground">
+                {post.authors.map((author) => getAuthorName(author)).join(", ")}
+              </span>
+            </p>
+          )}
+
+          {post.abstract && (
+            <div className="mt-3 border-l-2 border-orbit pl-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Abstract</p>
+              <p className="mt-1 text-[15px] leading-relaxed text-foreground">{post.abstract}</p>
             </div>
           )}
 
-          {!isAbstractOnly && post.abstract && (
-            <div className="mb-3 p-3 rounded-xl bg-muted/40 border border-border">
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Abstract</p>
-              <p className="text-sm text-foreground leading-relaxed">{post.abstract}</p>
-            </div>
-          )}
-
-          {post.content && !isAbstractOnly && (
-            <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{post.content}</p>
+          {postText && (
+            <>
+              <p
+                className={`mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground ${
+                  longText && !textOpen ? "line-clamp-6" : ""
+                }`}
+              >
+                {postText}
+              </p>
+              {longText && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedTexts((current) => ({ ...current, [post.id]: !current[post.id] }))}
+                  aria-expanded={textOpen}
+                  className="mt-1 text-sm font-semibold text-primary hover:underline"
+                >
+                  {textOpen ? "Show less" : "Show more"}
+                </button>
+              )}
+            </>
           )}
 
           {/* Tags open the topic page */}
           {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-3">
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
               {tags.map((tag) => {
                 const isActive = Boolean(activeTag) && tag.toLowerCase() === activeTag.toLowerCase();
                 return (
@@ -389,13 +444,13 @@ export default function PostList({
                     key={tag}
                     href={`/topic?tag=${encodeURIComponent(tag)}`}
                     aria-current={isActive ? "page" : undefined}
-                    className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors ${
+                    className={`text-[13px] font-medium transition-colors ${
                       isActive
-                        ? "text-white bg-primary border-primary"
-                        : "text-indigo-600 bg-indigo-50 border-indigo-100 hover:bg-indigo-100"
+                        ? "rounded-md bg-primary px-1.5 text-white"
+                        : "text-primary hover:underline"
                     }`}
                   >
-                    <Hash className="w-2.5 h-2.5" aria-hidden="true" />
+                    <span aria-hidden="true">#</span>
                     {tag}
                   </a>
                 );
@@ -417,119 +472,111 @@ export default function PostList({
           )}
         </div>
 
-        {/* Stats bar */}
-        <div className="mx-5 py-2.5 border-t border-b border-border flex items-center justify-between text-xs text-muted-foreground">
-          <div className="flex items-center gap-4 flex-wrap">
-            <span className="flex items-center gap-1.5">
-              <Bookmark className="w-3 h-3" aria-hidden="true" />
-              {post.save_count} saves
-            </span>
-            <button
-              type="button"
-              onClick={() => toggleComments(post.id)}
-              aria-expanded={commentsOpen}
-              className="flex items-center gap-1.5 hover:text-primary transition-colors"
-            >
-              <MessageCircle className="w-3 h-3" aria-hidden="true" />
-              {post.comments.length} discussions
-            </button>
-            <span className="flex items-center gap-1.5">
-              <Users className="w-3 h-3" aria-hidden="true" />
-              {post.request_count} collaborators
-            </span>
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="px-4 py-1.5 grid grid-cols-2 sm:grid-cols-4 gap-0.5">
-          <button
-            type="button"
+        {/* Actions: icons only. The number next to an icon is the count. */}
+        <div className="flex items-center gap-0.5 border-t border-border px-2 py-1 sm:px-3">
+          <IconAction
+            label={post.is_saved ? "Remove from saved" : "Save post"}
+            count={post.save_count}
+            countLabel="saved"
             onClick={() => handleToggleSave(post)}
             disabled={savingPostId === post.id}
-            aria-pressed={post.is_saved}
-            className={`flex items-center justify-center gap-2 px-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              post.is_saved
-                ? "text-primary bg-accent"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            } disabled:opacity-50`}
+            pressed={post.is_saved}
+            className={post.is_saved ? "text-orbit-ink hover:bg-orbit-soft" : undefined}
           >
-            <Bookmark className={`w-4 h-4 ${post.is_saved ? "fill-current" : ""}`} aria-hidden="true" />
-            {post.is_saved ? "Saved" : "Save"}
-          </button>
+            <Bookmark className={`h-[18px] w-[18px] ${post.is_saved ? "fill-current" : ""}`} aria-hidden="true" />
+          </IconAction>
 
-          <button
-            type="button"
+          <IconAction
+            label="Discuss"
+            count={commentCount}
+            countLabel={commentCount === 1 ? "comment" : "comments"}
             onClick={() => toggleComments(post.id)}
-            aria-expanded={commentsOpen}
-            className={`flex items-center justify-center gap-2 px-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              commentsOpen ? "text-primary bg-accent" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
+            expanded={commentsOpen}
+            className={commentsOpen ? "bg-accent text-primary" : undefined}
           >
-            <MessageCircle className="w-4 h-4" aria-hidden="true" /> Discuss
-          </button>
+            <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+          </IconAction>
 
-          {!isOwnPost && (
-            <button
-              type="button"
+          {isOwnPost ? (
+            post.request_count > 0 && (
+              <span
+                className="inline-flex h-9 items-center gap-1.5 px-2.5 text-[13px] font-medium tabular-nums text-muted-foreground"
+                title="Collaboration requests"
+              >
+                <Handshake className="h-[18px] w-[18px]" aria-hidden="true" />
+                <span className="sr-only">Collaboration requests:</span>
+                {post.request_count}
+              </span>
+            )
+          ) : (
+            <IconAction
+              label={post.has_requested ? "Collaboration requested" : "Ask to collaborate"}
+              count={post.request_count}
+              countLabel={post.request_count === 1 ? "request" : "requests"}
               onClick={() => setOpenRequestPostId((cur) => (cur === post.id ? null : post.id))}
               disabled={post.has_requested}
-              aria-expanded={openRequestPostId === post.id}
-              className={`flex items-center justify-center gap-2 px-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              expanded={openRequestPostId === post.id}
+              className={
                 post.has_requested
-                  ? "text-emerald-600 bg-emerald-50 cursor-not-allowed"
+                  ? "text-emerald-700 cursor-not-allowed"
                   : openRequestPostId === post.id
-                    ? "text-primary bg-accent"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+                    ? "bg-accent text-primary"
+                    : undefined
+              }
             >
-              <GitBranch className="w-4 h-4" aria-hidden="true" />
-              {post.has_requested ? "Requested" : "Collaborate"}
-            </button>
+              <Handshake className="h-[18px] w-[18px]" aria-hidden="true" />
+            </IconAction>
           )}
 
-          {!isOwnPost && post.content_category === "research_paper" && post.full_paper_access_mode === "request_required" && (
-            <button
-              type="button"
+          {paperOnRequest && (
+            <IconAction
+              label={
+                paperStatus === "approved"
+                  ? "Full paper: access granted"
+                  : paperStatus === "pending"
+                    ? "Full paper: request pending"
+                    : paperStatus === "rejected"
+                      ? "Full paper: request declined"
+                      : "Request the full paper"
+              }
               onClick={() => setOpenPaperAccessPostId((cur) => (cur === post.id ? null : post.id))}
-              disabled={Boolean(post.paper_access_request_status)}
-              aria-expanded={openPaperAccessPostId === post.id}
-              className={`flex items-center justify-center gap-2 px-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                post.paper_access_request_status === "approved"
-                  ? "text-emerald-600 bg-emerald-50"
-                  : post.paper_access_request_status === "pending"
-                    ? "text-amber-600 bg-amber-50"
-                    : post.paper_access_request_status === "rejected"
-                      ? "text-red-600 bg-red-50"
+              disabled={Boolean(paperStatus)}
+              expanded={openPaperAccessPostId === post.id}
+              className={
+                paperStatus === "approved"
+                  ? "text-emerald-700"
+                  : paperStatus === "pending"
+                    ? "text-orbit-ink"
+                    : paperStatus === "rejected"
+                      ? "text-red-700"
                       : openPaperAccessPostId === post.id
-                        ? "text-primary bg-accent"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+                        ? "bg-accent text-primary"
+                        : undefined
+              }
             >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              {post.paper_access_request_status === "approved"
-                ? "Granted"
-                : post.paper_access_request_status === "pending"
-                  ? "Pending"
-                  : post.paper_access_request_status === "rejected"
-                    ? "Rejected"
-                    : "Request Paper"}
-            </button>
+              <FileLock2 className="h-[18px] w-[18px]" aria-hidden="true" />
+            </IconAction>
           )}
 
-          {!isOwnPost && !(post.content_category === "research_paper" && post.full_paper_access_mode === "request_required") && (
-            <button
-              type="button"
+          <span className="flex-1" />
+
+          {!isOwnPost && (
+            <IconAction
+              label={`View ${authorName}'s profile`}
               onClick={() => post.user_id && onGoToResearcher(post.user_id)}
-              className="flex items-center justify-center gap-2 px-2 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-all"
             >
-              <UserPlus className="w-4 h-4" aria-hidden="true" /> Profile
-            </button>
+              <UserRound className="h-[18px] w-[18px]" aria-hidden="true" />
+            </IconAction>
           )}
+
+          <IconAction label="Copy link to this post" onClick={() => handleCopyPostLink(post)}>
+            <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
+          </IconAction>
         </div>
 
         {/* Collaboration request drawer */}
         {openRequestPostId === post.id && (
-          <div className="mx-4 mb-3 p-4 rounded-xl border border-primary/20 bg-accent/40 space-y-2">
+          <div className="mx-4 mb-3 mt-1 p-4 rounded-xl border border-primary/20 bg-accent/60 space-y-2 sm:mx-5">
             <label htmlFor={`collab-message-${post.id}`} className="block text-xs font-bold text-foreground">
               Send a collaboration message
             </label>
@@ -564,7 +611,7 @@ export default function PostList({
 
         {/* Paper access drawer */}
         {openPaperAccessPostId === post.id && (
-          <div className="mx-4 mb-3 p-4 rounded-xl border border-amber-200 bg-amber-50/60 space-y-2">
+          <div className="mx-4 mb-3 mt-1 p-4 rounded-xl border border-amber-200 bg-orbit-soft space-y-2 sm:mx-5">
             <label
               htmlFor={`paper-access-reason-${post.id}`}
               className="text-xs font-bold text-amber-900 flex items-center gap-1.5"
@@ -591,7 +638,8 @@ export default function PostList({
                 type="button"
                 onClick={() => handleRequestFullPaperAccess(post)}
                 disabled={paperAccessRequestingPostId === post.id}
-                className="px-4 py-1.5 text-xs font-bold rounded-lg bg-amber-500 text-white hover:bg-amber-600 transition-colors disabled:opacity-40 flex items-center gap-1.5"
+                // 16 Nov 2026: darker amber (white text reads at 5.8:1)
+                className="px-4 py-1.5 text-xs font-bold rounded-lg bg-orbit-ink text-white hover:opacity-90 transition-opacity disabled:opacity-40 flex items-center gap-1.5"
               >
                 <Send className="w-3 h-3" aria-hidden="true" />
                 {paperAccessRequestingPostId === post.id ? "Sending…" : "Request Access"}
@@ -602,8 +650,8 @@ export default function PostList({
 
         {/* Comments */}
         {commentsOpen && (
-          <div className="border-t border-border bg-muted/30">
-            <div className="px-5 py-4 space-y-3">
+          <div className="border-t border-border bg-muted/40 rounded-b-2xl">
+            <div className="px-4 py-4 space-y-3 sm:px-5">
               {post.comments.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-2">No discussions yet. Be the first to comment.</p>
               ) : (
@@ -612,9 +660,9 @@ export default function PostList({
                   return (
                     <div key={c.id} className="flex items-start gap-3">
                       <Avatar name={cname} picUrl={c.profiles?.profile_pic_url} size="sm" />
-                      <div className="flex-1 bg-card rounded-2xl rounded-tl-sm px-4 py-3 border border-border">
+                      <div className="flex-1 min-w-0 bg-card rounded-2xl rounded-tl-sm px-4 py-2.5 border border-border">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span className="text-xs font-bold text-foreground">{cname}</span>
+                          <span className="text-[13px] font-semibold text-foreground">{cname}</span>
                           <span className="text-[10px] text-muted-foreground">{formatPostTime(c.created_at)}</span>
                         </div>
                         <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">{c.comment_text}</p>
@@ -643,13 +691,13 @@ export default function PostList({
                       }
                     }}
                     placeholder="Add a discussion comment…"
-                    className="flex-1 px-4 py-2.5 text-sm bg-card rounded-2xl border border-border focus:border-primary focus:outline-none transition-all"
+                    className="flex-1 min-w-0 px-4 py-2.5 text-sm bg-card rounded-full border border-border focus:border-primary focus:outline-none transition-all"
                   />
                   <button
                     type="button"
                     disabled={commentingPostId === post.id || !(commentDrafts[post.id] || "").trim()}
                     onClick={() => handleCreateComment(post.id)}
-                    className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-colors disabled:opacity-40"
+                    className="w-10 h-10 flex-shrink-0 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-colors disabled:opacity-40"
                     aria-label="Post comment"
                   >
                     <Send className="w-4 h-4" aria-hidden="true" />

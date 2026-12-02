@@ -13,54 +13,111 @@ import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
  * instead of Google Fonts (audit RG-33): no render-blocking request to another
  * server, nothing sent to Google, and builds work without internet.
  *
- * They are variable fonts: one file covers every weight from 200 to 800.
- * Plus Jakarta Sans is split by alphabet the way Google Fonts does it. The
- * Latin file (regular and italic) is preloaded because every page needs it.
- * The Latin Extended and Vietnamese files are only downloaded when a page
- * contains such letters (names like "Łukasz" or "Nguyễn"). globals.css lists
- * them before the Latin font; their character ranges leave out a-z, A-Z,
- * digits and punctuation, so ordinary text never triggers those downloads.
+ * 16 Nov 2026: new design. Inter (the interface) and Newsreader (a serif, for
+ * headlines and post titles) replace Plus Jakarta Sans.
+ *
+ * They are variable fonts: one file covers every weight. Both are split by
+ * alphabet the way Google Fonts does it. Only Inter's Latin file is preloaded
+ * (every page needs it); Newsreader is downloaded when a page shows a serif
+ * headline, and its italic only where a page uses it (the home and sign-in
+ * pages). The Latin Extended and Vietnamese files are only downloaded when a
+ * page contains such letters (names like "Łukasz" or "Nguyễn"). globals.css
+ * lists them before the Latin font; their character ranges leave out a-z,
+ * A-Z, digits and punctuation, so ordinary text never triggers those
+ * downloads. Inter has no separate italic file: its italic is a slanted
+ * roman, which browsers draw from the regular file.
  *
  * next/font only accepts written-out values in these calls (no constants),
  * so the character ranges are repeated.
  */
-const jakarta = localFont({
-  src: [
-    { path: "./fonts/plus-jakarta-sans-latin-wght-normal.woff2", weight: "200 800", style: "normal" },
-    { path: "./fonts/plus-jakarta-sans-latin-wght-italic.woff2", weight: "200 800", style: "italic" },
-  ],
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
+  weight: "100 900",
+  style: "normal",
   display: "swap",
-  variable: "--font-jakarta",
+  variable: "--font-inter",
   declarations: [
     { prop: "unicode-range", value: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD" },
   ],
 });
 
-const jakartaLatinExt = localFont({
-  src: [
-    { path: "./fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2", weight: "200 800", style: "normal" },
-    { path: "./fonts/plus-jakarta-sans-latin-ext-wght-italic.woff2", weight: "200 800", style: "italic" },
-  ],
+const interLatinExt = localFont({
+  src: "./fonts/inter-latin-ext-wght-normal.woff2",
+  weight: "100 900",
+  style: "normal",
   display: "swap",
   preload: false,
   adjustFontFallback: false,
-  variable: "--font-jakarta-latin-ext",
+  variable: "--font-inter-latin-ext",
   declarations: [
     { prop: "unicode-range", value: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF" },
   ],
 });
 
-const jakartaVietnamese = localFont({
-  src: [
-    { path: "./fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2", weight: "200 800", style: "normal" },
-    { path: "./fonts/plus-jakarta-sans-vietnamese-wght-italic.woff2", weight: "200 800", style: "italic" },
-  ],
+const interVietnamese = localFont({
+  src: "./fonts/inter-vietnamese-wght-normal.woff2",
+  weight: "100 900",
+  style: "normal",
   display: "swap",
   preload: false,
   adjustFontFallback: false,
-  variable: "--font-jakarta-vietnamese",
+  variable: "--font-inter-vietnamese",
   declarations: [
     { prop: "unicode-range", value: "U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB" },
+  ],
+});
+
+// Headlines, page titles and post titles.
+const newsreader = localFont({
+  src: "./fonts/newsreader-latin-wght-normal.woff2",
+  weight: "200 800",
+  style: "normal",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: "Times New Roman",
+  variable: "--font-newsreader",
+  declarations: [
+    { prop: "unicode-range", value: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD" },
+  ],
+});
+
+const newsreaderLatinExt = localFont({
+  src: "./fonts/newsreader-latin-ext-wght-normal.woff2",
+  weight: "200 800",
+  style: "normal",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-newsreader-latin-ext",
+  declarations: [
+    { prop: "unicode-range", value: "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF" },
+  ],
+});
+
+const newsreaderVietnamese = localFont({
+  src: "./fonts/newsreader-vietnamese-wght-normal.woff2",
+  weight: "200 800",
+  style: "normal",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-newsreader-vietnamese",
+  declarations: [
+    { prop: "unicode-range", value: "U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB" },
+  ],
+});
+
+// The italic accent words in headlines (class "serif-italic" in globals.css).
+const newsreaderItalic = localFont({
+  src: "./fonts/newsreader-latin-wght-italic.woff2",
+  weight: "200 800",
+  style: "italic",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-newsreader-italic",
+  declarations: [
+    { prop: "unicode-range", value: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD" },
   ],
 });
 
@@ -79,9 +136,13 @@ const jetbrainsMono = localFont({
 });
 
 const fontVariables = [
-  jakarta.variable,
-  jakartaLatinExt.variable,
-  jakartaVietnamese.variable,
+  inter.variable,
+  interLatinExt.variable,
+  interVietnamese.variable,
+  newsreader.variable,
+  newsreaderLatinExt.variable,
+  newsreaderVietnamese.variable,
+  newsreaderItalic.variable,
   jetbrainsMono.variable,
 ].join(" ");
 

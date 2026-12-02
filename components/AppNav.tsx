@@ -7,20 +7,26 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import NotificationBell from "@/components/NotificationBell";
-import BrandLogo from "@/components/BrandLogo";
+// 16 Nov 2026: new design (the logo is an SVG now; the name has its own piece)
+import BrandLogo, { BrandName } from "@/components/BrandLogo";
 import TermsGate from "@/components/TermsGate";
 import {
   Search,
   Home,
-  Sparkles,
   Users,
   UserPlus,
   MessageSquare,
   User,
-  GitBranch,
   // 10 Nov 2026: Menu button
   Grip,
   X,
+  // 16 Nov 2026: new design (tab icons and the account menu)
+  Compass,
+  Orbit,
+  ChevronDown,
+  LogOut,
+  FolderKanban,
+  GraduationCap,
 } from "lucide-react";
 import { logDev } from "@/lib/log";
 
@@ -60,6 +66,11 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
   const [userId, setUserId] = useState("");
   const [profilePicUrl, setProfilePicUrl] = useState<string | null>(null);
   const [userInitials, setUserInitials] = useState("U");
+  // 16 Nov 2026: the account menu (photo at the right of the bar)
+  const [userName, setUserName] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [searchText, setSearchText] = useState("");
@@ -138,6 +149,7 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
     if (profile) {
       setProfilePicUrl(profile.profile_pic_url);
       if (profile.full_name) {
+        setUserName(String(profile.full_name).trim()); // 16 Nov 2026: account menu
         const parts = String(profile.full_name).trim().split(/\s+/);
         const initials = (parts[0]?.[0] || "") + (parts[1]?.[0] || "");
         setUserInitials(initials.toUpperCase() || "U");
@@ -337,6 +349,49 @@ useEffect(() => {
     };
   }, [menuOpen]);
 
+  // 16 Nov 2026: the account menu closes with Escape (focus back on its
+  // button) and with a press anywhere outside it.
+  useEffect(() => {
+    if (!accountOpen) return;
+    accountMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setAccountOpen(false);
+      accountButtonRef.current?.focus();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (accountMenuRef.current?.contains(target) || accountButtonRef.current?.contains(target)) return;
+      setAccountOpen(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [accountOpen]);
+
+  // Up / Down / Home / End move between the account menu's items.
+  const moveInAccountMenu = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+    );
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    let next = -1;
+    if (event.key === "ArrowDown") next = (index + 1) % items.length;
+    else if (event.key === "ArrowUp") next = (index - 1 + items.length) % items.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+    else if (event.key === "Tab") setAccountOpen(false);
+    if (next < 0) return;
+    event.preventDefault();
+    items[next].focus();
+  };
+
   const handleGlobalSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
     const value = searchText.trim();
@@ -353,13 +408,16 @@ useEffect(() => {
   const nav: {
     id: ActivePage;
     label: string;
+    // 16 Nov 2026: the name in the phone's bottom bar, when the full one does not fit
+    shortLabel?: string;
     icon: typeof Home;
     badge?: number;
   }[] = [
+    // 16 Nov 2026: new icons (a compass for Discover, an orbit for Network)
     { id: "feed", label: "Feed", icon: Home },
-    { id: "discover", label: "Discover", icon: Sparkles },
-    { id: "researchers", label: "Researchers", icon: Users },
-    { id: "network", label: "Network", icon: GitBranch },
+    { id: "discover", label: "Discover", icon: Compass },
+    { id: "researchers", label: "Researchers", shortLabel: "People", icon: Users },
+    { id: "network", label: "Network", icon: Orbit },
     {
       id: "requests",
       label: "Requests",
@@ -381,11 +439,18 @@ useEffect(() => {
   const badgeText = (id: ActivePage, count: number) =>
     `, ${count} ${id === "messages" ? "unread" : "pending"}`;
 
+  const accountItem =
+    "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-muted focus:bg-muted focus:outline-none";
+
   return (
     <>
-      <nav aria-label="Main" className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-border shadow-sm">
+      {/* 16 Nov 2026: new design. One white bar: the logo and search at the
+          left, the pages as tabs in the middle (the open page has an amber
+          bar under it, like the logo's ring), alerts and the account menu at
+          the right. Still 60 px high: other pages count on that. */}
+      <nav aria-label="Main" className="sticky top-0 z-50 border-b border-border bg-card">
         <div
-          className="max-w-[1440px] mx-auto px-4 lg:px-6 flex items-center gap-3 lg:gap-4"
+          className="mx-auto flex max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:px-6"
           style={{ height: 60 }}
         >
           {/* Logo. A link (not a button) so it can be opened in a new tab; the
@@ -394,23 +459,19 @@ useEffect(() => {
             href="/feed"
             // 9 Nov 2026: AcademicOrbit rename
             aria-label="AcademicOrbit home"
-            className="flex items-center gap-2.5 flex-shrink-0"
+            className="flex flex-shrink-0 items-center gap-2"
           >
-            <BrandLogo size={36} className="h-9 w-9" eager />
-
-            <span className="font-extrabold text-lg tracking-tight text-foreground hidden sm:block">
-              {/* 9 Nov 2026: AcademicOrbit rename */}
-              Academic<span className="text-primary">Orbit</span>
-            </span>
+            <BrandLogo size={34} />
+            <BrandName className="hidden text-[19px] leading-none sm:block lg:hidden xl:block" />
           </Link>
 
           {/* Search */}
           <form
             role="search"
             onSubmit={handleGlobalSearch}
-            className="flex-1 max-w-sm relative"
+            className="relative min-w-0 flex-1 sm:max-w-sm lg:max-w-[240px] xl:max-w-[280px]"
           >
-            <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               aria-label="Search researchers and papers"
@@ -418,42 +479,48 @@ useEffect(() => {
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Search researchers, papers…"
-              className="w-full pl-9 pr-4 py-2 text-sm bg-muted rounded-xl border border-transparent focus:border-primary focus:bg-white focus:outline-none transition-all"
+              className="w-full rounded-full border border-transparent bg-muted py-2 pl-10 pr-4 text-sm transition-colors placeholder:text-muted-foreground focus:border-primary focus:bg-card focus:outline-none"
             />
           </form>
 
-          {/* Nav links (desktop) */}
-          <div className="hidden lg:flex items-center gap-0.5 ml-1">
-            {nav.map(({ id, label, icon: Icon, badge }) => {
-              const active = activePage === id;
-              return (
-                <Link
-                  key={id}
-                  href={routeFor(id)}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold tracking-wide transition-all ${
-                    active
-                      ? "text-primary bg-accent"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                  }`}
-                >
-                  <Icon aria-hidden="true" className="w-5 h-5" />
-                  {label}
-                  {badge && badge > 0 ? (
-                    <>
-                      <span aria-hidden="true" className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-                        {badge > 99 ? "99+" : badge}
-                      </span>
-                      <span className="sr-only">{badgeText(id, badge)}</span>
-                    </>
-                  ) : null}
-                </Link>
-              );
-            })}
+          {/* Page tabs (desktop). Profile is in the account menu at the right. */}
+          <div className="hidden h-full min-w-0 flex-1 items-stretch justify-center gap-1 lg:flex">
+            {nav
+              .filter(({ id }) => id !== "profile")
+              .map(({ id, label, icon: Icon, badge }) => {
+                const active = activePage === id;
+                return (
+                  <Link
+                    key={id}
+                    href={routeFor(id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`group relative flex min-w-[78px] flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium transition-colors xl:min-w-[88px] ${
+                      active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span className="relative">
+                      <Icon aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.8} />
+                      {badge && badge > 0 ? (
+                        <span aria-hidden="true" className="absolute -right-2.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white ring-2 ring-card">
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      ) : null}
+                    </span>
+                    {label}
+                    {badge && badge > 0 ? <span className="sr-only">{badgeText(id, badge)}</span> : null}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-1.5 bottom-0 h-[3px] rounded-t-full transition-colors ${
+                        active ? "bg-orbit" : "bg-transparent group-hover:bg-border"
+                      }`}
+                    />
+                  </Link>
+                );
+              })}
           </div>
 
           {/* Right controls */}
-          <div className="flex items-center gap-1.5 ml-auto flex-shrink-0">
+          <div className="ml-auto flex flex-shrink-0 items-center gap-1 lg:ml-0">
             {/* 10 Nov 2026: Menu button (nine dots, like Facebook's), only
                 below 1024 px and only on pages that give it something to show */}
             {menu && (
@@ -464,7 +531,7 @@ useEffect(() => {
                 aria-label="Menu"
                 aria-haspopup="dialog"
                 aria-expanded={menuOpen}
-                className={`lg:hidden p-2 rounded-xl transition-colors ${
+                className={`lg:hidden p-2 rounded-full transition-colors ${
                   menuOpen
                     ? "bg-accent text-primary"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -476,35 +543,65 @@ useEffect(() => {
 
             <NotificationBell />
 
-            <button
-              onClick={handleLogout}
-              className="hidden sm:block px-3 py-2 text-xs font-semibold rounded-xl text-red-600 hover:bg-red-50 transition-colors"
-            >
-              Logout
-            </button>
+            {/* 16 Nov 2026: the account menu (replaces the Logout button and
+                the Profile tab). The name includes the initials shown in place
+                of a photo, so what is seen is also what is announced (WCAG
+                2.5.3). No brackets: checkers skip text inside them. */}
+            <div className="relative">
+              <button
+                ref={accountButtonRef}
+                type="button"
+                onClick={() => setAccountOpen((open) => !open)}
+                aria-label={profilePicUrl ? "Your account" : `Your account, ${userInitials}`}
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                className="flex items-center gap-0.5 rounded-full p-0.5 transition-colors hover:bg-muted sm:pr-1.5"
+              >
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-white">
+                  {profilePicUrl ? (
+                    // Avatar from Supabase Storage: a plain <img> so it does not use
+                    // Vercel's image-optimization quota.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={profilePicUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span aria-hidden="true">{userInitials}</span>
+                  )}
+                </span>
+                <ChevronDown aria-hidden="true" className="hidden h-4 w-4 text-muted-foreground sm:block" />
+              </button>
 
-            {/* The name includes the initials shown in place of a photo, so
-                what is seen is also what is announced (WCAG 2.5.3). No
-                brackets: checkers skip text inside them. */}
-            <Link
-              href="/profile"
-              aria-label={profilePicUrl ? "Your profile" : `Your profile, ${userInitials}`}
-              className="w-9 h-9 rounded-full overflow-hidden hover:ring-2 hover:ring-primary hover:ring-offset-1 transition-all flex-shrink-0 flex items-center justify-center text-white text-sm font-bold"
-              style={{ backgroundColor: "#4f46e5" }}
-            >
-              {profilePicUrl ? (
-                // Avatar from Supabase Storage: a plain <img> so it does not use
-                // Vercel's image-optimization quota.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={profilePicUrl}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span aria-hidden="true">{userInitials}</span>
+              {accountOpen && (
+                <div
+                  ref={accountMenuRef}
+                  role="menu"
+                  aria-label="Your account"
+                  onKeyDown={moveInAccountMenu}
+                  // A link or button in the menu also closes it.
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest("a, button")) setAccountOpen(false);
+                  }}
+                  className="absolute right-0 top-full z-[60] mt-2 w-60 overflow-hidden rounded-xl border border-border bg-card py-1.5 shadow-xl"
+                >
+                  <p className="truncate px-4 pb-2 pt-1.5 text-sm font-semibold text-foreground">
+                    {userName || "Your account"}
+                  </p>
+                  <div className="border-t border-border" />
+                  <Link role="menuitem" href="/profile" className={accountItem}>
+                    <User aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> View profile
+                  </Link>
+                  <Link role="menuitem" href="/workspace" className={accountItem}>
+                    <FolderKanban aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Workspaces
+                  </Link>
+                  <Link role="menuitem" href="/mentorship" className={accountItem}>
+                    <GraduationCap aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Mentorship
+                  </Link>
+                  <div className="my-1 border-t border-border" />
+                  <button type="button" role="menuitem" onClick={handleLogout} className={`${accountItem} text-red-700`}>
+                    <LogOut aria-hidden="true" className="h-4 w-4" /> Log out
+                  </button>
+                </div>
               )}
-            </Link>
+            </div>
           </div>
         </div>
       </nav>
@@ -555,22 +652,28 @@ useEffect(() => {
           360px-wide phone; before, Messages and Profile were pushed off screen. */}
       {/* 10 Nov 2026: left out when the page asks (hideBottomNav) */}
       {!hideBottomNav && (
-      <nav aria-label="Pages" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-border">
+      // 16 Nov 2026: new design (solid white bar; the open page is ink with
+      // an amber bar above it)
+      <nav aria-label="Pages" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border">
         <div
-          className="flex items-center justify-around px-2 py-1"
-          style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+          className="flex items-stretch justify-around px-1"
+          style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
         >
-          {nav.map(({ id, label, icon: Icon, badge }) => (
+          {nav.map(({ id, label, shortLabel, icon: Icon, badge }) => (
             <Link
               key={id}
               href={routeFor(id)}
               aria-current={activePage === id ? "page" : undefined}
-              className={`relative flex min-w-0 flex-col items-center gap-0.5 px-[3px] py-2 rounded-xl transition-all ${
-                activePage === id ? "text-primary" : "text-muted-foreground"
+              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-[2px] pb-1.5 pt-2.5 transition-colors ${
+                activePage === id ? "text-foreground" : "text-muted-foreground"
               }`}
             >
-              <Icon aria-hidden="true" className="w-5 h-5" />
-              <span className="max-w-full truncate text-[10px] font-semibold">{label}</span>
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-2 top-0 h-[3px] rounded-b-full ${activePage === id ? "bg-orbit" : "bg-transparent"}`}
+              />
+              <Icon aria-hidden="true" className="w-5 h-5" strokeWidth={activePage === id ? 2.3 : 1.8} />
+              <span className="max-w-full truncate text-[10px] font-medium">{shortLabel ?? label}</span>
               {badge && badge > 0 ? (
                 <>
                   <span aria-hidden="true" className="absolute top-1 left-1/2 ml-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">

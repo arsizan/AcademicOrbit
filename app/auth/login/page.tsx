@@ -7,6 +7,9 @@ import { getCurrentUserSafe } from "@/lib/authSafe";
 import { friendlyAuthError } from "@/lib/feedback";
 import { CAPTCHA_ENABLED, CAPTCHA_MISSING_MESSAGE } from "@/lib/captcha";
 import TurnstileWidget from "@/components/TurnstileWidget";
+// 16 Nov 2026: new design
+import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK } from "@/components/auth/AuthShell";
+import PasswordInput from "@/components/auth/PasswordInput";
 
 // Where to go after logging in: the page that sent the visitor here
 // (proxy.ts adds ?next=), or the profile.
@@ -95,18 +98,14 @@ export default function LoginPage() {
     }
   };
 
+  // 16 Nov 2026: new design (components/auth/AuthShell.tsx: the form on paper,
+  // the orbit animation beside it)
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <form
-        onSubmit={handleLogin}
-        noValidate
-        className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg"
-      >
-        <h1 className="text-3xl font-bold text-gray-900">Login</h1>
-
-        <div className="mt-6 space-y-4">
+    <AuthShell title="Welcome back" intro="Log in to pick up your research conversations where you left them.">
+      <form onSubmit={handleLogin} noValidate>
+        <div className="space-y-4">
           <div>
-            <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label htmlFor="login-email" className={AUTH_LABEL}>
               Email
             </label>
             <input
@@ -114,7 +113,7 @@ export default function LoginPage() {
               type="email"
               autoComplete="email"
               inputMode="email"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
+              className={AUTH_INPUT}
               placeholder="you@university.edu"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -124,62 +123,45 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="login-password" className="mb-1.5 block text-sm font-medium text-gray-700">
-              Password
-            </label>
-            <input
+            <div className="mb-1.5 flex items-baseline justify-between gap-3">
+              <label htmlFor="login-password" className="block text-sm font-medium text-foreground">
+                Password
+              </label>
+              <Link href="/auth/forgot-password" className="text-sm font-medium text-primary hover:underline">
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={Boolean(errorMessage) || undefined}
-              aria-describedby={errorMessage ? "login-error" : undefined}
+              invalid={Boolean(errorMessage)}
+              describedBy={errorMessage ? "login-error" : undefined}
             />
-          </div>
-
-          <div className="text-right">
-            <Link
-              href="/auth/forgot-password"
-              className="text-sm font-medium text-blue-600 hover:underline"
-            >
-              Forgot password?
-            </Link>
           </div>
 
           <TurnstileWidget action="login" onToken={setCaptchaToken} resetKey={captchaReset} />
 
           {errorMessage && (
-            <p
-              id="login-error"
-              role="alert"
-              className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
-            >
+            <p id="login-error" role="alert" className={AUTH_ERROR}>
               {errorMessage}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-black py-3 text-white hover:bg-gray-800 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={AUTH_BUTTON}>
             {loading ? "Logging in..." : "Login"}
           </button>
         </div>
 
-        <p className="mt-6 text-sm text-gray-600">
+        <p className="mt-6 text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
-          <Link
-            href="/auth/signup"
-            className="font-medium text-blue-600 hover:underline"
-          >
+          <Link href="/auth/signup" className={AUTH_LINK}>
             Sign up
           </Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   );
 }

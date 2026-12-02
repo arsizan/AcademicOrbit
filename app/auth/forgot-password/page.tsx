@@ -7,6 +7,8 @@ import { logDev } from '@/lib/log'
 import { friendlyAuthError } from '@/lib/feedback'
 import { CAPTCHA_ENABLED, CAPTCHA_MISSING_MESSAGE, isCaptchaError } from '@/lib/captcha'
 import TurnstileWidget from '@/components/TurnstileWidget'
+// 16 Nov 2026: new design
+import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK } from '@/components/auth/AuthShell'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -75,23 +77,17 @@ export default function ForgotPasswordPage() {
     }
   }
 
+  // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <form
-        onSubmit={handlePasswordResetRequest}
-        noValidate
-        className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg"
-      >
-        <h1 className="text-3xl font-bold text-gray-900">Reset password</h1>
-
-        <p className="mt-2 text-sm text-gray-600">
-          {/* 9 Nov 2026: AcademicOrbit rename */}
-          Enter your AcademicOrbit account email. We will send a secure password reset link.
-        </p>
-
-        <div className="mt-6 space-y-4">
+    <AuthShell
+      title="Reset password"
+      // 9 Nov 2026: AcademicOrbit rename
+      intro="Enter your AcademicOrbit account email. We will send a secure password reset link."
+    >
+      <form onSubmit={handlePasswordResetRequest} noValidate>
+        <div className="space-y-4">
           <div>
-            <label htmlFor="forgot-email" className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label htmlFor="forgot-email" className={AUTH_LABEL}>
               Email
             </label>
             <input
@@ -100,7 +96,7 @@ export default function ForgotPasswordPage() {
               autoComplete="email"
               inputMode="email"
               placeholder="you@university.edu"
-              className="w-full rounded-xl border border-gray-200 p-3 text-gray-900 placeholder:text-gray-400 outline-none focus:border-black"
+              className={AUTH_INPUT}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -109,33 +105,29 @@ export default function ForgotPasswordPage() {
           <TurnstileWidget action="recover" onToken={setCaptchaToken} resetKey={captchaReset} />
 
           {message && (
-            <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">
+            <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
               {message}
             </p>
           )}
 
           {errorMessage && (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p role="alert" className={AUTH_ERROR}>
               {errorMessage}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-black py-3 font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={`${AUTH_BUTTON} disabled:cursor-not-allowed`}>
             {loading ? 'Sending reset link...' : 'Send reset link'}
           </button>
         </div>
 
-        <p className="mt-6 text-sm text-gray-600">
+        <p className="mt-6 text-sm text-muted-foreground">
           Remember your password?{' '}
-          <Link href="/auth/login" className="font-medium text-blue-600 hover:underline">
+          <Link href="/auth/login" className={AUTH_LINK}>
             Back to login
           </Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   )
 }

@@ -10,8 +10,12 @@ import PostList from "@/components/posts/PostList";
 import { Avatar, formatFileSize, formatLabel } from "@/components/posts/PostParts";
 import type { PostActions } from "@/lib/posts/usePostActions";
 import type { PlatformAuthor, Post } from "@/lib/posts/types";
+// 16 Nov 2026: new design (one list of post types, grouped in the composer)
+import { POST_TYPES, POST_TYPE_GROUPS, postTypeInfo } from "@/lib/posts/postTypes";
 import {
-  Search, Upload, Plus, ChevronDown, ChevronRight, X, MessageCircle, FileText, BookOpen, Star, TrendingUp, BarChart2, Award, GitBranch, Users, UserPlus, Globe, FileQuestion,
+  Search, Upload, Plus, ChevronDown, ChevronRight, X, FileText, BookOpen, Globe, FileQuestion,
+  // 16 Nov 2026: new design
+  CircleHelp, Database, FolderKanban, GraduationCap, Megaphone, MessageSquare, Orbit, Paperclip, ScrollText, UserPlus, Users,
 } from "lucide-react";
 
 // Post types live in lib/posts/types.ts (shared with the Topic page, audit
@@ -80,34 +84,16 @@ type FeedUIProps = {
   handleLoadMorePosts?: () => void;
 };
 
-// ─── Constants (preserved + extended) ───────────────────────────────────────
+// ─── Constants ───────────────────────────────────────────────────────────────
 
-const POST_TYPE_OPTIONS = [
-  { label: "Research Note", value: "research_note" },
-  { label: "Paper Draft", value: "paper_draft" },
-  { label: "Published Paper", value: "published_paper" },
-  { label: "Dataset", value: "dataset" },
-  { label: "Presentation", value: "presentation" },
-  { label: "Code / Project", value: "code_project" },
-  { label: "Question", value: "question" },
-  { label: "Announcement", value: "announcement" },
-];
-
-const CONTENT_CATEGORY_OPTIONS = [
-  { label: "General Post", value: "general_post" },
-  { label: "Research Paper", value: "research_paper" },
-  { label: "Article", value: "article" },
-  { label: "Dataset", value: "dataset" },
-  { label: "Presentation", value: "presentation" },
-  { label: "Code Project", value: "code_project" },
-  { label: "Question", value: "question" },
-  { label: "Announcement", value: "announcement" },
-];
+// 16 Nov 2026: the post types moved to lib/posts/postTypes.ts (one list for
+// the composer and the badges). The composer no longer asks for a "content
+// category" as well: each type knows its own.
 
 const VISIBILITY_OPTIONS = [
-  { label: "Public — everyone can view the full post", value: "public" },
-  { label: "Abstract only — public sees abstract first", value: "abstract_only" },
-  { label: "Private — limited visibility", value: "private" },
+  { label: "Public: everyone can read the full post", value: "public" },
+  { label: "Abstract only: readers see the abstract first", value: "abstract_only" },
+  { label: "Private: limited visibility", value: "private" },
 ];
 
 const PAPER_ACCESS_OPTIONS = [
@@ -116,10 +102,23 @@ const PAPER_ACCESS_OPTIONS = [
   { label: "Private full paper", value: "private" },
 ];
 
+// The shortcuts under the "what are you sharing" box.
+const QUICK_TYPES = [
+  { value: "preprint", label: "Paper", icon: ScrollText, tone: "text-brand-600" },
+  { value: "dataset", label: "Dataset", icon: Database, tone: "text-emerald-600" },
+  { value: "question", label: "Question", icon: CircleHelp, tone: "text-orbit" },
+  { value: "opportunity", label: "Opportunity", icon: Megaphone, tone: "text-rose-600" },
+];
+
 function getPlatformAuthorName(author: PlatformAuthor) {
   // 9 Nov 2026: AcademicOrbit rename
   return author.full_name || author.email?.split("@")[0] || "AcademicOrbit User";
 }
+
+// Shared looks of the composer's fields.
+const FIELD =
+  "w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-none";
+const FIELD_LABEL = "mb-1.5 block text-xs font-semibold text-foreground";
 
 // ─── Main UI ─────────────────────────────────────────────────────────────────
 
@@ -139,8 +138,28 @@ export default function FeedUI({
   const isPaperPost = contentCategory === "research_paper";
 
   const [composerOpen, setComposerOpen] = useState(false);
+  // 16 Nov 2026: the co-author fields open on request
+  const [coAuthorsOpen, setCoAuthorsOpen] = useState(false);
   // Post opened from a shared link (?post=...), highlighted in the list.
   const linkedPostId = useSearchParams().get("post");
+
+  // 16 Nov 2026: choosing what the post is also sets its category, and a
+  // paper starts as "abstract first, full paper on request" (as before, when
+  // the category "Research Paper" was chosen by hand).
+  const chooseType = (value: string) => {
+    const info = postTypeInfo(value);
+    setPostType(info.value);
+    if (info.category === contentCategory) return;
+    setContentCategory(info.category);
+    if (info.category === "research_paper") {
+      setVisibilityMode("abstract_only");
+      setFullPaperAccessMode("request_required");
+    } else {
+      setVisibilityMode("public");
+      setFullPaperAccessMode("public");
+      setFullPaperFile(null);
+    }
+  };
 
   // Trending keywords from current posts
   const trendingKeywords = useMemo(() => {
@@ -171,40 +190,68 @@ export default function FeedUI({
   }, [linkedPostId, posts.length]);
 
   // ── Loading state ─────────────────────────────────────────────────────────
-if (loading) {
-  // 9 Nov 2026: AcademicOrbit rename
-  return <AppSkeleton activePage="feed" variant="feed" />;
-}
+  if (loading) {
+    // 9 Nov 2026: AcademicOrbit rename
+    return <AppSkeleton activePage="feed" variant="feed" />;
+  }
 
-  // ── Composer collapsed strip ──────────────────────────────────────────────
+  const typeInfo = postTypeInfo(postType);
+
+  // ── Composer, closed ──────────────────────────────────────────────────────
+  // 16 Nov 2026: new design (the box, and four shortcuts under it)
   const ComposerStrip = (
-    <div className="bg-card rounded-2xl border border-border shadow-sm p-4 flex items-center gap-3">
-      <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
-      <button
-        onClick={() => setComposerOpen(true)}
-        className="flex-1 text-left px-4 py-3 bg-muted rounded-xl text-sm text-muted-foreground hover:bg-slate-100 transition-colors"
-      >
-        Share a research update, paper, dataset, or question…
-      </button>
-      <button
-        onClick={() => setComposerOpen(true)}
-        className="flex-shrink-0 w-9 h-9 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center justify-center"
-        aria-label="Create new post"
-      >
-        <Plus className="w-4 h-4" />
-      </button>
+    <div className="rounded-2xl border border-border bg-card">
+      <div className="flex items-center gap-3 p-3.5 sm:p-4">
+        <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
+        <button
+          type="button"
+          onClick={() => setComposerOpen(true)}
+          className="min-w-0 flex-1 truncate rounded-full bg-muted px-4 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-slate-200"
+        >
+          Share a research update, paper, dataset or question…
+        </button>
+        <button
+          type="button"
+          onClick={() => setComposerOpen(true)}
+          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/90"
+          aria-label="Create new post"
+        >
+          <Plus className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="grid grid-cols-3 border-t border-border sm:grid-cols-4">
+        {QUICK_TYPES.map(({ value, label, icon: Icon, tone }, index) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => {
+              chooseType(value);
+              setComposerOpen(true);
+            }}
+            // Three fit on a phone; the fourth joins from 640 px.
+            className={`items-center justify-center gap-2 px-1 py-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground first:rounded-bl-2xl ${
+              index === 2 ? "max-sm:rounded-br-2xl" : ""
+            } ${index === 3 ? "hidden rounded-br-2xl sm:flex" : "flex"}`}
+          >
+            <Icon className={`h-[18px] w-[18px] flex-shrink-0 ${tone}`} aria-hidden="true" />
+            <span className="truncate">{label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 
-  // ── Composer expanded ─────────────────────────────────────────────────────
+  // ── Composer, open ────────────────────────────────────────────────────────
+  // 16 Nov 2026: new design. One question first ("What are you sharing?");
+  // the fields that follow depend on the answer.
   const ComposerExpanded = (
-    <div className="bg-card rounded-2xl border border-border shadow-sm p-5 space-y-4">
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
           <div>
-            <p className="text-sm font-bold text-foreground">{fullName || "Researcher"}</p>
+            <p className="text-sm font-semibold text-foreground">{fullName || "Researcher"}</p>
             <p className="text-xs text-muted-foreground">Publishing as you</p>
           </div>
         </div>
@@ -212,55 +259,34 @@ if (loading) {
           type="button"
           onClick={() => setComposerOpen(false)}
           aria-label="Close the post editor"
-          className="p-2 hover:bg-muted rounded-xl transition-colors text-muted-foreground hover:text-foreground"
+          className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <X className="w-4 h-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Category + Type */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="composer-category" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Content Category</label>
-          <div className="relative">
-            <select
-              id="composer-category"
-              value={contentCategory}
-              onChange={(e) => {
-                const value = e.target.value;
-                setContentCategory(value);
-                if (value === "research_paper") {
-                  setPostType("paper_draft");
-                  setVisibilityMode("abstract_only");
-                  setFullPaperAccessMode("request_required");
-                } else {
-                  setVisibilityMode("public");
-                  setFullPaperAccessMode("public");
-                  setFullPaperFile(null);
-                }
-              }}
-              className="w-full appearance-none pl-4 pr-8 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none font-semibold text-foreground cursor-pointer"
-            >
-              {CONTENT_CATEGORY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-          </div>
+      {/* What it is */}
+      <div>
+        <label htmlFor="composer-post-type" className={FIELD_LABEL}>What are you sharing?</label>
+        <div className="relative">
+          <select
+            id="composer-post-type"
+            value={typeInfo.value}
+            onChange={(e) => chooseType(e.target.value)}
+            aria-describedby="composer-post-type-hint"
+            className={`${FIELD} cursor-pointer appearance-none pr-9 font-medium`}
+          >
+            {POST_TYPE_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {POST_TYPES.filter((type) => type.group === group).map((type) => (
+                  <option key={type.value} value={type.value}>{type.label}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         </div>
-
-        <div>
-          <label htmlFor="composer-post-type" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Post Type</label>
-          <div className="relative">
-            <select
-              id="composer-post-type"
-              value={postType}
-              onChange={(e) => setPostType(e.target.value)}
-              className="w-full appearance-none pl-4 pr-8 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none font-semibold text-foreground cursor-pointer"
-            >
-              {POST_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-          </div>
-        </div>
+        <p id="composer-post-type-hint" className="mt-1.5 text-xs text-muted-foreground">{typeInfo.hint}</p>
       </div>
 
       {/* Title */}
@@ -269,19 +295,19 @@ if (loading) {
         aria-label="Title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Research title or topic headline…"
-        className="w-full px-4 py-3 text-sm font-semibold bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all placeholder:font-normal"
+        placeholder="Title"
+        className={`${FIELD} font-serif text-lg font-semibold placeholder:font-normal`}
       />
 
-      {/* Abstract (for research paper) */}
+      {/* Abstract (for research papers) */}
       {isPaperPost && (
         <textarea
           aria-label="Abstract"
           value={abstract}
           onChange={(e) => setAbstract(e.target.value)}
-          placeholder="Abstract (required for research papers)…"
+          placeholder="Abstract (required for papers)…"
           rows={4}
-          className="w-full px-4 py-3 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all resize-none leading-relaxed"
+          className={`${FIELD} resize-none leading-relaxed`}
         />
       )}
 
@@ -290,68 +316,68 @@ if (loading) {
         aria-label={isPaperPost ? "Body or introduction" : "Post text"}
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder={isPaperPost ? "Body / introduction (optional)…" : "Share your update, findings, or question. Markdown supported…"}
+        placeholder={isPaperPost ? "Body or introduction (optional)…" : "Share your update, findings or question…"}
         rows={5}
-        className="w-full px-4 py-3 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all resize-none leading-relaxed"
+        className={`${FIELD} resize-none leading-relaxed`}
       />
 
-      {/* DOI + Keywords (for paper) */}
-      {isPaperPost && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Topics (for every post) and DOI (for papers) */}
+      <div className={`grid grid-cols-1 gap-3 ${isPaperPost ? "sm:grid-cols-2" : ""}`}>
+        <div>
+          <label htmlFor="composer-keywords" className={FIELD_LABEL}>Topics</label>
+          <input
+            id="composer-keywords"
+            type="text"
+            value={keywords}
+            onChange={(e) => setKeywords(e.target.value)}
+            placeholder="NLP, Bangla, BERT, …"
+            className={FIELD}
+          />
+        </div>
+        {isPaperPost && (
           <div>
-            <label htmlFor="composer-doi" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">DOI (optional)</label>
+            <label htmlFor="composer-doi" className={FIELD_LABEL}>DOI (optional)</label>
             <input
               id="composer-doi"
               type="text"
               value={doi}
               onChange={(e) => setDoi(e.target.value)}
               placeholder="10.1234/abcd5678"
-              className="w-full px-4 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all"
+              className={`${FIELD} font-mono`}
             />
           </div>
-          <div>
-            <label htmlFor="composer-keywords" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Keywords</label>
-            <input
-              id="composer-keywords"
-              type="text"
-              value={keywords}
-              onChange={(e) => setKeywords(e.target.value)}
-              placeholder="NLP, Bangla, BERT, …"
-              className="w-full px-4 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all"
-            />
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Visibility + Paper access */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor="composer-visibility" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Visibility</label>
+          <label htmlFor="composer-visibility" className={FIELD_LABEL}>Visibility</label>
           <div className="relative">
             <select
               id="composer-visibility"
               value={visibilityMode}
               onChange={(e) => setVisibilityMode(e.target.value)}
-              className="w-full appearance-none pl-4 pr-8 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none cursor-pointer"
+              className={`${FIELD} cursor-pointer appearance-none pr-9`}
             >
               {VISIBILITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           </div>
         </div>
         {isPaperPost && (
           <div>
-            <label htmlFor="composer-paper-access" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5 block">Full Paper Access</label>
+            <label htmlFor="composer-paper-access" className={FIELD_LABEL}>Full paper access</label>
             <div className="relative">
               <select
                 id="composer-paper-access"
                 value={fullPaperAccessMode}
                 onChange={(e) => setFullPaperAccessMode(e.target.value)}
-                className="w-full appearance-none pl-4 pr-8 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none cursor-pointer"
+                className={`${FIELD} cursor-pointer appearance-none pr-9`}
               >
                 {PAPER_ACCESS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             </div>
           </div>
         )}
@@ -359,22 +385,40 @@ if (loading) {
 
       {/* Co-authors */}
       <div className="space-y-2">
-        <p id="composer-coauthors" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block">Co-authors</p>
+        <div className="flex items-center justify-between gap-3">
+          <p id="composer-coauthors" className="text-xs font-semibold text-foreground">
+            Co-authors
+            {selectedPlatformAuthors.length + manualAuthors.length > 0 && (
+              <span className="ml-1.5 font-normal text-muted-foreground">
+                ({selectedPlatformAuthors.length + manualAuthors.length})
+              </span>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => setCoAuthorsOpen((open) => !open)}
+            aria-expanded={coAuthorsOpen}
+            aria-controls="composer-coauthor-fields"
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            {coAuthorsOpen ? "Done" : "Add co-authors"}
+          </button>
+        </div>
 
         {/* Selected platform authors */}
         {selectedPlatformAuthors.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {selectedPlatformAuthors.map((author) => (
-              <span key={author.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-primary text-xs font-medium rounded-lg border border-primary/20">
+              <span key={author.id} className="flex items-center gap-1.5 rounded-full border border-primary/20 bg-accent py-1 pl-1 pr-2.5 text-xs font-medium text-primary">
                 <Avatar name={getPlatformAuthorName(author)} picUrl={author.profile_pic_url} size="xs" />
                 {getPlatformAuthorName(author)}
                 <button
                   type="button"
                   onClick={() => handleRemovePlatformAuthor(author.id)}
                   aria-label={`Remove ${getPlatformAuthorName(author)} from co-authors`}
-                  className="ml-0.5 hover:text-red-500 transition-colors"
+                  className="ml-0.5 transition-colors hover:text-red-600"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -385,157 +429,166 @@ if (loading) {
         {manualAuthors.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {manualAuthors.map((name) => (
-              <span key={name} className="flex items-center gap-1.5 px-3 py-1.5 bg-muted text-foreground text-xs font-medium rounded-lg border border-border">
+              <span key={name} className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
                 {name}
                 <button
                   type="button"
                   onClick={() => handleRemoveManualAuthor(name)}
                   aria-label={`Remove ${name} from co-authors`}
-                  className="ml-0.5 hover:text-red-500 transition-colors"
+                  className="ml-0.5 transition-colors hover:text-red-600"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </span>
             ))}
           </div>
         )}
 
-        {/* 9 Nov 2026: AcademicOrbit rename */}
-        {/* Search AcademicOrbit users */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
-            type="text"
-            // 9 Nov 2026: AcademicOrbit rename
-            aria-label="Find co-authors on AcademicOrbit"
-            aria-describedby="composer-coauthors"
-            value={coAuthorSearch}
-            onChange={(e) => setCoAuthorSearch(e.target.value)}
-            // 9 Nov 2026: AcademicOrbit rename
-            placeholder="Search AcademicOrbit users by name, email, or department…"
-            className="w-full pl-9 pr-4 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all"
-          />
-          {authorSuggestions.length > 0 && (
-            <div className="absolute z-10 left-0 right-0 top-full mt-1 bg-card border border-border rounded-2xl shadow-lg overflow-hidden">
-              {authorSuggestions.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => handleAddPlatformAuthor(s)}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-muted transition-colors"
-                >
-                  <Avatar name={getPlatformAuthorName(s)} picUrl={s.profile_pic_url} size="sm" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">{getPlatformAuthorName(s)}</p>
-                    <p className="text-xs text-muted-foreground truncate">{s.department || s.email}</p>
-                  </div>
-                  <Plus className="w-4 h-4 text-primary flex-shrink-0" />
-                </button>
-              ))}
+        {coAuthorsOpen && (
+          <div id="composer-coauthor-fields" className="space-y-2">
+            {/* 9 Nov 2026: AcademicOrbit rename */}
+            {/* Search AcademicOrbit users */}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="text"
+                // 9 Nov 2026: AcademicOrbit rename
+                aria-label="Find co-authors on AcademicOrbit"
+                aria-describedby="composer-coauthors"
+                value={coAuthorSearch}
+                onChange={(e) => setCoAuthorSearch(e.target.value)}
+                // 9 Nov 2026: AcademicOrbit rename
+                placeholder="Search AcademicOrbit users by name, email or department…"
+                className={`${FIELD} pl-10`}
+              />
+              {authorSuggestions.length > 0 && (
+                <div className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+                  {authorSuggestions.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => handleAddPlatformAuthor(s)}
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted"
+                    >
+                      <Avatar name={getPlatformAuthorName(s)} picUrl={s.profile_pic_url} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">{getPlatformAuthorName(s)}</p>
+                        <p className="truncate text-xs text-muted-foreground">{s.department || s.email}</p>
+                      </div>
+                      <Plus className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Manual author input */}
-        <div className="flex gap-2">
-          <input
-            type="text"
-            // 9 Nov 2026: AcademicOrbit rename
-            aria-label="Name of a co-author who is not on AcademicOrbit"
-            value={manualAuthorName}
-            onChange={(e) => setManualAuthorName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddManualAuthor(); } }}
-            // 9 Nov 2026: AcademicOrbit rename
-            placeholder="Add external co-author by name (not on AcademicOrbit)…"
-            className="flex-1 px-4 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all"
-          />
-          <button
-            type="button"
-            onClick={handleAddManualAuthor}
-            className="px-4 py-2.5 text-xs font-semibold rounded-xl border border-border hover:bg-muted transition-colors"
-          >
-            Add
-          </button>
-        </div>
+            {/* Manual author input */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                // 9 Nov 2026: AcademicOrbit rename
+                aria-label="Name of a co-author who is not on AcademicOrbit"
+                value={manualAuthorName}
+                onChange={(e) => setManualAuthorName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddManualAuthor(); } }}
+                // 9 Nov 2026: AcademicOrbit rename
+                placeholder="Or type the name of someone who is not on AcademicOrbit…"
+                className={`${FIELD} min-w-0 flex-1`}
+              />
+              <button
+                type="button"
+                onClick={handleAddManualAuthor}
+                className="rounded-xl border border-border px-4 py-2.5 text-xs font-semibold transition-colors hover:bg-muted"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Attachments drop zone */}
-      <div className="border-2 border-dashed border-border hover:border-primary/40 hover:bg-muted/50 rounded-2xl p-5 text-center transition-all cursor-pointer relative">
-        <Upload className="w-6 h-6 mx-auto mb-2 text-muted-foreground" />
-        <p className="text-sm font-semibold text-foreground">Drop files here or click to upload</p>
-        <p className="text-xs text-muted-foreground mt-1">PDF · Images · Datasets · Code · Presentations</p>
+      {/* Attachments */}
+      <div className="relative flex items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50">
+        <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Paperclip className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">Add files</p>
+          <p className="truncate text-xs text-muted-foreground">PDF, images, datasets, code or slides. Drop them here or click.</p>
+        </div>
         <input
           type="file"
           multiple
           aria-label="Attach files"
           onChange={(e) => setFiles(Array.from(e.target.files || []))}
-          className="absolute inset-0 opacity-0 cursor-pointer"
+          className="absolute inset-0 cursor-pointer opacity-0"
         />
       </div>
 
       {selectedFileNames.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {selectedFileNames.map((f, i) => (
-            <span key={`${f}-${i}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent text-primary text-xs font-medium rounded-lg border border-primary/20">
-              <FileText className="w-3 h-3" />
+            <span key={`${f}-${i}`} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-accent px-3 py-1.5 text-xs font-medium text-primary">
+              <FileText className="h-3 w-3" aria-hidden="true" />
               <span className="max-w-[180px] truncate">{f}</span>
             </span>
           ))}
         </div>
       )}
 
-      {/* Full paper file (paper category, restricted) */}
+      {/* Full paper file (papers with restricted access) */}
       {isPaperPost && fullPaperAccessMode !== "public" && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <BookOpen className="w-4 h-4 text-indigo-600" />
-            <p className="text-xs font-bold text-indigo-900 uppercase tracking-wide">Full Paper File</p>
+        <div className="rounded-xl border border-brand-200 bg-brand-50 p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-brand-700" aria-hidden="true" />
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand-900">Full paper file</p>
           </div>
-          <p className="text-xs text-indigo-700 mb-3 leading-relaxed">
-            Upload the restricted full paper. Other users will need to request access to view this file.
+          <p className="mb-3 text-xs leading-relaxed text-brand-800">
+            Upload the restricted full paper. Other people will need to request access to view this file.
           </p>
           <div className="relative">
             <input
               type="file"
               aria-label="Choose the full paper file"
               onChange={(e) => setFullPaperFile(e.target.files?.[0] || null)}
-              className="absolute inset-0 opacity-0 cursor-pointer"
+              className="absolute inset-0 cursor-pointer opacity-0"
             />
-            <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-indigo-200">
-              <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center flex-shrink-0">
-                <BookOpen className="w-5 h-5 text-indigo-600" />
+            <div className="flex items-center gap-3 rounded-xl border border-brand-200 bg-card p-3">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-brand-100">
+                <BookOpen className="h-5 w-5 text-brand-700" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
                 {fullPaperFile ? (
                   <>
-                    <p className="text-sm font-semibold text-foreground truncate">{fullPaperFile.name}</p>
+                    <p className="truncate text-sm font-semibold text-foreground">{fullPaperFile.name}</p>
                     <p className="text-xs text-muted-foreground">{formatFileSize(fullPaperFile.size)}</p>
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">Click to select the full paper file</p>
                 )}
               </div>
-              <Upload className="w-4 h-4 text-indigo-500 flex-shrink-0" />
+              <Upload className="h-4 w-4 flex-shrink-0 text-brand-600" aria-hidden="true" />
             </div>
           </div>
         </div>
       )}
 
       {/* Footer */}
-      <div className="flex items-center justify-between pt-1 border-t border-border">
-        <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-          <Globe className="w-3 h-3" /> {formatLabel(visibilityMode)}
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-3.5">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs capitalize text-muted-foreground">
+          <Globe className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+          <span className="truncate">{formatLabel(visibilityMode)}</span>
         </span>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setComposerOpen(false)} className="px-4 py-2 text-sm font-semibold rounded-xl border border-border hover:bg-muted transition-colors">
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <button type="button" onClick={() => setComposerOpen(false)} className="rounded-full border border-border px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted">
             Cancel
           </button>
           <button
             disabled={uploading || !title.trim()}
             onClick={handleCreatePost}
-            className="px-6 py-2 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+            className="flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {uploading && <div className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" />}
+            {uploading && <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />}
             {uploading ? "Publishing…" : "Publish Post"}
           </button>
         </div>
@@ -543,170 +596,105 @@ if (loading) {
     </div>
   );
 
-  // ── Left sidebar ──────────────────────────────────────────────────────────
- const LeftSidebar = (
-  <section aria-label="Your profile and shortcuts" className="space-y-4">
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <div className="h-14 bg-gradient-to-r from-indigo-500 via-violet-500 to-blue-600" />
+  // ── Left column ───────────────────────────────────────────────────────────
+  // 16 Nov 2026: new design. Flat on the page like Facebook's side columns
+  // (no cards): who you are, where you can go, what you have done.
+  const sideRow =
+    "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-slate-200/70";
+  const sideIcon = "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-card text-foreground ring-1 ring-border";
+  const sideHeading = "px-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground";
 
-      <div className="-mt-7 px-4 pb-4">
-        <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="lg" />
+  const myPosts = posts.filter((p) => p.user_id === userId).length;
+  const savedPosts = posts.filter((p) => p.is_saved).length;
+  const coAuthored = posts.filter((p) => p.authors.some((a) => a.profile_id === userId)).length;
 
-        <div className="mt-3">
-          <p className="text-sm font-bold text-foreground">
-            {fullName || "Researcher"}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {/* 9 Nov 2026: AcademicOrbit rename */}
-            Active AcademicOrbit profile
-          </p>
-        </div>
-
-        <div className="mt-4 space-y-2 border-t border-border pt-4">
-          <button
-            onClick={handleGoToWorkspace}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-          >
-            <GitBranch className="w-4 h-4" />
-            Project Workspace
-          </button>
-
-          <button
-            onClick={handleGoToMentorship}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-accent text-primary text-sm font-semibold border border-primary/20 hover:bg-indigo-100 transition-colors"
-          >
-            <Star className="w-4 h-4" />
-            Find Mentors
-          </button>
-        </div>
-
-        <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            Shortcuts
-          </p>
-
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              {
-                label: "Researchers",
-                href: "/researchers",
-                icon: Search,
-              },
-              {
-                label: "Network",
-                href: "/network",
-                icon: Users,
-              },
-              {
-                label: "Requests",
-                href: "/requests",
-                icon: UserPlus,
-              },
-              {
-                label: "Messages",
-                href: "/messages",
-                icon: MessageCircle,
-              },
-            ].map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-muted/40 px-2 py-3 text-center text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/30 hover:bg-accent hover:text-primary"
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </a>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div className="bg-gradient-to-br from-indigo-50 via-blue-50 to-indigo-50 rounded-2xl border border-indigo-100 p-4">
-      <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-widest mb-3">
-        Platform Features
-      </p>
-
-      <ul className="space-y-2">
+  const LeftSidebar = (
+    <section aria-label="Your profile and shortcuts" className="space-y-5">
+      <div className="space-y-0.5">
+        <a href="/profile" className={sideRow}>
+          <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="sm" />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{fullName || "Researcher"}</span>
+            <span className="block text-xs font-normal text-muted-foreground">View your profile</span>
+          </span>
+        </a>
+        <button type="button" onClick={handleGoToWorkspace} className={sideRow}>
+          <span className={sideIcon}><FolderKanban className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+          Project Workspace
+        </button>
+        <button type="button" onClick={handleGoToMentorship} className={sideRow}>
+          <span className={sideIcon}><GraduationCap className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+          Find Mentors
+        </button>
         {[
-          "📄  Publish & share research notes",
-          "🔒  Controlled full-paper access",
-          "🤝  Request & offer collaboration",
-          "🎓  Connect with research mentors",
-          "📂  Manage project workspaces",
-        ].map((f) => (
-          <li key={f} className="text-xs text-indigo-700 leading-relaxed">
-            {f}
-          </li>
+          { label: "Researchers", href: "/researchers", icon: Users },
+          { label: "Network", href: "/network", icon: Orbit },
+          { label: "Requests", href: "/requests", icon: UserPlus },
+          { label: "Messages", href: "/messages", icon: MessageSquare },
+        ].map((item) => (
+          <a key={item.href} href={item.href} className={sideRow}>
+            <span className={sideIcon}><item.icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+            {item.label}
+          </a>
         ))}
-      </ul>
-    </div>
-  </section>
-);
+      </div>
 
-  // ── Right sidebar ─────────────────────────────────────────────────────────
+      <div className="border-t border-border pt-4">
+        <h2 className={sideHeading}>Your Activity</h2>
+        <dl className="mt-2 space-y-0.5">
+          {[
+            { label: "Posts in your feed", value: posts.length },
+            { label: "Your posts", value: myPosts },
+            { label: "Saved", value: savedPosts },
+            { label: "Co-authored", value: coAuthored },
+          ].map(({ label, value }) => (
+            <div key={label} className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-sm">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-semibold tabular-nums text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+
+  // ── Right column ──────────────────────────────────────────────────────────
   const RightSidebar = (
-    <section aria-label="Trending topics and suggestions" className="space-y-4">
-      <div className="bg-card rounded-2xl border border-border shadow-sm p-4">
-        <h2 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-primary" /> Trending Topics
-        </h2>
+    <section aria-label="Trending topics and suggestions" className="space-y-5">
+      <div>
+        <h2 className={sideHeading}>Trending Topics</h2>
         {trendingKeywords.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No trending topics yet. Add keywords to your posts to seed trends.</p>
+          <p className="mt-2 px-2.5 text-sm leading-relaxed text-muted-foreground">
+            No trending topics yet. Add topics to your posts to start one.
+          </p>
         ) : (
-           <div className="space-y-1">
+          <div className="mt-2 space-y-0.5">
             {trendingKeywords.map((t, i) => (
               <a
                 key={t.tag}
                 href={`/topic?tag=${encodeURIComponent(t.tag)}`}
-                className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-muted transition-colors group"
+                className="group flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-slate-200/70"
               >
-                <span className="text-xs font-bold text-muted-foreground w-4 flex-shrink-0">{i + 1}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">{t.tag}</p>
-                  <p className="text-[11px] text-muted-foreground">{t.count} post{t.count > 1 ? "s" : ""}</p>
+                <span className="w-4 flex-shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">#{t.tag}</p>
+                  <p className="text-xs text-muted-foreground">{t.count} post{t.count > 1 ? "s" : ""}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-muted-foreground/50 group-hover:text-primary transition-colors flex-shrink-0" />
+                <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
               </a>
             ))}
           </div>
         )}
       </div>
 
-      <div className="rounded-2xl overflow-hidden" style={{ background: "linear-gradient(135deg, #4338ca 0%, #3b82f6 100%)" }}>
-        <div className="p-4 text-white">
-          <h2 className="text-sm font-bold mb-3 flex items-center gap-2">
-            <BarChart2 className="w-4 h-4" /> Quick Stats
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            {[
-              { label: "Posts in feed", value: posts.length },
-              { label: "Your posts", value: posts.filter((p) => p.user_id === userId).length },
-              { label: "Saved", value: posts.filter((p) => p.is_saved).length },
-              { label: "Authored with", value: posts.filter((p) => p.authors.some((a) => a.profile_id === userId)).length },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-white/10 rounded-xl p-3 backdrop-blur-sm">
-                <p className="text-lg font-extrabold">{value}</p>
-                <p className="text-[10px] text-blue-200">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-card rounded-2xl border border-border shadow-sm p-4">
-        <h2 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
-          <Award className="w-4 h-4 text-primary" /> Quick Actions
-        </h2>
-        <div className="space-y-1">
-          <button onClick={handleGoToMentorship} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted text-sm text-foreground transition-colors">
-            <Star className="w-4 h-4 text-muted-foreground" /> <span className="font-medium">Find Mentors</span>
-          </button>
-          <button onClick={handleGoToWorkspace} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted text-sm text-foreground transition-colors">
-            <GitBranch className="w-4 h-4 text-muted-foreground" /> <span className="font-medium">My Workspaces</span>
-          </button>
-        </div>
-      </div>
+      <p className="border-t border-border px-2.5 pt-4 text-xs leading-relaxed text-muted-foreground">
+        <a href="/privacy" className="hover:underline">Privacy</a>
+        <span aria-hidden="true"> · </span>
+        <a href="/terms" className="hover:underline">Terms</a>
+        <span aria-hidden="true"> · </span>
+        {/* 9 Nov 2026: AcademicOrbit rename */}
+        AcademicOrbit
+      </p>
     </section>
   );
 
@@ -714,7 +702,7 @@ if (loading) {
   // button in the top bar (components/AppNav.tsx) shows them instead, one
   // under the other on phones and side by side from 768 px.
   const SidebarMenu = (
-    <div className="grid gap-4 md:grid-cols-2 md:items-start">
+    <div className="grid gap-6 md:grid-cols-2 md:items-start">
       {LeftSidebar}
       {RightSidebar}
     </div>
@@ -728,24 +716,26 @@ if (loading) {
       {/* Page title for screen readers; the design has no visible one (RG-32). */}
       <h1 className="sr-only">Feed</h1>
 
-      <div className="max-w-[1440px] mx-auto px-4 lg:px-6 py-6 pb-24 lg:pb-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[272px_1fr_308px] gap-5">
+      {/* 16 Nov 2026: new design (a narrower middle column for reading, flat
+          side columns) */}
+      <div className="mx-auto max-w-[1320px] px-3 py-5 pb-24 sm:px-4 lg:px-6 lg:pb-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)_280px] xl:grid-cols-[280px_minmax(0,1fr)_320px] xl:gap-8">
           {/* Left */}
           <div className="hidden lg:block">
-            <div className="sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
+            <div className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
               {LeftSidebar}
             </div>
           </div>
 
           {/* Center */}
-          <section className="space-y-4 min-w-0">
+          <section className="mx-auto w-full min-w-0 max-w-[680px] space-y-4">
             {composerOpen ? ComposerExpanded : ComposerStrip}
 
             {posts.length === 0 ? (
-              <div className="bg-card rounded-2xl border border-border shadow-sm p-12 text-center">
-                <FileQuestion className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-                <p className="text-sm font-semibold text-foreground">No posts in your feed yet</p>
-                <p className="text-xs text-muted-foreground mt-1">Be the first to share research with your community.</p>
+              <div className="rounded-2xl border border-border bg-card p-12 text-center">
+                <FileQuestion className="mx-auto mb-3 h-12 w-12 text-muted-foreground/40" aria-hidden="true" />
+                <p className="font-serif text-lg font-semibold text-foreground">No posts in your feed yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">Be the first to share research with your community.</p>
               </div>
             ) : (
               <PostList
@@ -766,7 +756,7 @@ if (loading) {
                   type="button"
                   onClick={handleLoadMorePosts}
                   disabled={loadingMorePosts}
-                  className="px-5 py-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground shadow-sm hover:bg-muted transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loadingMorePosts ? "Loading…" : "Load more posts"}
                 </button>
@@ -776,7 +766,7 @@ if (loading) {
 
           {/* Right */}
           <div className="hidden lg:block">
-            <div className="sticky top-[68px] max-h-[calc(100vh-80px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
+            <div className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
               {RightSidebar}
             </div>
           </div>

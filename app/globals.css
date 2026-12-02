@@ -8,112 +8,231 @@
 :root {
   --font-size: 16px;
 
-  --background: #eef1f8;
-  --foreground: #0f172a;
+  /*
+   * 16 Nov 2026: new design ("paper and ink"). A warm paper background, white
+   * sheets for content, navy ink, one royal blue for actions and the amber of
+   * the logo's orbit ring for brand moments. Replaces the indigo/violet theme.
+   */
+  --background: #f5f4f0;
+  --foreground: #0f1a33;
 
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #0f1a33;
 
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #0f1a33;
 
-  --primary: #4f46e5;
+  --primary: #1d3fa8;
   --primary-foreground: #ffffff;
 
-  --secondary: #e0e7ff;
-  --secondary-foreground: #3730a3;
+  --secondary: #dfe7f9;
+  --secondary-foreground: #1a3285;
 
-  --muted: #f1f5f9;
-  --muted-foreground: #5b6b80; /* 4.8:1 or more on every light background (RG-32) */
+  --muted: #f1f0eb;
+  --muted-foreground: #5a6272; /* 5.3:1 or more on every light background (RG-32) */
 
-  --accent: #eef2ff;
-  --accent-foreground: #4338ca;
+  --accent: #eff3fc;
+  --accent-foreground: #1d3fa8;
 
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
-  --border: rgba(15, 23, 42, 0.09);
+  --border: rgba(15, 26, 51, 0.1);
   --input: transparent;
-  --input-background: #f1f5f9;
-  --switch-background: #cbd5e1;
+  --input-background: #f1f0eb;
+  --switch-background: #cfcec7;
 
-  --ring: #4f46e5;
-  --radius: 0.75rem;
+  --ring: #1d3fa8;
+  --radius: 0.5rem;
+
+  /* Brand extras: the dark "night sky" of the sign-in and home pages, and the
+     orbit ring's amber (text needs the darker --orbit-ink on light paper). */
+  --ink: #0c1530;
+  --ink-soft: #16224a;
+  --orbit: #f28a1c;
+  --orbit-bright: #f7a531;
+  --orbit-soft: #fdf1e0;
+  --orbit-ink: #a64b08;
 
   --font-weight-medium: 500;
   --font-weight-normal: 400;
 
   /*
-   * The --font-jakarta* and --font-jetbrains variables come from next/font in
-   * app/layout.tsx (RG-33). The Latin Extended and Vietnamese parts come first
-   * on purpose: their character ranges leave out a-z, A-Z, digits and
-   * punctuation, so they are only downloaded for text with letters like Ł or ễ.
+   * The --font-inter*, --font-newsreader* and --font-jetbrains variables come
+   * from next/font in app/layout.tsx (RG-33). The Latin Extended and
+   * Vietnamese parts come first on purpose: their character ranges leave out
+   * a-z, A-Z, digits and punctuation, so they are only downloaded for text
+   * with letters like Ł or ễ.
    */
-  --font-sans: var(--font-jakarta-latin-ext), var(--font-jakarta-vietnamese), var(--font-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-inter-latin-ext), var(--font-inter-vietnamese), var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-newsreader-latin-ext), var(--font-newsreader-vietnamese), var(--font-newsreader), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --chart-1: #4f46e5;
-  --chart-2: #7c3aed;
+  --chart-1: #1d3fa8;
+  --chart-2: #f28a1c;
   --chart-3: #0891b2;
   --chart-4: #059669;
-  --chart-5: #d97706;
+  --chart-5: #6d8ade;
 
   --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #4f46e5;
+  --sidebar-foreground: #0f1a33;
+  --sidebar-primary: #1d3fa8;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef2ff;
-  --sidebar-accent-foreground: #4338ca;
-  --sidebar-border: rgba(15, 23, 42, 0.09);
-  --sidebar-ring: #4f46e5;
+  --sidebar-accent: #eff3fc;
+  --sidebar-accent-foreground: #1d3fa8;
+  --sidebar-border: rgba(15, 26, 51, 0.1);
+  --sidebar-ring: #1d3fa8;
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
+  --background: #080f22;
+  --foreground: #f5f4f0;
 
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
+  --card: #0f1a33;
+  --card-foreground: #f5f4f0;
 
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
+  --popover: #0f1a33;
+  --popover-foreground: #f5f4f0;
 
-  --primary: #818cf8;
-  --primary-foreground: #020617;
+  --primary: #9bb0ea;
+  --primary-foreground: #080f22;
 
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
+  --secondary: #1f2940;
+  --secondary-foreground: #f5f4f0;
 
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
+  --muted: #1f2940;
+  --muted-foreground: #8d94a4;
 
-  --accent: #1e1b4b;
-  --accent-foreground: #c7d2fe;
+  --accent: #172a69;
+  --accent-foreground: #c3d0f3;
 
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
 
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.12);
-  --input-background: #1e293b;
-  --switch-background: #475569;
+  --input-background: #1f2940;
+  --switch-background: #485064;
 
-  --ring: #818cf8;
+  --ring: #9bb0ea;
 
-  --chart-1: #818cf8;
-  --chart-2: #a78bfa;
+  --chart-1: #9bb0ea;
+  --chart-2: #f7a531;
   --chart-3: #22d3ee;
   --chart-4: #34d399;
-  --chart-5: #fbbf24;
+  --chart-5: #c3d0f3;
 
-  --sidebar: #0f172a;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #818cf8;
-  --sidebar-primary-foreground: #020617;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f8fafc;
+  --sidebar: #0f1a33;
+  --sidebar-foreground: #f5f4f0;
+  --sidebar-primary: #9bb0ea;
+  --sidebar-primary-foreground: #080f22;
+  --sidebar-accent: #1f2940;
+  --sidebar-accent-foreground: #f5f4f0;
   --sidebar-border: rgba(255, 255, 255, 0.1);
-  --sidebar-ring: #818cf8;
+  --sidebar-ring: #9bb0ea;
+}
+
+/*
+ * 16 Nov 2026: one blue and one grey for the whole app. The pages were written
+ * with Tailwind's indigo, violet, purple and blue, and its slate and gray;
+ * here those names all point at the brand blue and at one neutral scale, so
+ * every page changes with the theme. Each step is at least as dark as the
+ * colour it replaces (text keeps its contrast); the lightest greys are warm
+ * like the paper background.
+ */
+@theme {
+  --color-brand-50: #eff3fc;
+  --color-brand-100: #dfe7f9;
+  --color-brand-200: #c3d0f3;
+  --color-brand-300: #9bb0ea;
+  --color-brand-400: #6d8ade;
+  --color-brand-500: #4666cf;
+  --color-brand-600: #2f52c4;
+  --color-brand-700: #1d3fa8;
+  --color-brand-800: #1a3285;
+  --color-brand-900: #172a69;
+  --color-brand-950: #0f1a40;
+
+  --color-indigo-50: var(--color-brand-50);
+  --color-indigo-100: var(--color-brand-100);
+  --color-indigo-200: var(--color-brand-200);
+  --color-indigo-300: var(--color-brand-300);
+  --color-indigo-400: var(--color-brand-400);
+  --color-indigo-500: var(--color-brand-500);
+  --color-indigo-600: var(--color-brand-600);
+  --color-indigo-700: var(--color-brand-700);
+  --color-indigo-800: var(--color-brand-800);
+  --color-indigo-900: var(--color-brand-900);
+  --color-indigo-950: var(--color-brand-950);
+
+  --color-violet-50: var(--color-brand-50);
+  --color-violet-100: var(--color-brand-100);
+  --color-violet-200: var(--color-brand-200);
+  --color-violet-300: var(--color-brand-300);
+  --color-violet-400: var(--color-brand-400);
+  --color-violet-500: var(--color-brand-500);
+  --color-violet-600: var(--color-brand-600);
+  --color-violet-700: var(--color-brand-700);
+  --color-violet-800: var(--color-brand-800);
+  --color-violet-900: var(--color-brand-900);
+  --color-violet-950: var(--color-brand-950);
+
+  --color-purple-50: var(--color-brand-50);
+  --color-purple-100: var(--color-brand-100);
+  --color-purple-200: var(--color-brand-200);
+  --color-purple-300: var(--color-brand-300);
+  --color-purple-400: var(--color-brand-400);
+  --color-purple-500: var(--color-brand-500);
+  --color-purple-600: var(--color-brand-600);
+  --color-purple-700: var(--color-brand-700);
+  --color-purple-800: var(--color-brand-800);
+  --color-purple-900: var(--color-brand-900);
+  --color-purple-950: var(--color-brand-950);
+
+  --color-blue-50: var(--color-brand-50);
+  --color-blue-100: var(--color-brand-100);
+  --color-blue-200: var(--color-brand-200);
+  --color-blue-300: var(--color-brand-300);
+  --color-blue-400: var(--color-brand-400);
+  --color-blue-500: var(--color-brand-500);
+  --color-blue-600: var(--color-brand-600);
+  --color-blue-700: var(--color-brand-700);
+  --color-blue-800: var(--color-brand-800);
+  --color-blue-900: var(--color-brand-900);
+  --color-blue-950: var(--color-brand-950);
+
+  --color-slate-50: #f8f8f5;
+  --color-slate-100: #f1f0eb;
+  --color-slate-200: #e4e3dc;
+  --color-slate-300: #cfcec7;
+  --color-slate-400: #8d94a4;
+  --color-slate-500: #626a7c;
+  --color-slate-600: #485064;
+  --color-slate-700: #343d52;
+  --color-slate-800: #1f2940;
+  --color-slate-900: #0f1a33;
+  --color-slate-950: #080f22;
+
+  --color-gray-50: var(--color-slate-50);
+  --color-gray-100: var(--color-slate-100);
+  --color-gray-200: var(--color-slate-200);
+  --color-gray-300: var(--color-slate-300);
+  --color-gray-400: var(--color-slate-400);
+  --color-gray-500: var(--color-slate-500);
+  --color-gray-600: var(--color-slate-600);
+  --color-gray-700: var(--color-slate-700);
+  --color-gray-800: var(--color-slate-800);
+  --color-gray-900: var(--color-slate-900);
+  --color-gray-950: var(--color-slate-950);
+
+  /* Flatter, navy-tinted shadows: sheets sit on the paper, menus float. */
+  --shadow-2xs: 0 1px rgb(15 26 51 / 0.04);
+  --shadow-xs: 0 1px 2px 0 rgb(15 26 51 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(15 26 51 / 0.04);
+  --shadow-md: 0 4px 12px -4px rgb(15 26 51 / 0.1), 0 1px 3px 0 rgb(15 26 51 / 0.05);
+  --shadow-lg: 0 10px 28px -8px rgb(15 26 51 / 0.14), 0 2px 6px -2px rgb(15 26 51 / 0.06);
+  --shadow-xl: 0 18px 44px -12px rgb(15 26 51 / 0.2), 0 4px 10px -4px rgb(15 26 51 / 0.08);
+  --shadow-2xl: 0 30px 70px -18px rgb(15 26 51 / 0.32);
 }
 
 @theme inline {
@@ -162,6 +281,14 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  /* 16 Nov 2026: brand extras (bg-ink, text-orbit, bg-orbit-soft, ...) */
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-orbit: var(--orbit);
+  --color-orbit-bright: var(--orbit-bright);
+  --color-orbit-soft: var(--orbit-soft);
+  --color-orbit-ink: var(--orbit-ink);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -170,8 +297,9 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-serif);
   --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
   --font-mono: var(--font-mono);
 }
 
@@ -189,6 +317,19 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
+    /* 16 Nov 2026: Inter reads best a touch tighter */
+    letter-spacing: -0.006em;
+  }
+
+  /* 16 Nov 2026: page titles are set in the serif, like a journal's */
+  h1 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+
+  /* 16 Nov 2026: selected text takes the orbit's amber */
+  ::selection {
+    background: rgb(242 138 28 / 0.28);
   }
 
   button,
@@ -199,172 +340,77 @@
   }
 }
 
-/* ── Landing page motion utilities ── */
+/* ── 16 Nov 2026: brand pieces of the new design ── */
 
-@keyframes float-slow {
-  0%,
-  100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-
-  50% {
-    transform: translateY(-18px) rotate(1deg);
-  }
+/* The italic accent word in a serif headline ("…finds its orbit"). */
+.serif-italic {
+  font-family: var(--font-newsreader-italic), var(--font-serif);
+  font-style: italic;
 }
 
-@keyframes float-slower {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-
-  50% {
-    transform: translateY(14px);
-  }
+/* The night sky behind the sign-in pages and the home page's dark bands. */
+.night-sky {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(60rem 36rem at 85% -10%, rgb(47 82 196 / 0.38), transparent 60%),
+    radial-gradient(44rem 30rem at -10% 110%, rgb(242 138 28 / 0.16), transparent 62%);
 }
 
-@keyframes blob-move {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-
-  33% {
-    transform: translate(30px, -40px) scale(1.08);
-  }
-
-  66% {
-    transform: translate(-25px, 25px) scale(0.95);
-  }
-}
-
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-
+/* The orbit scene (components/OrbitScene.tsx): rings turn slowly, the dots on
+   them stay upright, stars twinkle. Still when the visitor asks for less motion. */
+@keyframes orbit-turn {
   to {
-    opacity: 1;
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes orbit-float {
+  0%,
+  100% {
     transform: translateY(0);
   }
-}
-
-@keyframes gentle-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
 
   50% {
-    opacity: 0.55;
+    transform: translateY(-10px);
   }
 }
 
-@keyframes marquee-scroll {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(-50%);
-  }
+.orbit-turn {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbit-turn var(--orbit-time, 60s) linear infinite;
 }
 
-.animate-float-slow {
-  animation: float-slow 7s ease-in-out infinite;
+.orbit-turn-back {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbit-turn var(--orbit-time, 60s) linear infinite reverse;
 }
 
-.animate-float-slower {
-  animation: float-slower 9s ease-in-out infinite;
+.orbit-twinkle {
+  animation: orbit-twinkle var(--orbit-time, 4s) ease-in-out infinite;
 }
 
-.animate-blob {
-  animation: blob-move 16s ease-in-out infinite;
+.orbit-float {
+  animation: orbit-float var(--orbit-time, 8s) ease-in-out infinite;
 }
 
-.animate-gentle-pulse {
-  animation: gentle-pulse 3s ease-in-out infinite;
-}
-
-.animate-marquee {
-  animation: marquee-scroll 28s linear infinite;
-}
-
-.reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-/* ── Home page monochrome theme ── */
-
-.landing-monochrome {
-  --background: #ffffff;
-  --foreground: #09090b;
-
-  --card: #ffffff;
-  --card-foreground: #09090b;
-
-  --popover: #ffffff;
-  --popover-foreground: #09090b;
-
-  --primary: #09090b;
-  --primary-foreground: #ffffff;
-
-  --secondary: #f4f4f5;
-  --secondary-foreground: #09090b;
-
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-
-  --accent: #ffffff;
-  --accent-foreground: #09090b;
-
-  --border: rgba(9, 9, 11, 0.12);
-  --ring: #09090b;
-}
-
-@keyframes text-slide-left-right {
-  from {
-    opacity: 0;
-    transform: translateX(-34px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.reveal-left {
-  opacity: 0;
-  transform: translateX(-34px);
-  transition:
-    opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.reveal-left.is-visible {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-/* 12 Nov 2026: SEO and accessibility. The landing page's sections fade in
-   with JavaScript; without it (some search engines and link-preview bots) or
-   when the visitor asks for less motion, they are shown at once instead of
-   staying invisible. */
-@media (scripting: none), (prefers-reduced-motion: reduce) {
-  .reveal,
-  .reveal-left {
-    opacity: 1;
-    transform: none;
-    transition: none;
+@media (prefers-reduced-motion: reduce) {
+  .orbit-turn,
+  .orbit-turn-back,
+  .orbit-twinkle,
+  .orbit-float {
+    animation: none;
   }
 }

@@ -7,6 +7,9 @@ import { isPasswordRecoverySession, supabase } from '@/lib/supabase'
 import { passwordProblem } from '@/lib/passwordPolicy'
 import { logDev } from '@/lib/log'
 import { friendlyAuthError } from '@/lib/feedback'
+// 16 Nov 2026: new design
+import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_LABEL, AUTH_LINK } from '@/components/auth/AuthShell'
+import PasswordInput from '@/components/auth/PasswordInput'
 
 export default function ResetPasswordPage() {
   const router = useRouter()
@@ -151,41 +154,32 @@ export default function ResetPasswordPage() {
   const strengthMessage = getPasswordStrengthMessage()
 
   if (checkingSession) {
+    // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
     return (
-      <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <div className="rounded-2xl bg-white p-8 shadow-lg">
-          <p className="text-gray-700">Verifying reset link...</p>
-        </div>
-      </main>
+      <AuthShell title="Create new password">
+        <p role="status" className="text-[15px] text-muted-foreground">Verifying reset link...</p>
+      </AuthShell>
     )
   }
 
+  // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <form
-        onSubmit={handleUpdatePassword}
-        noValidate
-        className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg"
-      >
-        <h1 className="text-3xl font-bold text-gray-900">Create new password</h1>
-
-        <p className="mt-2 text-sm text-gray-600">
-          {/* 9 Nov 2026: AcademicOrbit rename */}
-          Choose a strong password for your AcademicOrbit account.
-        </p>
-
-        <div className="mt-6 space-y-4">
+    <AuthShell
+      title="Create new password"
+      // 9 Nov 2026: AcademicOrbit rename
+      intro="Choose a strong password for your AcademicOrbit account."
+    >
+      <form onSubmit={handleUpdatePassword} noValidate>
+        <div className="space-y-4">
           <div>
-            <label htmlFor="reset-password" className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label htmlFor="reset-password" className={AUTH_LABEL}>
               New password
             </label>
-            <input
+            <PasswordInput
               id="reset-password"
-              type="password"
               autoComplete="new-password"
-              aria-describedby={password && strengthMessage ? 'reset-password-strength' : undefined}
+              describedBy={password && strengthMessage ? 'reset-password-strength' : undefined}
               placeholder="New password"
-              className="w-full rounded-xl border border-gray-200 p-3 text-gray-900 placeholder:text-gray-400 outline-none focus:border-black"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={!hasSession || loading}
@@ -193,15 +187,13 @@ export default function ResetPasswordPage() {
           </div>
 
           <div>
-            <label htmlFor="reset-password-confirm" className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label htmlFor="reset-password-confirm" className={AUTH_LABEL}>
               Confirm new password
             </label>
-            <input
+            <PasswordInput
               id="reset-password-confirm"
-              type="password"
               autoComplete="new-password"
               placeholder="Confirm new password"
-              className="w-full rounded-xl border border-gray-200 p-3 text-gray-900 placeholder:text-gray-400 outline-none focus:border-black"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               disabled={!hasSession || loading}
@@ -209,42 +201,35 @@ export default function ResetPasswordPage() {
           </div>
 
           {password && strengthMessage && (
-            <p id="reset-password-strength" className="rounded-xl bg-yellow-50 px-4 py-3 text-sm text-yellow-700">
+            <p id="reset-password-strength" className="rounded-xl border border-amber-200 bg-orbit-soft px-4 py-3 text-sm text-orbit-ink">
               {strengthMessage}
             </p>
           )}
 
           {message && (
-            <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">
+            <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
               {message}
             </p>
           )}
 
           {errorMessage && (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p role="alert" className={AUTH_ERROR}>
               {errorMessage}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={!hasSession || loading}
-            className="w-full rounded-xl bg-black py-3 font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={!hasSession || loading} className={`${AUTH_BUTTON} disabled:cursor-not-allowed`}>
             {loading ? 'Updating password...' : 'Update password'}
           </button>
         </div>
 
-        <p className="mt-6 text-sm text-gray-600">
+        <p className="mt-6 text-sm text-muted-foreground">
           Need another link?{' '}
-          <Link
-            href="/auth/forgot-password"
-            className="font-medium text-blue-600 hover:underline"
-          >
+          <Link href="/auth/forgot-password" className={AUTH_LINK}>
             Request again
           </Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   )
 }

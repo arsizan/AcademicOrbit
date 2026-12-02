@@ -10,33 +10,38 @@ import {
   Image as ImageIcon,
   Lock,
   Presentation,
+  // 16 Nov 2026: new design (post type badge)
+  MessageSquareText,
+  ScrollText,
 } from "lucide-react";
 import type { ViewerFile } from "@/components/FileViewerModal";
 import type { Attachment, ContentAuthor } from "@/lib/posts/types";
+// 16 Nov 2026: the list of post types
+import { postTypeInfo, postTypeLabel, type PostTypeTone } from "@/lib/posts/postTypes";
 
 // Small pieces of a post card shared by the Feed and Topic pages (audit RG-24).
 
-const POST_TYPE_STYLE: Record<string, string> = {
-  research_note: "bg-blue-50 text-blue-700 border-blue-200",
-  paper_draft: "bg-violet-50 text-violet-700 border-violet-200",
-  published_paper: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  dataset: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  presentation: "bg-orange-50 text-orange-700 border-orange-200",
-  code_project: "bg-slate-100 text-slate-700 border-slate-200",
-  question: "bg-amber-50 text-amber-700 border-amber-200",
-  announcement: "bg-red-50 text-red-700 border-red-200",
+// 16 Nov 2026: new design. The badge on a post: a small coloured label with
+// an icon, one colour per kind of post (lib/posts/postTypes.ts).
+const TONE_STYLE: Record<PostTypeTone, string> = {
+  paper: "text-brand-700",
+  output: "text-emerald-700",
+  talk: "text-orbit-ink",
+  community: "text-slate-600",
 };
 
-const POST_TYPE_LABEL: Record<string, string> = {
-  research_note: "Research Note",
-  paper_draft: "Paper Draft",
-  published_paper: "Published Paper",
-  dataset: "Dataset",
-  presentation: "Presentation",
-  code_project: "Code / Project",
-  question: "Question",
-  announcement: "Announcement",
-};
+function TypeIcon({ tone, className }: { tone: PostTypeTone; className: string }) {
+  switch (tone) {
+    case "paper":
+      return <ScrollText className={className} aria-hidden="true" />;
+    case "output":
+      return <Database className={className} aria-hidden="true" />;
+    case "talk":
+      return <Presentation className={className} aria-hidden="true" />;
+    default:
+      return <MessageSquareText className={className} aria-hidden="true" />;
+  }
+}
 
 export function formatPostTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
@@ -89,7 +94,9 @@ export function attachmentToViewerFile(att: Attachment): ViewerFile {
 }
 
 function colorFromString(s: string) {
-  const palette = ["#4f46e5", "#7c3aed", "#0e7490", "#047857", "#dc2626", "#b45309"];
+  // 16 Nov 2026: new design (navy, blue, teal, green, plum, amber-brown; white
+  // initials read at 5:1 or more on each)
+  const palette = ["#1d3fa8", "#16224a", "#0e7490", "#047857", "#8a3566", "#a64b08"];
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return palette[Math.abs(hash) % palette.length];
@@ -120,7 +127,7 @@ export function Avatar({
   const initials = getInitials(name);
   return (
     <div
-      className={`${s} rounded-full flex items-center justify-center font-bold text-white flex-shrink-0 overflow-hidden`}
+      className={`${s} rounded-full flex items-center justify-center font-semibold text-white flex-shrink-0 overflow-hidden`}
       style={{ backgroundColor: color }}
     >
       {picUrl ? (
@@ -136,14 +143,13 @@ export function Avatar({
 }
 
 export function TypeBadge({ postType }: { postType: string | null }) {
-  const key = postType || "research_note";
+  const info = postTypeInfo(postType);
   return (
     <span
-      className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-        POST_TYPE_STYLE[key] ?? POST_TYPE_STYLE.research_note
-      }`}
+      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${TONE_STYLE[info.tone]}`}
     >
-      {POST_TYPE_LABEL[key] ?? formatLabel(key)}
+      <TypeIcon tone={info.tone} className="h-3.5 w-3.5" />
+      {postTypeLabel(postType)}
     </span>
   );
 }

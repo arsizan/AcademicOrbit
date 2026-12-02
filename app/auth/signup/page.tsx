@@ -9,6 +9,9 @@ import { friendlyAuthError } from '@/lib/feedback'
 import { CAPTCHA_ENABLED, CAPTCHA_MISSING_MESSAGE } from '@/lib/captcha'
 import { MINIMUM_AGE, TERMS_VERSION } from '@/lib/legal'
 import TurnstileWidget from '@/components/TurnstileWidget'
+// 16 Nov 2026: new design
+import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK } from '@/components/auth/AuthShell'
+import PasswordInput from '@/components/auth/PasswordInput'
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('')
@@ -147,102 +150,99 @@ export default function SignUpPage() {
     }
   }
 
+  // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <form
-        onSubmit={handleSignUp}
-        noValidate
-        className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg"
-      >
-        <h1 className="text-3xl font-bold text-gray-900">Sign Up</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          {/* 9 Nov 2026: AcademicOrbit rename */}
-          Create your AcademicOrbit profile.
-        </p>
+    <AuthShell
+      wide
+      title="Join AcademicOrbit"
+      intro="Create your AcademicOrbit profile. It is free for students, faculty and alumni."
+    >
+      <form onSubmit={handleSignUp} noValidate>
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="signup-name" className={AUTH_LABEL}>
+                Full name
+              </label>
+              <input
+                id="signup-name"
+                autoComplete="name"
+                className={AUTH_INPUT}
+                placeholder="Your full name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
 
-        <div className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="signup-name" className="mb-1.5 block text-sm font-medium text-gray-700">
-              Full name
-            </label>
-            <input
-              id="signup-name"
-              autoComplete="name"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
-              placeholder="Your full name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-            />
+            <div>
+              <label htmlFor="signup-email" className={AUTH_LABEL}>
+                Email
+              </label>
+              <input
+                id="signup-email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                className={AUTH_INPUT}
+                placeholder="you@university.edu"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
           </div>
 
           <div>
-            <label htmlFor="signup-email" className="mb-1.5 block text-sm font-medium text-gray-700">
-              Email
-            </label>
-            <input
-              id="signup-email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
-              placeholder="you@university.edu"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="signup-password" className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label htmlFor="signup-password" className={AUTH_LABEL}>
               Password
             </label>
-            <input
+            <PasswordInput
               id="signup-password"
-              type="password"
               autoComplete="new-password"
-              aria-describedby="signup-password-hint"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
+              describedBy="signup-password-hint"
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <p id="signup-password-hint" className="mt-1.5 text-xs text-gray-500">{PASSWORD_HINT}</p>
+            <p id="signup-password-hint" className="mt-1.5 text-xs text-muted-foreground">{PASSWORD_HINT}</p>
           </div>
 
-          <div>
-            <label htmlFor="signup-department" className="mb-1.5 block text-sm font-medium text-gray-700">
-              Department
-            </label>
-            <input
-              id="signup-department"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
-              placeholder="e.g. CSE"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="signup-department" className={AUTH_LABEL}>
+                Department
+              </label>
+              <input
+                id="signup-department"
+                className={AUTH_INPUT}
+                placeholder="e.g. CSE"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="signup-skills" className={AUTH_LABEL}>
+                Skills
+              </label>
+              <input
+                id="signup-skills"
+                className={AUTH_INPUT}
+                placeholder="e.g. AI, Machine Learning, Java"
+                value={skills}
+                onChange={(e) => setSkills(e.target.value)}
+              />
+            </div>
           </div>
 
-          <div>
-            <label htmlFor="signup-skills" className="mb-1.5 block text-sm font-medium text-gray-700">
-              Skills
-            </label>
-            <input
-              id="signup-skills"
-              className="w-full rounded-xl border p-3 outline-none focus:border-black"
-              placeholder="e.g. AI, Machine Learning, Java"
-              value={skills}
-              onChange={(e) => setSkills(e.target.value)}
-            />
-          </div>
+          <fieldset className="space-y-3 rounded-xl border border-slate-300 bg-card p-4">
+            <legend className="px-1 text-sm font-medium text-foreground">Before you join</legend>
 
-          <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4">
-            <legend className="px-1 text-sm font-medium text-gray-700">Before you join</legend>
-
-            <label htmlFor="signup-age" className="flex items-start gap-3 text-sm text-gray-700">
+            <label htmlFor="signup-age" className="flex items-start gap-3 text-sm text-foreground">
               <input
                 ref={ageRef}
                 id="signup-age"
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 shrink-0 accent-black"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#1d3fa8]"
                 checked={ageConfirmed}
                 aria-invalid={consentProblem === 'age' || undefined}
                 aria-describedby={consentProblem === 'age' ? 'signup-message' : undefined}
@@ -254,12 +254,12 @@ export default function SignUpPage() {
               <span>I am {MINIMUM_AGE} years old or older.</span>
             </label>
 
-            <label htmlFor="signup-terms" className="flex items-start gap-3 text-sm text-gray-700">
+            <label htmlFor="signup-terms" className="flex items-start gap-3 text-sm text-foreground">
               <input
                 ref={termsRef}
                 id="signup-terms"
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 shrink-0 accent-black"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#1d3fa8]"
                 checked={termsAccepted}
                 aria-invalid={consentProblem === 'terms' || undefined}
                 aria-describedby={consentProblem === 'terms' ? 'signup-message' : undefined}
@@ -270,11 +270,11 @@ export default function SignUpPage() {
               />
               <span>
                 I agree to the{' '}
-                <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-blue-600 underline hover:no-underline">
+                <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline hover:no-underline">
                   Terms of Service
                 </Link>{' '}
                 and the{' '}
-                <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-blue-600 underline hover:no-underline">
+                <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline hover:no-underline">
                   Privacy Policy
                 </Link>
                 .
@@ -288,30 +288,24 @@ export default function SignUpPage() {
             <p
               id="signup-message"
               role={messageIsError ? 'alert' : 'status'}
-              className={`rounded-xl px-4 py-3 text-sm ${
-                messageIsError ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'
-              }`}
+              className={messageIsError ? AUTH_ERROR : 'rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800'}
             >
               {message}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-black py-3 text-white hover:bg-gray-800 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={AUTH_BUTTON}>
             {loading ? 'Creating account...' : 'Create Account'}
           </button>
         </div>
 
-        <p className="mt-6 text-sm text-gray-600">
+        <p className="mt-6 text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link href="/auth/login" className="font-medium text-blue-600 hover:underline">
+          <Link href="/auth/login" className={AUTH_LINK}>
             Login
           </Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   )
 }

@@ -143,7 +143,8 @@ test('on a narrow screen the Menu button shows the feed\'s side columns', async 
   await menuButton.click();
   const menu = app.getByRole('dialog', { name: 'Menu' });
   await expect(menu.getByRole('heading', { name: 'Trending Topics' })).toBeVisible();
-  await expect(menu.getByRole('heading', { name: 'Quick Stats' })).toBeVisible();
+  // 16 Nov 2026: new design (the numbers are under "Your Activity" now)
+  await expect(menu.getByRole('heading', { name: 'Your Activity' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Project Workspace' })).toBeVisible();
   expect(await accessibilityProblems(app)).toEqual([]);
   await app.keyboard.press('Escape');

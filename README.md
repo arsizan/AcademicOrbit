@@ -108,6 +108,6 @@ Security model:
 
 ## Fonts and pictures
 
-Plus Jakarta Sans and JetBrains Mono are served from `app/fonts/` under the
+Inter, Newsreader and JetBrains Mono are served from `app/fonts/` under the
 SIL Open Font License 1.1 (license texts in the same folder). The default profile
 cover (`public/images/default-cover.svg`) is original artwork made for this project.
