@@ -24,6 +24,13 @@ export type MemberMatch = {
   mentorshipAvailable: boolean;
 };
 
+/**
+ * 2 Dec 2026: a page of AcademicOrbit offered under a help answer. Always one
+ * of the fixed links in lib/ai/platformGuide.ts (HELP_LINKS), never a link a
+ * model wrote.
+ */
+export type HelpLink = { href: string; label: string };
+
 /** What kind of question the user asked, so the UI can render the right block. */
 export type AnswerKind =
   | "research"
@@ -51,6 +58,8 @@ export type AssistantAnswer = {
   members: MemberMatch[];
   /** Follow-up searches the user can click. */
   relatedQueries: string[];
+  /** 2 Dec 2026: pages to open next, for answers about using AcademicOrbit. */
+  links?: HelpLink[];
   /** Total works matching in OpenAlex, for the "see all" link. */
   totalFound: number;
   /** The query actually searched, which may differ from what the user typed. */
@@ -90,6 +99,8 @@ export type AssistantEvent =
     }
   | { type: "members"; members: MemberMatch[] }
   /** The answer text SO FAR — cumulative, so the client just assigns it. */
-  | { type: "answer_progress"; text: string }
+  // 2 Dec 2026: `kind` when no papers came first (a help answer), so the
+  // client knows what it is showing.
+  | { type: "answer_progress"; text: string; kind?: AnswerKind }
   | { type: "done"; answer: AssistantAnswer }
   | { type: "error"; message: string };

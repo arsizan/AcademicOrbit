@@ -25,15 +25,20 @@ const MAX_ENTRIES = 40;
 
 const cache = new Map<string, Entry>();
 
-function keyFor(question: string): string {
-  return `${process.env.AI_PROVIDER || "gemini"}:${question
+/*
+ * 2 Dec 2026: `scope`. A research answer is the same on every page ("any");
+ * an answer about using AcademicOrbit may depend on the page it was asked on
+ * ("page:messages"), so it is only reused there. Answers that leaned on the
+ * conversation before them are never cached (app/api/assistant/route.ts).
+ */
+function keyFor(question: string, scope: string): string {
+  return `${process.env.AI_PROVIDER || "gemini"}:${scope}:${question
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim()}`;
 }
 
-export function readCachedAnswer(question: string): CachedAnswer | null {
-  const key = keyFor(question);
+function readOne(key: string): CachedAnswer | null {
   const hit = cache.get(key);
 
   if (!hit) return null;
@@ -51,8 +56,17 @@ export function readCachedAnswer(question: string): CachedAnswer | null {
   return hit.value;
 }
 
-export function writeCachedAnswer(question: string, value: CachedAnswer) {
-  const key = keyFor(question);
+/** The first cached answer for this question in any of the scopes, in order. */
+export function readCachedAnswer(question: string, scopes: string[] = ["any"]): CachedAnswer | null {
+  for (const scope of scopes) {
+    const hit = readOne(keyFor(question, scope));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export function writeCachedAnswer(question: string, value: CachedAnswer, scope = "any") {
+  const key = keyFor(question, scope);
   cache.delete(key);
   cache.set(key, { value, expiresAt: Date.now() + TTL_MS });
 

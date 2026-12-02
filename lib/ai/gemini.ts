@@ -148,12 +148,14 @@ function requireKey(): string {
 function buildGenerationConfig(
   tool: GenerateArgs["tool"],
   maxTokens: number,
+  // 2 Dec 2026: a call can ask for another temperature (the help answers do)
+  temperature = 0.2,
 ): Record<string, unknown> {
   const config: Record<string, unknown> = {
     responseMimeType: "application/json",
     responseSchema: toGeminiSchema(tool.input_schema),
     maxOutputTokens: maxTokens,
-    temperature: 0.2,
+    temperature,
   };
 
   // Gemini 2.5+ models spend output tokens on hidden reasoning, which can eat
@@ -229,6 +231,7 @@ export async function generateStructured<T>({
   maxTokens = 4096,
   timeoutMs = 20000,
   model,
+  temperature, // 2 Dec 2026
 }: GenerateArgs): Promise<T> {
   const apiKey = requireKey();
 
@@ -251,7 +254,7 @@ export async function generateStructured<T>({
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: "user", parts: [{ text: userMessage }] }],
-            generationConfig: buildGenerationConfig(tool, maxTokens),
+            generationConfig: buildGenerationConfig(tool, maxTokens, temperature),
           }),
         },
       );
@@ -401,6 +404,7 @@ export async function generateStructuredStream<T>({
   maxTokens = 4096,
   timeoutMs = 20000,
   model,
+  temperature, // 2 Dec 2026
   partialField,
   onPartial,
 }: GenerateStreamArgs): Promise<T> {
@@ -423,7 +427,7 @@ export async function generateStructuredStream<T>({
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: "user", parts: [{ text: userMessage }] }],
-            generationConfig: buildGenerationConfig(tool, maxTokens),
+            generationConfig: buildGenerationConfig(tool, maxTokens, temperature),
           }),
         },
       );

@@ -53,6 +53,12 @@ export type GenerateArgs = {
    * routing step, which does not need the model that writes the answers.
    */
   model?: string;
+  /**
+   * 2 Dec 2026: how freely the model words its reply. Unset keeps each
+   * adapter's default (0.2 for Gemini). The platform help answers use a little
+   * more, so they read like a person and not a manual.
+   */
+  temperature?: number;
 };
 
 export type GenerateStreamArgs = GenerateArgs & {

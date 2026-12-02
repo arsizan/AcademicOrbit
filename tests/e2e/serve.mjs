@@ -3,6 +3,7 @@
 // E2E_SKIP_BUILD=1 reuses the last test build.
 import { spawn, spawnSync } from 'node:child_process';
 import { SUPABASE_URL } from './fake-supabase.mjs';
+import { GEMINI_LOG } from './gemini-log.mjs';
 
 const env = {
   ...process.env,
@@ -16,6 +17,12 @@ const env = {
   NEXT_PUBLIC_CONTACT_EMAIL: 'help@academicorbit.test',
   NEXT_DIST_DIR: '.next-e2e',
   NEXT_TELEMETRY_DISABLED: '1',
+  // 2 Dec 2026: the assistant talks to a fake Gemini (tests/e2e/fake-gemini.mjs),
+  // loaded into the server; it writes what it was sent to GEMINI_LOG.
+  GEMINI_API_KEY: 'e2e-fake-gemini-key',
+  GEMINI_MODEL: 'e2e-model',
+  E2E_GEMINI_LOG: GEMINI_LOG,
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${new URL('./fake-gemini.mjs', import.meta.url).href}`.trim(),
 };
 
 const port = process.env.E2E_PORT || '3100';

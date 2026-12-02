@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { Fragment, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   BookOpen,
   ExternalLink,
   FileText,
@@ -13,6 +14,105 @@ import {
   Users,
 } from "lucide-react";
 import type { AssistantAnswer } from "@/lib/ai/types";
+
+/*
+ * 2 Dec 2026: answers that are not research answers (help with using
+ * AcademicOrbit, small talk, general knowledge) can have **bold** names,
+ * numbered steps and "- " lists. They are turned into React elements here;
+ * nothing the model writes is ever treated as HTML.
+ */
+type TextBlock =
+  | { type: "p"; lines: string[] }
+  | { type: "ol"; start: number; items: string[] }
+  | { type: "ul"; items: string[] };
+
+function toBlocks(text: string): TextBlock[] {
+  const blocks: TextBlock[] = [];
+  let last: TextBlock | undefined;
+
+  for (const raw of text.split(/\r?\n/)) {
+    // A heading the model was asked not to write is shown as a plain line.
+    const line = raw.trim().replace(/^#{1,6}\s+/, "");
+    if (!line) {
+      last = undefined;
+      continue;
+    }
+
+    const numbered = line.match(/^(\d{1,2})[.)]\s+(.+)$/);
+    const bullet = line.match(/^[-•*]\s+(.+)$/);
+
+    if (numbered) {
+      if (last?.type === "ol") last.items.push(numbered[2]);
+      else blocks.push((last = { type: "ol", start: Number(numbered[1]), items: [numbered[2]] }));
+    } else if (bullet) {
+      if (last?.type === "ul") last.items.push(bullet[1]);
+      else blocks.push((last = { type: "ul", items: [bullet[1]] }));
+    } else if (last?.type === "p") {
+      last.lines.push(line);
+    } else {
+      blocks.push((last = { type: "p", lines: [line] }));
+    }
+  }
+
+  return blocks;
+}
+
+/** **bold** pieces as <strong>, the rest as text. */
+function inline(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*)/g).map((piece, index) =>
+    /^\*\*[^*\n]+\*\*$/.test(piece) ? (
+      <strong key={index} className="font-semibold">
+        {piece.slice(2, -2)}
+      </strong>
+    ) : (
+      <Fragment key={index}>{piece}</Fragment>
+    ),
+  );
+}
+
+function RichText({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      {toBlocks(text).map((block, index) =>
+        block.type === "p" ? (
+          <p key={index}>
+            {block.lines.map((line, lineIndex) => (
+              <Fragment key={lineIndex}>
+                {lineIndex > 0 && <br />}
+                {inline(line)}
+              </Fragment>
+            ))}
+          </p>
+        ) : block.type === "ol" ? (
+          <ol
+            key={index}
+            start={block.start}
+            className="flex list-decimal flex-col gap-1.5 pl-5 marker:font-semibold marker:text-primary"
+          >
+            {block.items.map((item, itemIndex) => (
+              <li key={itemIndex} className="pl-0.5">
+                {inline(item)}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <ul key={index} className="flex list-disc flex-col gap-1.5 pl-5 marker:text-muted-foreground">
+            {block.items.map((item, itemIndex) => (
+              <li key={itemIndex} className="pl-0.5">
+                {inline(item)}
+              </li>
+            ))}
+          </ul>
+        ),
+      )}
+    </div>
+  );
+}
+
+// Only paths inside AcademicOrbit ("/workspace"), never another site. The
+// server only sends fixed links; this also covers an answer restored from the
+// browser's session storage.
+const IN_APP_PATH = /^\/(?!\/)[\w\-/?=&.]*$/;
 
 /**
  * One answer, rendered as separate blocks rather than a paragraph of chat.
@@ -25,10 +125,15 @@ import type { AssistantAnswer } from "@/lib/ai/types";
 export default function AssistantAnswerBlock({
   answer,
   onFollowUp,
+  onNavigate,
 }: {
   answer: AssistantAnswer;
   onFollowUp: (query: string) => void;
+  /** 2 Dec 2026: called when one of the answer's page buttons is used. */
+  onNavigate?: () => void;
 }) {
+  const links = (answer.links ?? []).filter((link) => IN_APP_PATH.test(link.href));
+
   const paperRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   const jumpToPaper = useCallback((paperId: string) => {
@@ -94,13 +199,38 @@ export default function AssistantAnswerBlock({
                     : "Answer"}
             </p>
           )}
-          <p
-            className={`text-[14.5px] leading-6 text-foreground ${
-              answer.kind === "chit_chat" ? "" : "mt-2"
-            }`}
-          >
-            {renderAnswerText(answer.answer)}
-          </p>
+          {/* 2 Dec 2026: research answers keep their citation buttons; the
+              others get steps, lists and bold names */}
+          {answer.kind === "research" ? (
+            <p className="mt-2 text-[14.5px] leading-6 text-foreground">
+              {renderAnswerText(answer.answer)}
+            </p>
+          ) : (
+            <div
+              className={`text-[14.5px] leading-6 text-foreground ${
+                answer.kind === "chit_chat" ? "" : "mt-2"
+              }`}
+            >
+              <RichText text={answer.answer} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── 2 Dec 2026: pages the help answer points to ────────────────── */}
+      {links.length > 0 && (
+        <div className="-mt-1 flex flex-wrap gap-1.5">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={onNavigate}
+              className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+            >
+              Go to {link.label}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          ))}
         </div>
       )}
 
@@ -276,7 +406,8 @@ export default function AssistantAnswerBlock({
       {answer.relatedQueries.length > 0 && (
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Explore next
+            {/* 2 Dec 2026: help answers suggest questions, not searches */}
+            {answer.kind === "product_help" ? "You might also ask" : "Explore next"}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {answer.relatedQueries.map((query) => (

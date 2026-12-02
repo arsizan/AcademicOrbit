@@ -124,7 +124,9 @@ const sections: LegalSection[] = [
     title: "The research assistant",
     body: (
       <p>
-        Its answers are written by an AI model from public information about published papers. They can be wrong or
+        {/* 2 Dec 2026: help with using AcademicOrbit */}
+        Its answers are written by an AI model from public information about published papers or, for questions about
+        using AcademicOrbit, from our guide to the site. They can be wrong or
         incomplete, so check the cited papers before relying on them. Questions go to Google&rsquo;s free AI service,
         which may keep and read them: do not type personal, confidential or unpublished work into the assistant. Journal figures shown with papers are open metrics from OpenAlex, not Clarivate&rsquo;s Journal
         Impact Factor.

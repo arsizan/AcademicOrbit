@@ -11,12 +11,43 @@ import type {
 import AssistantAnswerBlock from "./AssistantAnswerBlock";
 import { Sparkles, X, ArrowUp, AlertCircle, Loader2, RotateCcw } from "lucide-react";
 
-const SUGGESTIONS = [
+// 2 Dec 2026: two research questions and two about using AcademicOrbit (one
+// for the page the member is on).
+const RESEARCH_SUGGESTIONS = [
   "What are the main approaches to federated learning in healthcare?",
-  "How is CNN used for rice leaf disease detection?",
-  "Recent work on low-cost IoT air quality monitoring",
   "What datasets exist for Bangla sentiment analysis?",
 ];
+
+const PAGE_HELP: { prefix: string; question: string }[] = [
+  { prefix: "/messages", question: "How do I edit or delete a message?" },
+  { prefix: "/workspace", question: "How do I add a teammate to my workspace?" },
+  { prefix: "/requests", question: "How do full paper access requests work?" },
+  { prefix: "/profile", question: "How do I verify my ORCID iD?" },
+  { prefix: "/mentorship", question: "How do I become a mentor?" },
+  { prefix: "/network", question: "How do I start a chat with a connection?" },
+  { prefix: "/researchers", question: "How do I connect with a researcher?" },
+  { prefix: "/discover", question: "What does the impact number on a paper mean?" },
+  { prefix: "/feed", question: "How do I share a paper but keep the full text on request?" },
+];
+
+function helpSuggestions(pathname: string | null): string[] {
+  const forPage =
+    PAGE_HELP.find(({ prefix }) => pathname?.startsWith(prefix))?.question ??
+    "How do I find a research collaborator here?";
+  return [forPage, "What can people without an account see about me?"];
+}
+
+/** The last turns, for a follow-up question ("how?"). The server decides
+ *  whether to use them; only finished answers are sent, cut short. */
+function recentTurns(turns: AssistantTurn[]) {
+  return turns
+    .filter((turn) => turn.status === "done" && turn.answer?.answer)
+    .slice(-3)
+    .map((turn) => ({
+      question: turn.question.slice(0, 300),
+      answer: (turn.answer?.answer ?? "").slice(0, 700),
+    }));
+}
 
 /**
  * Where the panel keeps its conversation between full page loads.
@@ -102,6 +133,12 @@ export default function ResearchAssistant() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isMountedRef = useRef(true);
+  // 2 Dec 2026: the turns as they are now, for the history sent with a question
+  const turnsRef = useRef(turns);
+
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -212,7 +249,13 @@ export default function ResearchAssistant() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${accessToken}`,
           },
-          body: JSON.stringify({ question: trimmed }),
+          // 2 Dec 2026: the page and the last turns, for help answers and
+          // follow-ups (only a path and the panel's own text; no account data)
+          body: JSON.stringify({
+            question: trimmed,
+            page: pathname ?? "",
+            history: recentTurns(turnsRef.current),
+          }),
         });
 
         // Rejections before any work starts are still plain JSON.
@@ -270,7 +313,21 @@ export default function ResearchAssistant() {
               return;
 
             case "answer_progress":
-              if (!draft) return;
+              // 2 Dec 2026: a help answer has no papers before it, so its
+              // first piece of text starts the block.
+              if (!draft) {
+                if (!event.kind) return;
+                draft = {
+                  kind: event.kind,
+                  answer: "",
+                  papers: [],
+                  members: [],
+                  relatedQueries: [],
+                  totalFound: 0,
+                  searchedFor: "",
+                  diagnostics: { tookMs: 0, notes: [] },
+                };
+              }
               // Cumulative, so this is an assignment and not a concatenation.
               draft = { ...draft, answer: event.text };
               settle({ answer: draft });
@@ -331,8 +388,14 @@ export default function ResearchAssistant() {
         if (isMountedRef.current) setBusy(false);
       }
     },
-    [busy],
+    [busy, pathname],
   );
+
+  // 2 Dec 2026: on a phone the panel covers the page, so it closes when one of
+  // its page buttons is used.
+  const closeOnSmallScreen = useCallback(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
+  }, []);
 
   if (!signedIn) return null;
 
@@ -341,7 +404,7 @@ export default function ResearchAssistant() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Open the research assistant"
+        aria-label="Open the assistant" // 2 Dec 2026: research and help
         // 10 Nov 2026: on Messages, just above the message box. Below 1024 px
         // an open chat has no bottom bar any more (components/AppNav.tsx,
         // hideBottomNav), so the button no longer floats high over the chat;
@@ -361,14 +424,15 @@ export default function ResearchAssistant() {
     <div
       role="dialog"
       aria-modal="false"
-      aria-label="Research assistant"
+      aria-label="AcademicOrbit Assistant" // 2 Dec 2026
       className="fixed inset-x-0 bottom-0 z-[90] flex h-[85vh] flex-col rounded-t-2xl border border-border bg-background shadow-2xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-2xl"
     >
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
         <span className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+          {/* 2 Dec 2026: it now helps with the site too */}
           <span className="text-sm font-semibold text-foreground">
-            Research assistant
+            AcademicOrbit Assistant
           </span>
         </span>
 
@@ -388,7 +452,7 @@ export default function ResearchAssistant() {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label="Close the research assistant"
+            aria-label="Close the assistant"
             className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -399,31 +463,40 @@ export default function ResearchAssistant() {
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
         {turns.length === 0 ? (
           <div>
+            {/* 2 Dec 2026: research, and help with using AcademicOrbit */}
             <p className="text-[15px] font-semibold text-foreground">
-              How can I help with your research?
+              How can I help?
             </p>
             <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
               {/* 9 Nov 2026: AcademicOrbit rename */}
-              Ask about any topic. You will get a short answer, the papers behind
-              it with their citation counts and journal metrics, and the people on
-              AcademicOrbit working on the same thing.
+              Ask about any research topic: you get a short answer, the papers
+              behind it and the people on AcademicOrbit working on it. Or ask how
+              to do something here, like posting, requests, messages, workspaces
+              or your profile.
             </p>
 
-            <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Try one of these
-            </p>
-            <div className="mt-2 flex flex-col gap-2">
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => ask(suggestion)}
-                  className="rounded-xl border border-border bg-card px-3 py-2.5 text-left text-[13px] text-foreground transition-colors hover:border-primary hover:text-primary"
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
+            {[
+              { title: "Research", items: RESEARCH_SUGGESTIONS },
+              { title: "Using AcademicOrbit", items: helpSuggestions(pathname) },
+            ].map(({ title, items }) => (
+              <div key={title}>
+                <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {title}
+                </p>
+                <div className="mt-2 flex flex-col gap-2">
+                  {items.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => ask(suggestion)}
+                      className="rounded-xl border border-border bg-card px-3 py-2.5 text-left text-[13px] text-foreground transition-colors hover:border-primary hover:text-primary"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <div className="flex flex-col gap-6">
@@ -455,7 +528,11 @@ export default function ResearchAssistant() {
                     throwing them away to show a red box was the worst of both.
                     The error goes underneath instead. */}
                 {turn.answer && (
-                  <AssistantAnswerBlock answer={turn.answer} onFollowUp={ask} />
+                  <AssistantAnswerBlock
+                    answer={turn.answer}
+                    onFollowUp={ask}
+                    onNavigate={closeOnSmallScreen}
+                  />
                 )}
 
                 {turn.status === "error" && (
@@ -484,7 +561,7 @@ export default function ResearchAssistant() {
       >
         <div className="flex items-end gap-2 rounded-xl border border-border bg-card px-3 py-2 focus-within:border-primary">
           <label htmlFor="assistant-question" className="sr-only">
-            Ask the research assistant
+            Ask the assistant
           </label>
           <textarea
             id="assistant-question"
@@ -499,7 +576,7 @@ export default function ResearchAssistant() {
                 ask(question);
               }
             }}
-            placeholder="Ask about a research topic…"
+            placeholder="Ask about research or using AcademicOrbit…" // 2 Dec 2026
             className="max-h-28 flex-1 resize-none bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground"
           />
 
@@ -512,6 +589,10 @@ export default function ResearchAssistant() {
             <ArrowUp className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+        {/* 2 Dec 2026: questions go to Google's AI service (Privacy Policy) */}
+        <p className="mt-1.5 px-1 text-[11px] leading-4 text-muted-foreground">
+          Answers can be wrong. Do not type passwords or private details.
+        </p>
       </form>
     </div>
   );

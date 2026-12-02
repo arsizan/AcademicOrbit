@@ -18,6 +18,13 @@
  * Rejections that happen before any work starts — not signed in, rate limited, a
  * question that is empty or too long — are still plain JSON with a real status
  * code. Only the successful path streams.
+ *
+ * 2 Dec 2026: questions about using AcademicOrbit get their own answer, written
+ * from the platform guide (lib/ai/platformHelp.ts). The panel also sends the
+ * page the member is on and, for a follow-up, the last few turns. Everything a
+ * model writes passes through redactSecrets() (lib/ai/safety.ts) on its way
+ * out, and a question with a password, key or token in it is never sent to the
+ * model at all.
  */
 
 import { searchPapers } from "@/lib/scholar";
@@ -25,6 +32,17 @@ import { findMembersForTopic } from "@/lib/scholar/members";
 import { writeResearchAnswer } from "@/lib/ai/researchAnswer";
 import { classifyQuestion } from "@/lib/ai/intent";
 import { readCachedAnswer, writeCachedAnswer } from "@/lib/ai/answerCache";
+// 2 Dec 2026: help with using AcademicOrbit, and the leak protection
+import { writeHelpAnswer } from "@/lib/ai/platformHelp";
+import { describePage, pageKey } from "@/lib/ai/platformGuide";
+import {
+  SECRET_IN_QUESTION_REPLY,
+  containsSecret,
+  isFollowUp,
+  readHistory,
+  redactPartial,
+  redactSecrets,
+} from "@/lib/ai/safety";
 import { AiError } from "@/lib/ai/provider";
 import {
   checkRateLimit,
@@ -52,10 +70,25 @@ export async function POST(request: Request) {
     return json({ error: "Sign in to use the research assistant." }, 401);
   }
 
+  // 2 Dec 2026: a question, a page and three short turns fit easily in 32 KB;
+  // anything bigger is not from the panel.
+  if (Number(request.headers.get("content-length") || 0) > 32_000) {
+    return json({ error: "That request is too large." }, 413);
+  }
+
   let question = "";
+  // 2 Dec 2026: where the member is and the turns before (checked below)
+  let rawPage: unknown = null;
+  let rawHistory: unknown = null;
   try {
-    const body = (await request.json()) as { question?: unknown };
+    const body = (await request.json()) as {
+      question?: unknown;
+      page?: unknown;
+      history?: unknown;
+    };
     question = typeof body.question === "string" ? body.question.trim() : "";
+    rawPage = body.page;
+    rawHistory = body.history;
   } catch {
     return json({ error: "Could not read your question." }, 400);
   }
@@ -68,10 +101,41 @@ export async function POST(request: Request) {
     return json({ error: "That question is too long. Keep it under 500 characters." }, 400);
   }
 
+  // 2 Dec 2026: a password, key or token in the question. Not sent to the
+  // model (it would go to Google), not cached, not counted.
+  if (containsSecret(question)) {
+    const answer: AssistantAnswer = {
+      kind: "product_help",
+      answer: SECRET_IN_QUESTION_REPLY,
+      papers: [],
+      members: [],
+      relatedQueries: [],
+      links: [],
+      totalFound: 0,
+      searchedFor: "",
+      diagnostics: { tookMs: Date.now() - startedAt, notes: ["secret in question: not sent"] },
+    };
+    const event: AssistantEvent = { type: "done", answer };
+    return new Response(`${JSON.stringify(event)}\n`, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  // 2 Dec 2026: the page (only known pages are named) and, for a follow-up
+  // such as "how?", the last few turns. An answer that leaned on earlier
+  // turns is neither read from nor written to the cache.
+  const page = describePage(rawPage);
+  const history = isFollowUp(question) ? readHistory(rawHistory) : [];
+  const cacheable = history.length === 0;
+  const helpScope = `page:${pageKey(rawPage)}`;
+
   // Asked recently? Then it costs no model call — so it costs no quota either.
   // Checked before the rate limit on purpose: a malformed body, an empty
   // question or a free cache hit used to burn one of the user's fifteen.
-  const cached = readCachedAnswer(question);
+  const cached = cacheable ? readCachedAnswer(question, ["any", helpScope]) : null;
 
   let rateLimitRemaining = "cached";
 
@@ -204,29 +268,82 @@ export async function POST(request: Request) {
         //    paper?" is answered here and never touches OpenAlex.
         send({ type: "status", stage: "routing" });
 
-        const routed = await classifyQuestion(question);
+        const routed = await classifyQuestion(question, history);
         if (routed.degraded) notes.push("routing unavailable — searched anyway");
+        if (history.length > 0) notes.push(`follow-up: ${history.length} earlier turn(s) sent`);
+
+        // 1b. 2 Dec 2026: how to use AcademicOrbit. Written from the platform
+        //     guide, shown as it is written, with buttons to the pages it names.
+        if (routed.intent === "product_help") {
+          send({ type: "status", stage: "writing" });
+
+          let help: Awaited<ReturnType<typeof writeHelpAnswer>>;
+          try {
+            help = await writeHelpAnswer({
+              question,
+              page,
+              history,
+              onPartial: (text) =>
+                send({ type: "answer_progress", kind: "product_help", text }),
+            });
+          } catch (error) {
+            // The router's short answer is better than an error, when there is one.
+            if (!routed.reply) throw error;
+            console.error(
+              "ASSISTANT HELP FAILED:",
+              error instanceof AiError ? `${error.status} ${error.message}` : error,
+            );
+            notes.push("help writer unavailable — short answer");
+            help = { answer: routed.reply, links: [], followUps: [] };
+          }
+
+          const helpAnswer = {
+            kind: "product_help" as const,
+            answer: help.answer,
+            papers: [],
+            relatedQueries: help.followUps,
+            links: help.links,
+            totalFound: 0,
+            searchedFor: question,
+          };
+
+          if (cacheable) writeCachedAnswer(question, helpAnswer, helpScope);
+
+          send({
+            type: "done",
+            answer: {
+              ...helpAnswer,
+              members: [],
+              diagnostics: {
+                tookMs: Date.now() - startedAt,
+                notes: [...notes, "intent: product_help"],
+              },
+            },
+          });
+
+          finish();
+          return;
+        }
 
         if (routed.intent !== "research") {
+          // 2 Dec 2026: product_help is answered above
           const kind: AssistantAnswer["kind"] =
-            routed.intent === "product_help"
-              ? "product_help"
-              : routed.intent === "general_knowledge"
-                ? "general_knowledge"
-                : routed.intent === "chit_chat"
-                  ? "chit_chat"
-                  : "unclear";
+            routed.intent === "general_knowledge"
+              ? "general_knowledge"
+              : routed.intent === "chit_chat"
+                ? "chit_chat"
+                : "unclear";
 
           const shortAnswer = {
             kind,
-            answer: routed.reply,
+            answer: redactSecrets(routed.reply), // 2 Dec 2026 (already redacted; kept as a guard)
             papers: [],
             relatedQueries: routed.relatedQueries,
             totalFound: 0,
             searchedFor: question,
           };
 
-          writeCachedAnswer(question, shortAnswer);
+          if (cacheable) writeCachedAnswer(question, shortAnswer); // 2 Dec 2026: not for follow-ups
 
           send({
             type: "done",
@@ -295,10 +412,14 @@ export async function POST(request: Request) {
         // 4. Write, reporting the text as it arrives.
         send({ type: "status", stage: "writing" });
 
+        // 2 Dec 2026: a follow-up ("and in Bangla?") is written for what was
+        // actually searched; every text is redacted on its way out.
         const written = await writeResearchAnswer(
-          question,
+          history.length > 0
+            ? `${question} (a follow-up; the search was for: ${routed.searchQuery})`
+            : question,
           search.papers,
-          (textSoFar) => send({ type: "answer_progress", text: textSoFar }),
+          (textSoFar) => send({ type: "answer_progress", text: redactPartial(textSoFar) }),
         );
 
         await membersDone;
@@ -316,18 +437,18 @@ export async function POST(request: Request) {
 
         const finalAnswer = {
           kind: written.kind,
-          answer: written.answer,
+          answer: redactSecrets(written.answer), // 2 Dec 2026
           // Cited papers lead; the rest stay on the Discover page behind
           // "see all".
           papers: written.citedPapers,
-          relatedQueries: written.relatedQueries,
+          relatedQueries: written.relatedQueries.map(redactSecrets), // 2 Dec 2026
           totalFound: search.totalFound,
           // The Discover link gets the keywords that actually produced these
           // results, not the sentence the user typed.
           searchedFor: routed.searchQuery,
         };
 
-        writeCachedAnswer(question, finalAnswer);
+        if (cacheable) writeCachedAnswer(question, finalAnswer); // 2 Dec 2026: not for follow-ups
 
         send({
           type: "done",

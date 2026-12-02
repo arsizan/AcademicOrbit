@@ -143,8 +143,11 @@ const sections: LegalSection[] = [
         <ul className={list}>
           <li><strong>Cloudflare Turnstile:</strong> the bot check on sign-up, login and password reset. It receives information about your browser and device.</li>
           <li>
-            <strong>Google (Gemini):</strong> when you use the research assistant, your question and public information
-            about matching papers are sent to Google&rsquo;s AI model to write the answer. We use Google&rsquo;s free
+            {/* 2 Dec 2026: the assistant also answers questions about using AcademicOrbit; what it sends */}
+            <strong>Google (Gemini):</strong> when you use the assistant, your question, the name of the AcademicOrbit
+            page you are on, for a follow-up question your last few questions and answers in the same conversation, and
+            public information about matching papers are sent to Google&rsquo;s AI model to write the answer. Nothing
+            else about you or other members is sent. We use Google&rsquo;s free
             service, so Google may keep questions and answers, use them to improve its products, and people at Google
             may read them. Do not type personal or confidential information into the assistant.
           </li>

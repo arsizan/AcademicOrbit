@@ -39,6 +39,7 @@ export async function generateStructured<T>({
   maxTokens = 1400,
   timeoutMs = 30000,
   model,
+  temperature, // 2 Dec 2026
 }: GenerateArgs): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
@@ -61,6 +62,8 @@ export async function generateStructured<T>({
       body: JSON.stringify({
         model: model || MODEL,
         max_tokens: maxTokens,
+        // 2 Dec 2026: only when the call asks for one (the API default otherwise)
+        ...(temperature === undefined ? {} : { temperature }),
         system,
         tools: [tool],
         tool_choice: { type: "tool", name: tool.name },
