@@ -65,7 +65,7 @@ as $$
      where p.id = p_id
        and p.public_profile
        and nullif(btrim(p.full_name), '') is not null
-       and c.terms_version >= '2026-11-16'c
+       and c.terms_version >= '2026-11-16'
        and u.deleted_at is null
        and (u.banned_until is null or u.banned_until <= now())
   );

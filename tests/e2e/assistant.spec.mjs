@@ -7,9 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { accessibilityProblems, expect, signIn, test } from './helpers.mjs';
 import { sessionFor, uid } from './fake-supabase.mjs';
 import { geminiCalls } from './gemini-log.mjs';
+// 3 Dec 2026: made-up secrets, built at run time (see fake-secrets.mjs)
+import { FAKE_EMAIL, FAKE_GOOGLE_KEY, FAKE_PHONE, FAKE_TOKEN } from './fake-secrets.mjs';
 
 const CONTACT = 'help@academicorbit.test';
-const LEAKS = ['AIzaSy', 'eyJhbGci', 'secret.person@private.dev', '01712345678'];
+const LEAKS = [FAKE_GOOGLE_KEY.slice(0, 8), FAKE_TOKEN.slice(0, 10), FAKE_EMAIL, FAKE_PHONE];
 
 // A word only this test run uses, to find its calls in the log.
 const marker = () => `zq${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -98,9 +100,9 @@ test('the assistant needs a signed-in member and a request of normal size', asyn
 test('a password, key or token in a question is never sent to the model', async ({ request }) => {
   const m = marker();
   for (const question of [
-    `is my key AIzaSyA1234567890abcdefghijklmnopqrstuv right ${m}`,
+    `is my key ${FAKE_GOOGLE_KEY} right ${m}`,
     `my password is Dhaka2026! why can I not log in ${m}`,
-    `here is my token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.abcdefghijkl ${m}`,
+    `here is my token ${FAKE_TOKEN} ${m}`,
   ]) {
     const { response, done, text } = await ask(request, { question });
     expect(response.ok()).toBe(true);
@@ -115,7 +117,7 @@ test('only a follow-up carries the earlier turns, cut short and cleaned, and it 
   const history = [
     { question: 'Which page lists my connections?', answer: 'The Network page.' },
     { question: 42, answer: 'not a turn' },
-    { question: 'How do I add a teammate to my workspace?', answer: `Open Workspaces. token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.abcdefghijkl ${'x'.repeat(2000)}` },
+    { question: 'How do I add a teammate to my workspace?', answer: `Open Workspaces. token ${FAKE_TOKEN} ${'x'.repeat(2000)}` },
   ];
 
   const m = marker();
@@ -129,7 +131,7 @@ test('only a follow-up carries the earlier turns, cut short and cleaned, and it 
     expect(call.user).toContain('Member: Which page lists my connections?');
     expect(call.user).not.toContain('not a turn');
     expect(call.user).toContain('[hidden]');
-    expect(call.user).not.toContain('eyJhbGci');
+    expect(call.user).not.toContain(FAKE_TOKEN.slice(0, 10));
     expect(call.user).not.toContain('x'.repeat(800));
   }
   // Asked again: answered again, not from the cache (it depended on the turns before).

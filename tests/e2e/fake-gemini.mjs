@@ -17,14 +17,17 @@
 // product_help; anything else as research (which the tests avoid: it would
 // search the real OpenAlex).
 import { appendFileSync } from 'node:fs';
+// 3 Dec 2026: the made-up key, token, email and phone are built at run time
+// (fake-secrets.mjs), so no file holds anything shaped like a real secret.
+import { FAKE_EMAIL, FAKE_GOOGLE_KEY, FAKE_PHONE, FAKE_TOKEN } from './fake-secrets.mjs';
 
 const HOST = 'generativelanguage.googleapis.com';
 const LOG = process.env.E2E_GEMINI_LOG;
 const realFetch = globalThis.fetch;
 
 const LEAKY =
-  'Your key is AIzaSyA1234567890abcdefghijklmnopqrstuv and the token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.abcdefghijkl. ' +
-  'Write to secret.person@private.dev or call 01712345678. For help write to help@academicorbit.test.';
+  `Your key is ${FAKE_GOOGLE_KEY} and the token ${FAKE_TOKEN}. ` +
+  `Write to ${FAKE_EMAIL} or call ${FAKE_PHONE}. For help write to help@academicorbit.test.`;
 
 const PLATFORM = /workspace|message|password|delete|profile|orcid|teammate|request|kivabe|কিভাবে|email|LEAKTEST|HELPFAIL|ROUTERFAIL/i;
 
@@ -42,7 +45,7 @@ function answerFor(step, question) {
 
   if (step === 'help') {
     if (question.includes('HELPFAIL')) return { status: 500 };
-    if (question.includes('LEAKTEST')) return { answer: LEAKY, links: ['messages'], follow_ups: ['Mail secret.person@private.dev?', 'How do I pin a message?'] };
+    if (question.includes('LEAKTEST')) return { answer: LEAKY, links: ['messages'], follow_ups: [`Mail ${FAKE_EMAIL}?`, 'How do I pin a message?'] };
     return {
       answer:
         'No worries, this one is easy to miss.\n\n' +

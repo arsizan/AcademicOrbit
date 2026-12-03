@@ -396,7 +396,9 @@ await check('error log', async () => {
 
   // Personal details are blanked out, and the same bug on different people's pages is one row.
   const id1 = uid(4001), id2 = uid(4002);
-  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl';
+  // 3 Dec 2026: a made-up token, built from parts so no file holds a whole
+  // token-shaped string (GitHub's secret scanning flags those)
+  const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjMifQ', 'c2lnbmF0dXJl'].join('.');
   // 12 Nov 2026: a made-up address here (this repository is public)
   await report(null, ['browser', `Profile ${id1} of some.researcher@example.com failed with ${jwt}`,
     // 9 Nov 2026: AcademicOrbit rename
