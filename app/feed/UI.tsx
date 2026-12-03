@@ -599,9 +599,10 @@ export default function FeedUI({
   // ── Left column ───────────────────────────────────────────────────────────
   // 16 Nov 2026: new design. Flat on the page like Facebook's side columns
   // (no cards): who you are, where you can go, what you have done.
+  // 3 Dec 2026: a little larger, as on Facebook
   const sideRow =
-    "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-slate-200/70";
-  const sideIcon = "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-card text-foreground ring-1 ring-border";
+    "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-slate-200/70";
+  const sideIcon = "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-card text-foreground ring-1 ring-border";
   const sideHeading = "px-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground";
 
   const myPosts = posts.filter((p) => p.user_id === userId).length;
@@ -612,7 +613,7 @@ export default function FeedUI({
     <section aria-label="Your profile and shortcuts" className="space-y-5">
       <div className="space-y-0.5">
         <a href="/profile" className={sideRow}>
-          <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="sm" />
+          <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
           <span className="min-w-0">
             <span className="block truncate font-semibold">{fullName || "Researcher"}</span>
             <span className="block text-xs font-normal text-muted-foreground">View your profile</span>
@@ -687,6 +688,26 @@ export default function FeedUI({
         )}
       </div>
 
+      {/* 3 Dec 2026: search the published literature from the Feed */}
+      <form action="/discover" className="border-t border-border px-2.5 pt-4">
+        <label htmlFor="feed-discover" className={`${sideHeading} block px-0`}>
+          Find papers
+        </label>
+        <div className="mt-2 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 ring-1 ring-border focus-within:ring-primary">
+          <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            id="feed-discover"
+            name="q"
+            type="search"
+            placeholder="Search 250M published works"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          Citations, journal metrics and free PDFs, on Discover.
+        </p>
+      </form>
+
       <p className="border-t border-border px-2.5 pt-4 text-xs leading-relaxed text-muted-foreground">
         <a href="/privacy" className="hover:underline">Privacy</a>
         <span aria-hidden="true"> · </span>
@@ -716,10 +737,11 @@ export default function FeedUI({
       {/* Page title for screen readers; the design has no visible one (RG-32). */}
       <h1 className="sr-only">Feed</h1>
 
-      {/* 16 Nov 2026: new design (a narrower middle column for reading, flat
-          side columns) */}
-      <div className="mx-auto max-w-[1320px] px-3 py-5 pb-24 sm:px-4 lg:px-6 lg:pb-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)_280px] xl:grid-cols-[280px_minmax(0,1fr)_320px] xl:gap-8">
+      {/* 16 Nov 2026: new design (flat side columns)
+          3 Dec 2026: like Facebook, the side columns sit at the left and
+          right edges of the screen and the middle column is wider */}
+      <div className="px-3 py-5 pb-24 sm:px-4 lg:pb-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)_240px] xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[360px_minmax(0,1fr)_360px]">
           {/* Left */}
           <div className="hidden lg:block">
             <div className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
@@ -728,7 +750,7 @@ export default function FeedUI({
           </div>
 
           {/* Center */}
-          <section className="mx-auto w-full min-w-0 max-w-[680px] space-y-4">
+          <section className="mx-auto w-full min-w-0 max-w-[760px] space-y-4">
             {composerOpen ? ComposerExpanded : ComposerStrip}
 
             {posts.length === 0 ? (

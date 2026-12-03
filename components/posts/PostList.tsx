@@ -16,6 +16,9 @@ import {
   // 16 Nov 2026: new design (icon-only actions under a post)
   Compass,
   FileLock2,
+  // 3 Dec 2026: who can read a post
+  FileText,
+  Globe,
   Handshake,
   Share2,
   UserRound,
@@ -256,12 +259,13 @@ export default function PostList({
         key={post.id}
         id={`post-${post.id}`}
         aria-label={post.title || "Untitled post"}
-        className={`bg-card rounded-2xl border transition-colors ${
+        // 3 Dec 2026: a larger card with more room (wider Feed column)
+        className={`bg-card rounded-2xl border shadow-[0_1px_2px_rgba(15,26,51,0.05)] transition-colors ${
           isLinked ? "border-primary/50 ring-2 ring-primary/15" : "border-border"
         }`}
       >
         {/* Header */}
-        <div className="px-4 pt-4 sm:px-5 flex items-start justify-between gap-3">
+        <div className="px-4 pt-4 sm:px-6 sm:pt-5 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {/* A mouse shortcut: the name button next to it opens the same
                 profile, so keyboards and screen readers get one stop, not two. */}
@@ -272,7 +276,7 @@ export default function PostList({
               tabIndex={-1}
               aria-hidden="true"
             >
-              <Avatar name={authorName} picUrl={post.profiles?.profile_pic_url} />
+              <Avatar name={authorName} picUrl={post.profiles?.profile_pic_url} size="card" />
             </button>
             <div className="min-w-0">
               <ProfileHoverCard
@@ -291,14 +295,32 @@ export default function PostList({
                 <button
                   type="button"
                   onClick={() => post.user_id && onGoToResearcher(post.user_id)}
-                  className="text-[15px] font-semibold leading-tight text-foreground hover:underline"
+                  className="text-[16px] font-semibold leading-tight text-foreground hover:underline"
                 >
                   {authorName}
                 </button>
               </ProfileHoverCard>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                {authorDept ? `${authorDept} · ` : ""}
-                {formatPostTime(post.created_at)}
+              {/* 3 Dec 2026: who can read it, as an icon (like Facebook's globe) */}
+              <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-muted-foreground">
+                <span className="truncate">
+                  {authorDept ? `${authorDept} · ` : ""}
+                  {formatPostTime(post.created_at)}
+                </span>
+                <span aria-hidden="true">·</span>
+                {(() => {
+                  const [Icon, name] =
+                    post.visibility_mode === "private"
+                      ? [Lock, "Private"]
+                      : post.visibility_mode === "abstract_only"
+                        ? [FileText, "Abstract only"]
+                        : [Globe, "Public"];
+                  return (
+                    <span title={name} className="inline-flex flex-shrink-0">
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="sr-only">{name}</span>
+                    </span>
+                  );
+                })()}
               </p>
             </div>
           </div>
@@ -383,20 +405,20 @@ export default function PostList({
         </div>
 
         {/* Kind of post, title, co-authors, text */}
-        <div className="px-4 pb-3 pt-3.5 sm:px-5">
-          <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="px-4 pb-4 pt-4 sm:px-6">
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <TypeBadge postType={post.post_type} />
             {post.doi && (
               <span className="font-mono text-[11px] text-muted-foreground">DOI: {post.doi}</span>
             )}
           </div>
 
-          <h2 className="font-serif text-[21px] font-semibold leading-snug tracking-tight text-foreground">
+          <h2 className="font-serif text-[22px] font-semibold leading-snug tracking-tight text-foreground sm:text-[25px] sm:leading-[1.25]">
             {post.title || "Untitled post"}
           </h2>
 
           {post.authors.length > 0 && (
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-muted-foreground">
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] text-muted-foreground">
               <Users className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
               <span>Co-authors:</span>
               <span className="text-foreground">
@@ -406,16 +428,17 @@ export default function PostList({
           )}
 
           {post.abstract && (
-            <div className="mt-3 border-l-2 border-orbit pl-3.5">
+            // 3 Dec 2026: the abstract on a paper-coloured panel
+            <div className="mt-4 rounded-r-xl border-l-[3px] border-orbit bg-background px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Abstract</p>
-              <p className="mt-1 text-[15px] leading-relaxed text-foreground">{post.abstract}</p>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground sm:text-[16px] sm:leading-[1.7]">{post.abstract}</p>
             </div>
           )}
 
           {postText && (
             <>
               <p
-                className={`mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground ${
+                className={`mt-3.5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground sm:text-[16px] sm:leading-[1.7] ${
                   longText && !textOpen ? "line-clamp-6" : ""
                 }`}
               >
@@ -436,7 +459,8 @@ export default function PostList({
 
           {/* Tags open the topic page */}
           {tags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+            // 3 Dec 2026: topics as chips
+            <div className="mt-4 flex flex-wrap gap-2">
               {tags.map((tag) => {
                 const isActive = Boolean(activeTag) && tag.toLowerCase() === activeTag.toLowerCase();
                 return (
@@ -444,10 +468,10 @@ export default function PostList({
                     key={tag}
                     href={`/topic?tag=${encodeURIComponent(tag)}`}
                     aria-current={isActive ? "page" : undefined}
-                    className={`text-[13px] font-medium transition-colors ${
+                    className={`rounded-full px-3 py-1 text-[13px] font-medium transition-colors ${
                       isActive
-                        ? "rounded-md bg-primary px-1.5 text-white"
-                        : "text-primary hover:underline"
+                        ? "bg-primary text-white"
+                        : "bg-accent text-primary hover:bg-primary/10"
                     }`}
                   >
                     <span aria-hidden="true">#</span>
@@ -460,7 +484,7 @@ export default function PostList({
 
           {/* Attachments */}
           {post.attachments.length > 0 && (
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-5 space-y-2.5">
               {post.attachments.map((att) => (
                 <AttachmentPreview
                   key={att.id}
@@ -473,7 +497,7 @@ export default function PostList({
         </div>
 
         {/* Actions: icons only. The number next to an icon is the count. */}
-        <div className="flex items-center gap-0.5 border-t border-border px-2 py-1 sm:px-3">
+        <div className="flex items-center gap-1 border-t border-border px-2 py-1.5 sm:px-4">
           <IconAction
             label={post.is_saved ? "Remove from saved" : "Save post"}
             count={post.save_count}

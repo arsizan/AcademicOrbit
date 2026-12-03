@@ -449,42 +449,51 @@ useEffect(() => {
           bar under it, like the logo's ring), alerts and the account menu at
           the right. Still 60 px high: other pages count on that. */}
       <nav aria-label="Main" className="sticky top-0 z-50 border-b border-border bg-card">
+        {/* 3 Dec 2026: the full width of the screen, as on Facebook (the logo
+            at the left edge, the account menu at the right edge), lined up
+            with the Feed's side columns */}
         <div
-          className="mx-auto flex max-w-[1440px] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:px-6"
+          className="flex items-center gap-2 px-3 sm:gap-3 sm:px-4"
           style={{ height: 60 }}
         >
-          {/* Logo. A link (not a button) so it can be opened in a new tab; the
-              label names it on phones, where the text next to it is hidden. */}
-          <Link
-            href="/feed"
-            // 9 Nov 2026: AcademicOrbit rename
-            aria-label="AcademicOrbit home"
-            className="flex flex-shrink-0 items-center gap-2"
-          >
-            <BrandLogo size={34} />
-            <BrandName className="hidden text-[19px] leading-none sm:block lg:hidden xl:block" />
-          </Link>
+          {/* 3 Dec 2026: the logo and the search share the left part, the
+              account controls the right part, both the same width from 1024 px,
+              so the page tabs sit exactly in the middle of the screen. */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 lg:basis-0">
+            {/* Logo. A link (not a button) so it can be opened in a new tab; the
+                label names it on phones, where the text next to it is hidden. */}
+            <Link
+              href="/feed"
+              // 9 Nov 2026: AcademicOrbit rename
+              aria-label="AcademicOrbit home"
+              className="flex flex-shrink-0 items-center gap-2"
+            >
+              <BrandLogo size={34} />
+              {/* 3 Dec 2026: from 1536 px (was 1280), so the search keeps its width */}
+              <BrandName className="hidden text-[19px] leading-none sm:block lg:hidden 2xl:block" />
+            </Link>
 
-          {/* Search */}
-          <form
-            role="search"
-            onSubmit={handleGlobalSearch}
-            className="relative min-w-0 flex-1 sm:max-w-sm lg:max-w-[240px] xl:max-w-[280px]"
-          >
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              aria-label="Search researchers and papers"
-              enterKeyHint="search"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search researchers, papers…"
-              className="w-full rounded-full border border-transparent bg-muted py-2 pl-10 pr-4 text-sm transition-colors placeholder:text-muted-foreground focus:border-primary focus:bg-card focus:outline-none"
-            />
-          </form>
+            {/* Search */}
+            <form
+              role="search"
+              onSubmit={handleGlobalSearch}
+              className="relative min-w-0 flex-1 sm:max-w-sm lg:max-w-[240px] xl:max-w-[280px]"
+            >
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                aria-label="Search researchers and papers"
+                enterKeyHint="search"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Search researchers, papers…"
+                className="w-full rounded-full border border-transparent bg-muted py-2 pl-10 pr-4 text-sm transition-colors placeholder:text-muted-foreground focus:border-primary focus:bg-card focus:outline-none"
+              />
+            </form>
+          </div>
 
           {/* Page tabs (desktop). Profile is in the account menu at the right. */}
-          <div className="hidden h-full min-w-0 flex-1 items-stretch justify-center gap-1 lg:flex">
+          <div className="hidden h-full flex-none items-stretch justify-center gap-1 lg:flex">
             {nav
               .filter(({ id }) => id !== "profile")
               .map(({ id, label, icon: Icon, badge }) => {
@@ -494,7 +503,8 @@ useEffect(() => {
                     key={id}
                     href={routeFor(id)}
                     aria-current={active ? "page" : undefined}
-                    className={`group relative flex min-w-[78px] flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium transition-colors xl:min-w-[88px] ${
+                    // 3 Dec 2026: 12 px labels (was 11): Newsreader's letters are smaller
+                    className={`group relative flex min-w-[78px] flex-col items-center justify-center gap-1 px-2 text-[12px] font-medium transition-colors xl:min-w-[88px] ${
                       active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -520,7 +530,7 @@ useEffect(() => {
           </div>
 
           {/* Right controls */}
-          <div className="ml-auto flex flex-shrink-0 items-center gap-1 lg:ml-0">
+          <div className="ml-auto flex flex-shrink-0 items-center gap-1 lg:ml-0 lg:flex-1 lg:basis-0 lg:justify-end">
             {/* 10 Nov 2026: Menu button (nine dots, like Facebook's), only
                 below 1024 px and only on pages that give it something to show */}
             {menu && (

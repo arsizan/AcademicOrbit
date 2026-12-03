@@ -33,8 +33,9 @@ export default function GlobalError({
           padding: "16px",
           background: "#eef1f8",
           color: "#0f172a",
-          fontFamily:
-            "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+          // 3 Dec 2026: a serif, like the app's Newsreader (this page has no
+          // app fonts: it replaces the whole layout)
+          fontFamily: "Georgia, 'Times New Roman', serif",
         }}
       >
         <div
@@ -71,7 +72,7 @@ export default function GlobalError({
                 padding: "12px 16px",
                 borderRadius: "12px",
                 background: "#f1f5f9",
-                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                // 3 Dec 2026: one font (was monospace)
                 fontSize: "0.75rem",
                 color: "#64748b",
               }}

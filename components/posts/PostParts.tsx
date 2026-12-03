@@ -115,12 +115,14 @@ export function Avatar({
 }: {
   name: string;
   picUrl?: string | null;
-  size?: "xs" | "sm" | "md" | "lg";
+  // 3 Dec 2026: "card", the author's photo on a post
+  size?: "xs" | "sm" | "md" | "card" | "lg";
 }) {
   const s = {
     xs: "w-6 h-6 text-[10px]",
     sm: "w-8 h-8 text-xs",
     md: "w-10 h-10 text-sm",
+    card: "w-12 h-12 text-[15px]",
     lg: "w-14 h-14 text-base",
   }[size];
   const color = colorFromString(name || "U");
@@ -237,30 +239,49 @@ export function AttachmentPreview({ att, onOpen }: { att: Attachment; onOpen: ()
       ? "bg-red-100 text-red-600"
       : "bg-slate-200 text-slate-600";
 
+  // 3 Dec 2026: a larger file card: a small drawing of a page with the file
+  // type, the name on up to two lines, and an "Open" button.
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`flex items-center gap-3 p-3 rounded-xl border w-full text-left transition-colors group ${tint}`}
+      className={`flex items-center gap-4 p-3.5 rounded-xl border w-full text-left transition-colors group ${tint}`}
     >
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg}`}>
-        {isFullPaper ? (
-          <BookOpen className="w-5 h-5" aria-hidden="true" />
-        ) : (
-          <AttachmentTypeIcon type={att.attachment_type} className="w-5 h-5" />
-        )}
+      <div
+        className="relative flex h-[68px] w-[54px] flex-shrink-0 flex-col justify-between overflow-hidden rounded-md border border-border bg-white p-1.5 shadow-sm"
+        aria-hidden="true"
+      >
+        <span className="space-y-1">
+          <span className="block h-[3px] w-full rounded bg-slate-200" />
+          <span className="block h-[3px] w-4/5 rounded bg-slate-200" />
+          <span className="block h-[3px] w-full rounded bg-slate-200" />
+          <span className="block h-[3px] w-3/5 rounded bg-slate-200" />
+        </span>
+        <span className={`flex h-5 items-center justify-center rounded ${iconBg}`}>
+          {isFullPaper ? (
+            <BookOpen className="h-3 w-3" aria-hidden="true" />
+          ) : isPdf ? (
+            <span className="text-[9px] font-bold tracking-wide">PDF</span>
+          ) : (
+            <AttachmentTypeIcon type={att.attachment_type} className="h-3 w-3" />
+          )}
+        </span>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-foreground truncate">
+        <p className="line-clamp-2 break-all text-[15px] font-semibold leading-snug text-foreground">
           {att.original_name || "Research attachment"}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="mt-1 text-[13px] text-muted-foreground">
           {isFullPaper ? "Full paper · " : ""}
           {formatLabel(att.attachment_type)} · {formatFileSize(att.file_size)}
         </p>
       </div>
+      <span className="hidden flex-shrink-0 items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[13px] font-semibold text-primary ring-1 ring-border transition-colors group-hover:bg-primary group-hover:text-white group-hover:ring-primary sm:inline-flex">
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        Open
+      </span>
       <Download
-        className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0"
+        className="h-4 w-4 flex-shrink-0 text-muted-foreground transition-colors group-hover:text-primary sm:hidden"
         aria-hidden="true"
       />
     </button>

@@ -58,15 +58,18 @@
   --font-weight-normal: 400;
 
   /*
-   * The --font-inter*, --font-newsreader* and --font-jetbrains variables come
-   * from next/font in app/layout.tsx (RG-33). The Latin Extended and
-   * Vietnamese parts come first on purpose: their character ranges leave out
-   * a-z, A-Z, digits and punctuation, so they are only downloaded for text
-   * with letters like Ł or ễ.
+   * The --font-newsreader* variables come from next/font in app/layout.tsx
+   * (RG-33). The Latin Extended and Vietnamese parts come first on purpose:
+   * their character ranges leave out a-z, A-Z, digits and punctuation, so
+   * they are only downloaded for text with letters like Ł or ễ.
+   *
+   * 3 Dec 2026: one font for the whole app. --font-sans, --font-serif and
+   * --font-mono are the same Newsreader list, so the Tailwind classes
+   * font-sans, font-serif and font-mono all give the post headline's font.
    */
-  --font-sans: var(--font-inter-latin-ext), var(--font-inter-vietnamese), var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: var(--font-newsreader-latin-ext), var(--font-newsreader-vietnamese), var(--font-newsreader), Georgia, "Times New Roman", serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: var(--font-serif);
+  --font-mono: var(--font-serif);
 
   --chart-1: #1d3fa8;
   --chart-2: #f28a1c;
@@ -317,8 +320,7 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
-    /* 16 Nov 2026: Inter reads best a touch tighter */
-    letter-spacing: -0.006em;
+    /* 3 Dec 2026: Newsreader needs no tightening (Inter's -0.006em removed) */
   }
 
   /* 16 Nov 2026: page titles are set in the serif, like a journal's */
