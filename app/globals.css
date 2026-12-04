@@ -416,3 +416,79 @@
     animation: none;
   }
 }
+
+/* ── 3 Dec 2026: home page motion ── */
+
+/* Sections float in as they are scrolled to (components/landing/Reveal.tsx),
+   as on the home page before the redesign. */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-left {
+  opacity: 0;
+  transform: translateX(-34px);
+  transition:
+    opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal.is-visible,
+.reveal-left.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* The research disciplines glide from left to right without end: the list
+   is drawn three times, side by side (wide screens never see an end), and
+   moved by exactly one copy's width. */
+@keyframes marquee-right {
+  from {
+    transform: translateX(-33.3333%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+.marquee-track {
+  animation: marquee-right var(--marquee-time, 48s) linear infinite;
+}
+
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee {
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+
+/* Without JavaScript (some search engines and link-preview bots) the
+   sections are shown at once; with less motion asked for, nothing moves. */
+@media (scripting: none) {
+  .reveal,
+  .reveal-left {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal-left {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .marquee-track {
+    animation: none;
+  }
+}

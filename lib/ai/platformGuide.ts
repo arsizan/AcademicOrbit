@@ -13,6 +13,10 @@
  *
  * The numbers come from the same constants the app uses (post types, upload
  * limits, password rule, minimum age), so they cannot drift apart.
+ *
+ * 3 Dec 2026: updated for Settings, the Menu on every page, the pop-up post
+ * editor, the profile reminder, preview pictures, the profile's tabs, plain
+ * topic tags and co-author cards.
  */
 
 import { POST_TYPES, POST_TYPE_GROUPS } from "../posts/postTypes";
@@ -54,6 +58,8 @@ export const HELP_LINKS = {
   notifications: { href: "/notifications", label: "Notifications" },
   profile: { href: "/profile", label: "your profile" },
   profile_setup: { href: "/onboarding?next=/profile", label: "profile setup" },
+  // 3 Dec 2026
+  settings: { href: "/settings", label: "Settings" },
   workspaces: { href: "/workspace", label: "Workspaces" },
   mentorship: { href: "/mentorship", label: "Mentorship" },
   recommendations: { href: "/recommendations", label: "collaborator suggestions" },
@@ -80,6 +86,8 @@ const PAGES: { match: RegExp; name: string }[] = [
   { match: /^\/profile$/, name: "their own profile page" },
   { match: /^\/profile\/orcid$/, name: "the ORCID verification page" },
   { match: /^\/onboarding$/, name: "Profile setup" },
+  // 3 Dec 2026
+  { match: /^\/settings$/, name: "Settings" },
   { match: /^\/workspace$/, name: "Workspaces" },
   { match: /^\/mentorship$/, name: "the Mentorship page" },
   { match: /^\/recommendations$/, name: "Collaborator suggestions" },
@@ -110,8 +118,11 @@ export function pageKey(raw: unknown): string {
 
 // ─── The guide ─────────────────────────────────────────────────────────────
 
+// 3 Dec 2026: updated below: the screen layout and the Menu, the Feed's pop-up
+// editor and reminder, the profile's tabs, Settings, preview pictures, reading
+// posts (Show more, #tags, co-authors), editing the profile and the account.
 export function platformGuide(): string {
-  return `ACADEMICORBIT MEMBER GUIDE (checked against the app, 2 December 2026)
+  return `ACADEMICORBIT MEMBER GUIDE (checked against the app, 3 December 2026)
 
 == What AcademicOrbit is ==
 - A free academic collaboration platform for university students, faculty,
@@ -125,19 +136,28 @@ export function platformGuide(): string {
 == How the screen is laid out ==
 - Computer (wide screen): a bar at the top with the logo (goes to the Feed), a search
   box "Search researchers and papers" (opens Search), the page tabs Feed, Discover,
-  Researchers, Network, Requests, Messages, then the bell (notifications) and your
-  photo or initials (the account menu: View profile, Workspaces, Mentorship, Log out).
+  Researchers, Network, Requests, Messages, then the nine-dot **Menu** button, the bell
+  (notifications) and your photo or initials (the account menu: View profile,
+  Workspaces, Mentorship, **Settings**, Log out).
 - Phone or tablet: a bar at the bottom with Feed, Discover, People (= Researchers),
-  Network, Requests, Messages and Profile. The bell and your account menu are at the
-  top right. On some pages a nine-dot **Menu** button at the top right opens that
-  page's side panels (shortcuts, trending topics, ...).
+  Network, Requests, Messages and Profile. The Menu button, the bell and your account
+  menu are at the top right.
+- The nine-dot **Menu** button (every page, every screen size) opens shortcuts to all
+  pages (Feed, Discover, Researchers, Network, Requests, Messages, Notifications, Search,
+  your profile, Workspaces, Mentorship, Settings), the Privacy Policy, the Terms and
+  **Log out**. On a phone or tablet the Feed also shows its side panels there (your
+  shortcuts, trending topics, ...).
+- After you log in you land on the Feed.
 - A red number on Requests = requests waiting for you; on Messages = unread messages.
 - The round sparkle button at the bottom right opens this assistant.
 
 == Pages: what is where ==
 - Feed (/feed): posts from the community. The box "Share a research update, paper,
-  dataset or question…" opens the post editor; the shortcuts under it (Paper, Dataset,
-  Question, Opportunity) open it with that type chosen. Left column (computer): your
+  dataset or question…" opens the post editor in a pop-up window; the shortcuts under it
+  (Paper, Dataset, Question, Opportunity) open it with that type chosen. While your
+  profile is not complete, a "Complete your profile" reminder shows what is missing
+  (bottom left on a computer, above the post box on a phone), with a **Complete profile**
+  button; its X closes it until you open AcademicOrbit again. Left column (computer): your
   profile card, shortcuts (Researchers, Network, Requests, Messages, Project Workspace,
   Find Mentors) and "Your Activity" (posts in your feed, your posts, saved, co-authored).
   Right column: "Trending Topics" (click one to see its posts) and suggestions.
@@ -164,16 +184,23 @@ export function platformGuide(): string {
 - Notifications (the bell, or /notifications): collaboration, connection and paper
   access requests, approvals and declines, and comments on your posts. **Mark read**,
   **Mark all read**, **Open**.
-- Your profile (/profile, or account menu > View profile): your details, **Edit Profile**,
-  cover photo (**Change Cover**), photo, Profile Completeness, Research Metrics, External
-  Research Profiles, the **Public page** switch, Mentorship, and the Account box
-  (**Change password**, **Download my data**, **Delete my account…**, Privacy Policy,
-  Terms of Service).
+- Your profile (/profile, or account menu > View profile): cover photo (**Change Cover**),
+  photo, name, **Edit Profile** and **Settings**, Profile Completeness (what is still
+  missing; it disappears at 100%), and two tabs like Facebook's: **Posts** (first: all
+  your posts, newest first, with a box that opens the post editor) and **Research**
+  (About / Bio, Research Metrics, External Research Profiles, Mentorship). The left column
+  (academic information, skills, interests, contact) stays in view while you scroll.
+- Settings (/settings, account menu > **Settings**, or the Menu): Profile (your profile,
+  **Profile details** = profile setup), Visibility (the **Public page** switch and
+  **See your public page**), Account (**Change password**, **Download my data**, **Log out**,
+  and **Admin console** for moderators), Privacy Policy and Terms of Service, and
+  **Delete my account…**.
 - Profile setup (/onboarding): the form new members fill in (name, department, user
   type Student / Faculty / Alumni, academic level, batch, session, graduation year,
   position, institution, skills, research interests, research area, expertise, bio,
-  mentorship and office hours). The Feed sends you here until the main fields are filled.
-  Also reachable from **Update Profile** in the "Complete your profile" reminder.
+  mentorship and office hours). New members come here once after signing up; after that
+  the Feed's reminder and the profile show what is missing. Also reachable from
+  **Complete profile** in the reminder or Settings > **Profile details**.
 - Workspaces (/workspace, account menu > Workspaces): project spaces with the tabs
   Overview, Tasks, Milestones, Files, Members, Meetings, Recordings and Updates.
 - Mentorship (/mentorship, account menu > Mentorship): your mentorship profile and a
@@ -186,10 +213,13 @@ export function platformGuide(): string {
   engines can read (see Privacy below).
 
 == Posts ==
-- Make a post: Feed > click "Share a research update…" (or a shortcut) > choose
+- Make a post: Feed > click "Share a research update…" (or a shortcut; on your profile,
+  the box at the top of Posts) > the editor opens as a pop-up window > choose
   **What are you sharing?** > write a **Title** (required) and the text > optionally
-  add **Topics** (comma separated, they become clickable tags), **DOI (optional)**,
+  add **Topics** (comma separated, they become clickable #tags), **DOI (optional)**,
   co-authors, files > set **Visibility** > **Publish Post**.
+- Closing the editor (X, **Cancel**, Escape or a click outside) after writing something
+  asks "Are you sure to close this post?": **Continue editing** keeps it, **Close** drops it.
 - Post types under "What are you sharing?":
 ${postTypeList()}
 - Paper types (the first group) also get an **Abstract** field, a **Full paper access**
@@ -202,6 +232,16 @@ ${postTypeList()}
 - Co-authors: **Find co-authors on AcademicOrbit** (search members), or type the name
   of someone who is not on AcademicOrbit and press **Add**.
 - Files: **Add files** (PDF, images, datasets, code, slides; up to ${mb(MAX_FILE_BYTES)} each).
+- Preview pictures: when a post has a PDF, Word, PowerPoint, Excel, notebook, code or ZIP
+  file and no picture of its own, up to 4 pictures made from the file show on the post
+  (the first pages of a PDF, the pictures inside a Word or PowerPoint file, the first
+  lines of code), like on ResearchGate. Click one to see it large. They are made in your
+  own browser when you publish; a restricted full paper is never used. On your own posts
+  the **…** menu has **Make preview pictures** (older posts) or **Remove preview pictures**.
+- Reading a post: a long abstract shows its first two lines and **Show more** (long post
+  text after six lines). Topics are #tags; click one to see its posts. Co-authors who are
+  members show a small profile card when you point at their name and open their profile
+  on a click; for co-authors without an account a click says so.
 - Editing or deleting a post after it is published is not possible in the app yet.
   To have a post removed or corrected, ${contactLine()} with the post's link
   (post options **…** > **Copy post link**).
@@ -211,8 +251,9 @@ ${postTypeList()}
   **Ask to collaborate** (others' posts: write a short note > **Send Request**), lock =
   **Request the full paper** (paper posts with access on request: give a reason >
   **Request Access**), person = the author's profile, link = **Copy link to this post**.
-- The **…** (Post options) menu: **Copy post link**, **Similar research**, and on
-  other people's posts **Hide from feed** and **Report post** (reasons: spam or
+- The **…** (Post options) menu: **Copy post link**, **Similar research**, on your own
+  posts the preview pictures item above, and on other people's posts **Hide from feed**
+  and **Report post** (reasons: spam or
   misleading, plagiarism / academic misconduct, harassment or abuse, off-topic or low
   quality, copyright infringement, other > **Submit Report**; the team reviews it).
 - A copied post link opens the Feed with that post highlighted; people without an
@@ -278,11 +319,16 @@ ${postTypeList()}
   **View Requests**. If the list is empty, no mentor has switched availability on yet.
 
 == Profile, ORCID and research metrics ==
-- Edit: Profile > **Edit Profile** > change department, skills, interests, bio, external
-  links > **Save Changes**. Skills and interests are separated by commas. Click the photo
-  to change it (**Change profile photo**); **Change Cover** > **Save Cover** for the cover.
+- Edit: Profile > **Edit Profile** (opens the Research tab) > change department, skills,
+  interests, bio, external links > **Save Changes**. Skills and interests are separated by
+  commas. Click the photo to change it (**Change profile photo**); **Change Cover** >
+  **Save Cover** for the cover. Role, academic level, research area, expertise and the
+  rest: Settings > **Profile details**.
 - A fuller profile gives better suggestions in Search, Researchers, Mentorship and
-  Collaborator suggestions. Profile Completeness shows how far along it is.
+  Collaborator suggestions. Profile Completeness shows how far along it is and what is
+  missing; it counts name, department, role, academic level, skills, research interests,
+  bio, research area, expertise and photo (plus batch and session for students, graduation
+  year, position and institution for alumni, institution for faculty).
 - External Research Profiles: ORCID iD, Google Scholar, ResearchGate, personal website.
 - ORCID: enter your iD, then **Verify with ORCID** (you sign in at orcid.org and come
   back; it then shows **Verified**). After that **Sync** fetches Publications, Citations
@@ -295,17 +341,17 @@ ${postTypeList()}
 - Password rule: ${PASSWORD_HINT}
 - Forgot password: login page > **Forgot password?** > enter your email > open the link in
   the email > **Create new password**. If the link has expired, use **Request again**.
-- Change password: Profile > Account > **Change password** (opens the reset page: enter
-  your email and follow the link, as above).
+- Change password: Settings > **Change password** (opens the reset page: enter your
+  email and follow the link, as above).
 - When the Terms or Privacy Policy change, a box "Our Terms and Privacy Policy" asks you
   once to tick the box and press **Agree and continue**.
-- Log out: account menu (your photo) > **Log out**.
-- Download your data: Profile > Account > **Download my data**.
-- Delete your account: Profile > Account > **Delete my account…** > type DELETE >
+- Log out: account menu (your photo) > **Log out**, or the Menu, or Settings.
+- Download your data: Settings > **Download my data**.
+- Delete your account: Settings > **Delete my account…** > type DELETE >
   **Delete my account permanently**. It permanently deletes your profile, posts,
   comments, messages, uploaded files, connections and the workspaces you own (for all
   their members). Download your data first if you want a copy. It cannot be undone.
-- Moderators have an **Admin console**; ordinary members do not see it.
+- Moderators have an **Admin console** (in Settings); ordinary members do not see it.
 
 == Privacy: who sees what ==
 - Signed-in members can see your profile (name, department, skills, interests, bio,
@@ -315,7 +361,7 @@ ${postTypeList()}
   a verified ORCID iD, synced metrics, and your posts published as Public (in full) or
   Abstract only (title and abstract). It never shows your email address, private
   posts, files, comments or restricted full papers. Switch it off or on with the
-  **Public page** switch on your profile (**See your public page** opens it). It only
+  **Public page** switch in Settings (**See your public page** opens it). It only
   exists after you accept the Terms of 16 November 2026, and needs a name on your profile.
 - Members who are not shown publicly are only counted, not named, on public posts.
 - Messages are only readable by the members of that chat.

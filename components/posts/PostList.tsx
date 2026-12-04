@@ -22,14 +22,25 @@ import {
   Handshake,
   Share2,
   UserRound,
+  // 3 Dec 2026: preview pictures (owner menu)
+  Images,
+  Loader2,
 } from "lucide-react";
 import FileViewerModal, { type ViewerFile } from "@/components/FileViewerModal";
 import ProfileHoverCard from "@/components/ProfileHoverCard";
 import type { PostActions } from "@/lib/posts/usePostActions";
 import type { Attachment, Post } from "@/lib/posts/types";
+// 3 Dec 2026: which files preview pictures can be made from
+import { attachmentPreviewSources } from "@/lib/posts/savePreviews";
 import {
   AttachmentPreview,
   Avatar,
+  // 3 Dec 2026: "Show more" texts and co-authors without an account
+  ClampedText,
+  NoAccountName,
+  // 3 Dec 2026: preview pictures made from the files
+  PostPreviews,
+  previewToViewerFile,
   TypeBadge,
   attachmentToViewerFile,
   formatPostTime,
@@ -131,14 +142,17 @@ export default function PostList({
     handleCopyPostLink,
     handleHidePost,
     handleReportPost,
+    // 3 Dec 2026
+    makingPreviewsPostId,
+    handleMakePreviews,
+    handleRemovePreviews,
   } = actions;
 
   const [viewerFiles, setViewerFiles] = useState<ViewerFile[]>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [openPostMenuId, setOpenPostMenuId] = useState<string | null>(null);
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
-  // 16 Nov 2026: long post texts start folded ("Show more")
-  const [expandedTexts, setExpandedTexts] = useState<Record<string, boolean>>({});
+  // 3 Dec 2026: long texts fold inside ClampedText ("Show more")
 
   const [reportingPost, setReportingPost] = useState<Post | null>(null);
   const [reportReason, setReportReason] = useState("spam");
@@ -150,6 +164,14 @@ export default function PostList({
     if (files.length === 0 || index < 0) return;
     setViewerFiles(files);
     setViewerIndex(index);
+  };
+
+  // 3 Dec 2026: the preview pictures open large in the same viewer.
+  const openPreviewViewer = (post: Post, index: number) => {
+    const files = (post.previews || []).slice(0, 4).map((preview, i) => previewToViewerFile(preview, post.attachments, i));
+    if (files.length === 0) return;
+    setViewerFiles(files);
+    setViewerIndex(Math.min(index, files.length - 1));
   };
 
   // Opened with the keyboard: move focus into the menu once it is shown.
@@ -241,14 +263,17 @@ export default function PostList({
     const commentsOpen = !!expandedComments[post.id];
     const menuOpen = openPostMenuId === post.id;
     const commentInputId = `comment-input-${post.id}`;
+    // 3 Dec 2026: preview pictures, and whether the author can make or remove them
+    const previews = post.previews || [];
+    const makingPreviews = makingPreviewsPostId === post.id;
+    const canMakePreviews = isOwnPost && previews.length === 0 && attachmentPreviewSources(post.attachments).length > 0;
+    const canRemovePreviews = isOwnPost && previews.length > 0;
 
     // 16 Nov 2026: new design. A post is a flat white sheet: who and when,
     // the kind of post as a small label, the title in the serif, the text, and
     // one row of icon-only actions (no words, like other social apps; each
     // button says what it does to screen readers and on hover).
     const postText = !isAbstractOnly ? post.content || "" : "";
-    const longText = postText.length > 420 || postText.split("\n").length > 7;
-    const textOpen = !!expandedTexts[post.id];
     const paperOnRequest =
       !isOwnPost && post.content_category === "research_paper" && post.full_paper_access_mode === "request_required";
     const paperStatus = post.paper_access_request_status;
@@ -374,6 +399,25 @@ export default function PostList({
                 >
                   <Compass className="w-4 h-4 text-muted-foreground" aria-hidden="true" /> Similar research
                 </button>
+                {/* 3 Dec 2026: the author makes preview pictures for an older
+                    post, or takes them off */}
+                {(canMakePreviews || canRemovePreviews) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={Boolean(makingPreviewsPostId)}
+                    onClick={() => {
+                      focusMenuButton();
+                      setOpenPostMenuId(null);
+                      if (canMakePreviews) handleMakePreviews(post);
+                      else handleRemovePreviews(post);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted focus:bg-muted focus:outline-none transition-colors disabled:opacity-50"
+                  >
+                    <Images className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                    {canMakePreviews ? "Make preview pictures" : "Remove preview pictures"}
+                  </button>
+                )}
                 {!isOwnPost && (
                   <>
                     <button
@@ -417,50 +461,74 @@ export default function PostList({
             {post.title || "Untitled post"}
           </h2>
 
+          {/* 3 Dec 2026: co-authors with an account open a profile card (on
+              hover or keyboard focus) and their profile (on a click); the
+              others say they have no account */}
           {post.authors.length > 0 && (
-            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[14px] text-muted-foreground">
-              <Users className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-              <span>Co-authors:</span>
-              <span className="text-foreground">
-                {post.authors.map((author) => getAuthorName(author)).join(", ")}
-              </span>
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[14px] text-muted-foreground">
+              <Users className="mr-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+              <span className="mr-0.5">Co-authors:</span>
+              {post.authors.map((author, index) => {
+                const name = getAuthorName(author);
+                const memberId = author.profile_id && author.profile ? author.profile_id : null;
+                return (
+                  <span key={author.id} className="inline-flex items-center">
+                    {memberId && author.profile ? (
+                      <ProfileHoverCard
+                        profileId={memberId}
+                        fullName={author.profile.full_name}
+                        email={author.profile.email}
+                        department={author.profile.department}
+                        profilePicUrl={author.profile.profile_pic_url}
+                        subtitle="Co-author of this post. View the profile for skills, interests and recent work."
+                        onViewProfile={onGoToResearcher}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onGoToResearcher(memberId)}
+                          className="font-medium text-foreground transition-colors hover:text-primary hover:underline"
+                        >
+                          {name}
+                        </button>
+                      </ProfileHoverCard>
+                    ) : (
+                      <NoAccountName name={name} />
+                    )}
+                    {index < post.authors.length - 1 && <span aria-hidden="true">,</span>}
+                  </span>
+                );
+              })}
+            </div>
           )}
 
           {post.abstract && (
-            // 3 Dec 2026: the abstract on a paper-coloured panel
+            // 3 Dec 2026: the abstract on a paper-coloured panel, first two
+            // lines and "Show more"
             <div className="mt-4 rounded-r-xl border-l-[3px] border-orbit bg-background px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Abstract</p>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground sm:text-[16px] sm:leading-[1.7]">{post.abstract}</p>
+              <ClampedText
+                text={post.abstract}
+                lines={2}
+                className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground sm:text-[16px] sm:leading-[1.7]"
+              />
             </div>
           )}
 
           {postText && (
-            <>
-              <p
-                className={`mt-3.5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground sm:text-[16px] sm:leading-[1.7] ${
-                  longText && !textOpen ? "line-clamp-6" : ""
-                }`}
-              >
-                {postText}
-              </p>
-              {longText && (
-                <button
-                  type="button"
-                  onClick={() => setExpandedTexts((current) => ({ ...current, [post.id]: !current[post.id] }))}
-                  aria-expanded={textOpen}
-                  className="mt-1 text-sm font-semibold text-primary hover:underline"
-                >
-                  {textOpen ? "Show less" : "Show more"}
-                </button>
-              )}
-            </>
+            // 3 Dec 2026: the same "Show more" as the abstract, after six lines
+            <div className="mt-3.5">
+              <ClampedText
+                text={postText}
+                lines={6}
+                className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground sm:text-[16px] sm:leading-[1.7]"
+              />
+            </div>
           )}
 
           {/* Tags open the topic page */}
           {tags.length > 0 && (
-            // 3 Dec 2026: topics as chips
-            <div className="mt-4 flex flex-wrap gap-2">
+            // 3 Dec 2026: plain clickable words again (no round boxes)
+            <div className="mt-3.5 flex flex-wrap gap-x-3 gap-y-1">
               {tags.map((tag) => {
                 const isActive = Boolean(activeTag) && tag.toLowerCase() === activeTag.toLowerCase();
                 return (
@@ -468,10 +536,10 @@ export default function PostList({
                     key={tag}
                     href={`/topic?tag=${encodeURIComponent(tag)}`}
                     aria-current={isActive ? "page" : undefined}
-                    className={`rounded-full px-3 py-1 text-[13px] font-medium transition-colors ${
+                    className={`text-[14px] font-medium transition-colors ${
                       isActive
-                        ? "bg-primary text-white"
-                        : "bg-accent text-primary hover:bg-primary/10"
+                        ? "rounded-md bg-primary px-1.5 text-white"
+                        : "text-primary hover:underline"
                     }`}
                   >
                     <span aria-hidden="true">#</span>
@@ -480,6 +548,20 @@ export default function PostList({
                 );
               })}
             </div>
+          )}
+
+          {/* 3 Dec 2026: preview pictures made from the files */}
+          {makingPreviews ? (
+            <p role="status" className="mt-5 flex items-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Working on the preview pictures…
+            </p>
+          ) : (
+            <PostPreviews
+              previews={previews}
+              attachments={post.attachments}
+              onOpen={(index) => openPreviewViewer(post, index)}
+            />
           )}
 
           {/* Attachments */}

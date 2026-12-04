@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
-import { useRouter } from "next/navigation";
+// 3 Dec 2026: useSearchParams (the open tab, ?tab=research)
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { confirmAction, friendlyError, notify } from "@/lib/feedback";
+import { friendlyError, notify } from "@/lib/feedback";
+// 3 Dec 2026: one completeness measure for the profile, the Feed and the setup form
+import { profileCompletion, type CompletionFields } from "@/lib/profileCompletion";
 import { logDev } from "@/lib/log";
 import { uploadProblem } from "@/lib/uploadRules";
 import { AVATAR_MAX_SIDE, COVER_MAX_SIDE, shrinkImage } from "@/lib/imageResize";
@@ -13,23 +16,21 @@ import { ORCID_SIGN_IN_AVAILABLE, startOrcidSignIn } from "./orcid";
 
 const PROFILE_BUCKET = "profile-avatars";
 
-// Deleting many files: a few requests of this size each.
-const REMOVE_BATCH = 100;
+// 3 Dec 2026: downloading the data and deleting the account moved to
+// Settings (app/settings/SettingsClient.tsx).
 
-function downloadJson(data: unknown, fileName: string) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+export type ProfileTab = "posts" | "research";
 
 export default function ProfileClient() {
   const router = useRouter();
+  // 3 Dec 2026: the profile's tabs (Posts first, like Facebook). The open tab
+  // is in the address, so Back, a reload and the ORCID return keep it.
+  const searchParams = useSearchParams();
+  const [tab, setTabState] = useState<ProfileTab>(searchParams.get("tab") === "research" ? "research" : "posts");
+  const setTab = (next: ProfileTab) => {
+    setTabState(next);
+    window.history.replaceState(window.history.state, "", next === "research" ? "/profile?tab=research" : "/profile");
+  };
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,12 +56,10 @@ const [externalMetricsSyncedAt, setExternalMetricsSyncedAt] = useState("");
 const [syncingMetrics, setSyncingMetrics] = useState(false);
   const [orcidVerifiedAt, setOrcidVerifiedAt] = useState("");
 
-  const [isAdmin, setIsAdmin] = useState(false);
-  // 2 Dec 2026: the public page switch (null until the SQL file adds the column)
-  const [publicPage, setPublicPage] = useState<boolean | null>(null);
-  const [savingPublicPage, setSavingPublicPage] = useState(false);
-  const [downloadingData, setDownloadingData] = useState(false);
-  const [deletingAccount, setDeletingAccount] = useState(false);
+  // 3 Dec 2026: the public page switch, the admin link, downloading the data
+  // and deleting the account are in Settings now.
+  // The saved profile, for the completeness measure (role, level, ...).
+  const [savedProfile, setSavedProfile] = useState<CompletionFields | null>(null);
 
   const [profilePicUrl, setProfilePicUrl] = useState("");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState("");
@@ -124,8 +123,8 @@ if (profileData) {
   setBio(profileData.bio ?? "");
   setProfilePicUrl(profileData.profile_pic_url ?? "");
   setCoverPhotoUrl(profileData.cover_photo_url ?? "");
-  // 2 Dec 2026: the public page switch
-  setPublicPage(typeof profileData.public_profile === "boolean" ? profileData.public_profile : null);
+  // 3 Dec 2026: for the completeness measure
+  setSavedProfile(profileData as CompletionFields);
 
   setOrcidId(profileData.orcid_id ?? "");
   setGoogleScholarUrl(profileData.google_scholar_url ?? "");
@@ -138,10 +137,8 @@ if (profileData) {
   setExternalMetricsSyncedAt(profileData.external_metrics_synced_at ?? "");
   setOrcidVerifiedAt(profileData.orcid_verified_at ?? "");
 }
+      // 3 Dec 2026: the admin link moved to Settings (no is_admin call here)
 
-      // Admins get a link to the admin console.
-      const { data: adminFlag } = await supabase.rpc("is_admin");
-      if (!cancelled) setIsAdmin(adminFlag === true);
     } catch (error) {
       if (isAuthLockError(error)) {
         logDev("PROFILE AUTH LOCK ERROR:", error);
@@ -162,6 +159,21 @@ if (profileData) {
     cancelled = true;
   };
 }, [router]);
+
+  // 3 Dec 2026: how complete the profile is, with what is typed now (the
+  // same measure as the Feed's reminder and the setup form).
+  const completionFor = (changes: Partial<CompletionFields> = {}) =>
+    profileCompletion({
+      ...(savedProfile ?? {}),
+      full_name: name,
+      department: dept,
+      skills,
+      interests,
+      bio,
+      profile_pic_url: profilePicUrl,
+      ...changes,
+    });
+  const completion = completionFor();
 
   const handleProfilePicSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -256,6 +268,8 @@ if (profileData) {
         .from("profiles")
         .update({
           profile_pic_url: url,
+          // 3 Dec 2026: the photo counts towards completeness
+          profile_completion_score: completionFor({ profile_pic_url: url }).score,
         })
         .eq("id", userId);
 
@@ -332,6 +346,8 @@ if (profileData) {
   google_scholar_url: googleScholarUrl.trim() || null,
   researchgate_url: researchGateUrl.trim() || null,
   personal_website_url: personalWebsiteUrl.trim() || null,
+  // 3 Dec 2026: kept up to date (mentor and researcher suggestions use it)
+  profile_completion_score: completion.score,
   updated_at: new Date().toISOString(),
 });
 
@@ -339,6 +355,8 @@ if (profileData) {
 
       notify("Profile saved!", "success");
       setEditMode(false);
+      // 3 Dec 2026: the measure now counts what was saved
+      setSavedProfile((saved) => ({ ...(saved ?? {}), full_name: name, department: dept, skills, interests, bio }));
       await refreshOrcidVerification();
     } catch (error) {
       logDev("SAVE PROFILE ERROR:", error);
@@ -431,107 +449,8 @@ if (profileData) {
     startOrcidSignIn();
   };
 
-  // Everything stored about you, as one JSON file (data portability).
-  // 2 Dec 2026: switch the public page on or off (the database decides what
-  // it shows; see supabase/migrations/20261116000000_public_pages.sql).
-  const handleTogglePublicPage = async () => {
-    if (!userId || publicPage === null || savingPublicPage) return;
-    const next = !publicPage;
-    setPublicPage(next);
-    setSavingPublicPage(true);
-    const { error } = await supabase.from("profiles").update({ public_profile: next }).eq("id", userId);
-    setSavingPublicPage(false);
-    if (error) {
-      logDev("PUBLIC PAGE SWITCH ERROR:", error);
-      setPublicPage(!next);
-      notify(friendlyError(error, "Could not change your public page."), "error");
-      return;
-    }
-    notify(
-      next
-        ? "Your public page is on. People without an account can now find your profile and public posts."
-        : "Your public page is off. Only signed-in members can see your profile now.",
-      "success",
-    );
-  };
-
-  const handleDownloadData = async () => {
-    setDownloadingData(true);
-    try {
-      const { data, error } = await supabase.rpc("export_my_data");
-
-      if (error || !data) {
-        logDev("EXPORT DATA ERROR:", error);
-        notify(friendlyError(error, "Could not prepare your data."), "error");
-        return;
-      }
-
-      const day = new Date().toISOString().slice(0, 10);
-      // 9 Nov 2026: AcademicOrbit rename
-      downloadJson(data, `academicorbit-data-${day}.json`);
-      notify("Your data was downloaded as a JSON file.", "success");
-    } finally {
-      setDownloadingData(false);
-    }
-  };
-
-  // Deletes the files first (the database cannot), then the account and
-  // everything that belongs to it, in one database call.
-  const handleDeleteAccount = async (typedConfirmation: string) => {
-    if (typedConfirmation.trim() !== "DELETE") {
-      notify("Type DELETE in capital letters to confirm.", "info");
-      return;
-    }
-
-    const confirmed = await confirmAction({
-      title: "Delete your account permanently?",
-      message:
-        "Your profile, posts, comments, messages, files and the workspaces you own are deleted for good. This cannot be undone.",
-      confirmLabel: "Delete my account",
-      tone: "danger",
-    });
-
-    if (!confirmed) return;
-
-    setDeletingAccount(true);
-
-    try {
-      const { data: files, error: listError } = await supabase.rpc("my_storage_objects");
-      if (listError) throw listError;
-
-      const pathsByBucket = new Map<string, string[]>();
-      ((files || []) as { bucket_id: string; name: string }[]).forEach((file) => {
-        pathsByBucket.set(file.bucket_id, [...(pathsByBucket.get(file.bucket_id) || []), file.name]);
-      });
-
-      for (const [bucket, paths] of pathsByBucket) {
-        for (let start = 0; start < paths.length; start += REMOVE_BATCH) {
-          const { error: removeError } = await supabase.storage
-            .from(bucket)
-            .remove(paths.slice(start, start + REMOVE_BATCH));
-          if (removeError) throw removeError;
-        }
-      }
-
-      const { error } = await supabase.rpc("delete_my_account", { p_confirm: "DELETE" });
-      if (error) throw error;
-
-      await supabase.auth.signOut({ scope: "local" });
-      // 9 Nov 2026: AcademicOrbit rename
-      notify("Your account was deleted. Thank you for using AcademicOrbit.", "success");
-      router.replace("/");
-    } catch (error) {
-      logDev("DELETE ACCOUNT ERROR:", error);
-      notify(friendlyError(error, "Could not delete your account. Please try again."), "error");
-    } finally {
-      setDeletingAccount(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/auth/login");
-  };
+  // 3 Dec 2026: the public page switch, downloading the data, deleting the
+  // account and logging out are in Settings (app/settings/SettingsClient.tsx).
 
   return (
     <ProfileUI
@@ -557,16 +476,11 @@ syncingMetrics={syncingMetrics}
 orcidVerifiedAt={orcidVerifiedAt}
 orcidSignInAvailable={ORCID_SIGN_IN_AVAILABLE}
 handleVerifyOrcid={handleVerifyOrcid}
-isAdmin={isAdmin}
-downloadingData={downloadingData}
-deletingAccount={deletingAccount}
-handleDownloadData={handleDownloadData}
-// 2 Dec 2026: the public page
-publicPage={publicPage}
-publicPageUrl={userId ? `/scholar/${userId}` : ""}
-savingPublicPage={savingPublicPage}
-handleTogglePublicPage={handleTogglePublicPage}
-handleDeleteAccount={handleDeleteAccount}
+// 3 Dec 2026: the tabs, the posts and the completeness (the account part is in Settings)
+userId={userId}
+tab={tab}
+setTab={setTab}
+completion={completion}
 handleSyncExternalMetrics={handleSyncExternalMetrics}
 setOrcidId={setOrcidId}
 setGoogleScholarUrl={setGoogleScholarUrl}
@@ -591,7 +505,7 @@ setPersonalWebsiteUrl={setPersonalWebsiteUrl}
       // 10 Nov 2026: Cancel next to Save Cover
       handleCancelCover={handleCancelCover}
       handleSave={handleSave}
-      handleLogout={handleLogout}
+      // 3 Dec 2026: Log out is in Settings and the account menu
     />
   );
 }

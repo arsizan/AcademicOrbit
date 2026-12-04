@@ -25,6 +25,8 @@ import {
 import BrandLogo, { BrandName } from "@/components/BrandLogo";
 import OrbitScene from "@/components/brand/OrbitScene";
 import MobileMenu from "@/components/landing/MobileMenu";
+// 3 Dec 2026: sections float in as they are scrolled to
+import Reveal from "@/components/landing/Reveal";
 // 12 Nov 2026: SEO (the FAQ names who runs the site, as the legal pages do)
 import { OPERATOR_DETAILS, OPERATOR_NAME } from "@/lib/legal";
 
@@ -318,11 +320,28 @@ export default function HomePage() {
         </section>
 
         {/* ───────── Disciplines ───────── */}
-        <section aria-label="Research disciplines" className="border-b border-border px-4 py-9 lg:px-6">
-          <p className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <section aria-label="Research disciplines" className="border-b border-border py-9">
+          <p className="px-4 text-center text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Built for every research discipline
           </p>
-          <ul className="mx-auto mt-5 flex max-w-[1000px] flex-wrap justify-center gap-2">
+          {/* 3 Dec 2026: the disciplines glide from left to right without end
+              (paused under the pointer). The list is drawn three times; only
+              the first is read out. With less motion asked for, the still
+              list below is shown instead. */}
+          <div className="marquee mt-5 overflow-hidden motion-reduce:hidden">
+            <div className="marquee-track flex w-max">
+              {[0, 1, 2].map((copy) => (
+                <ul key={copy} aria-hidden={copy > 0 ? true : undefined} className="flex shrink-0 gap-3 pr-3">
+                  {RESEARCH_FIELDS.map((field) => (
+                    <li key={field} className="whitespace-nowrap rounded-full border border-border bg-card px-4 py-2 text-[15px] text-foreground">
+                      {field}
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
+          <ul className="mx-auto mt-5 hidden max-w-[1000px] flex-wrap justify-center gap-2 px-4 motion-reduce:flex">
             {RESEARCH_FIELDS.map((field) => (
               <li key={field} className="rounded-full border border-border bg-card px-3.5 py-1.5 text-sm text-foreground">
                 {field}
@@ -334,21 +353,22 @@ export default function HomePage() {
         {/* ───────── Features ───────── */}
         <section id="features" className="scroll-mt-20 px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto max-w-[1240px]">
-            <div className="max-w-2xl">
+            {/* 3 Dec 2026: floats in (Reveal) */}
+            <Reveal className="max-w-2xl">
               <p className={EYEBROW}>Features</p>
               <h2 className={SECTION_TITLE}>Everything a research team needs, in one place</h2>
               <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
                 From the first idea to the published paper: post it, find the people, and do the work together.
               </p>
-            </div>
+            </Reveal>
 
             <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {FEATURES.map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="border-t border-slate-300 pt-5">
+              {FEATURES.map(({ icon: Icon, title, desc }, index) => (
+                <Reveal key={title} delay={(index % 4) * 90} className="border-t border-slate-300 pt-5">
                   <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
                   <h3 className="mt-4 text-[17px] font-semibold text-foreground">{title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{desc}</p>
-                </div>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -357,7 +377,8 @@ export default function HomePage() {
         {/* ───────── A post, close up ───────── */}
         <section id="preview" className="scroll-mt-20 border-y border-border bg-card px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto grid max-w-[1240px] items-center gap-12 lg:grid-cols-2">
-            <div>
+            {/* 3 Dec 2026: floats in from the left (Reveal) */}
+            <Reveal direction="left">
               <p className={EYEBROW}>Made for research, not for likes</p>
               <h2 className={SECTION_TITLE}>A post here reads like a paper, and works like a conversation</h2>
               <ul className="mt-7 space-y-5">
@@ -377,9 +398,10 @@ export default function HomePage() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </Reveal>
 
-            <div className="relative mx-auto w-full max-w-[520px]">
+            {/* 3 Dec 2026: floats in a little later (Reveal) */}
+            <Reveal delay={150} className="relative mx-auto w-full max-w-[520px]">
               <div aria-hidden="true" className="absolute -inset-x-6 -inset-y-8 rounded-[2rem] bg-background" />
               <div className="relative">
                 <SamplePost />
@@ -393,24 +415,25 @@ export default function HomePage() {
                   </span>
                 </div>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
 
         {/* ───────── How it works ───────── */}
         <section id="how-it-works" className="scroll-mt-20 px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto max-w-[1240px]">
-            <div className="max-w-2xl">
+            {/* 3 Dec 2026: floats in (Reveal) */}
+            <Reveal className="max-w-2xl">
               <p className={EYEBROW}>How it works</p>
               <h2 className={SECTION_TITLE}>From profile to project in three steps</h2>
-            </div>
+            </Reveal>
             <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
-              {STEPS.map((step) => (
-                <li key={step.n} className="border-t border-slate-300 pt-5">
+              {STEPS.map((step, index) => (
+                <Reveal as="li" key={step.n} delay={index * 120} className="border-t border-slate-300 pt-5">
                   <p className="font-serif text-5xl font-medium leading-none text-orbit" aria-hidden="true">{step.n}</p>
                   <h3 className="mt-5 text-xl font-semibold text-foreground">{step.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{step.desc}</p>
-                </li>
+                </Reveal>
               ))}
             </ol>
           </div>
@@ -419,19 +442,20 @@ export default function HomePage() {
         {/* ───────── Who it's for ───────── */}
         <section id="who-its-for" className="scroll-mt-20 border-y border-border bg-card px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto max-w-[1240px]">
-            <div className="max-w-2xl">
+            {/* 3 Dec 2026: floats in (Reveal) */}
+            <Reveal className="max-w-2xl">
               <p className={EYEBROW}>Who it&apos;s for</p>
               <h2 className={SECTION_TITLE}>For everyone in a university&apos;s research community</h2>
-            </div>
+            </Reveal>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {AUDIENCES.map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="rounded-2xl border border-border bg-background p-6">
+              {AUDIENCES.map(({ icon: Icon, title, desc }, index) => (
+                <Reveal key={title} delay={(index % 4) * 90} className="rounded-2xl border border-border bg-background p-6">
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink">
                     <Icon className="h-5 w-5 text-orbit-bright" aria-hidden="true" />
                   </span>
                   <h3 className="mt-5 text-lg font-semibold text-foreground">{title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{desc}</p>
-                </div>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -441,15 +465,16 @@ export default function HomePage() {
         <section id="faq" className="scroll-mt-20 px-4 py-20 lg:px-6 lg:py-24">
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: FAQ_STRUCTURED_DATA }} />
           <div className="mx-auto grid max-w-[1240px] gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-            <div>
+            {/* 3 Dec 2026: floats in (Reveal) */}
+            <Reveal direction="left">
               <p className={EYEBROW}>FAQ</p>
               <h2 className={SECTION_TITLE}>Questions, answered</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
                 More in the <Link href="/privacy" className="font-semibold text-primary hover:underline">Privacy Policy</Link> and
                 the <Link href="/terms" className="font-semibold text-primary hover:underline">Terms of Service</Link>.
               </p>
-            </div>
-            <div className="border-t border-slate-300">
+            </Reveal>
+            <Reveal delay={120} className="border-t border-slate-300">
               {FAQS.map(({ q, a }) => (
                 <details key={q} className="group border-b border-slate-300">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-[17px] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
@@ -459,13 +484,14 @@ export default function HomePage() {
                   <p className="pb-5 pr-9 text-[15px] leading-relaxed text-muted-foreground">{a}</p>
                 </details>
               ))}
-            </div>
+            </Reveal>
           </div>
         </section>
 
         {/* ───────── Closing ───────── */}
         <section className="px-4 pb-20 lg:px-6 lg:pb-24">
-          <div className="night-sky mx-auto max-w-[1240px] overflow-hidden rounded-[1.75rem] px-6 py-14 text-center sm:px-12 sm:py-20">
+          {/* 3 Dec 2026: floats in (Reveal) */}
+          <Reveal className="night-sky mx-auto max-w-[1240px] overflow-hidden rounded-[1.75rem] px-6 py-14 text-center sm:px-12 sm:py-20">
             <h2 className="mx-auto max-w-2xl font-serif text-[2.1rem] font-medium leading-[1.08] tracking-tight text-white sm:text-5xl">
               Bring your research into <span className="serif-italic text-orbit-bright">orbit</span>.
             </h2>
@@ -486,7 +512,8 @@ export default function HomePage() {
                 I already have an account
               </Link>
             </div>
-          </div>
+          {/* 3 Dec 2026: end of the floating closing card */}
+          </Reveal>
         </section>
       </main>
 

@@ -12,9 +12,10 @@ test('admin console', async ({ app, context, db }) => {
   expect(await accessibilityProblems(app)).toEqual([]);
 });
 
-test('profile with the delete-account panel open', async ({ app, context, db }) => {
+// 3 Dec 2026: the delete-account panel is in Settings now
+test('settings with the delete-account panel open', async ({ app, context, db }) => {
   await signIn(context, db);
-  await app.goto('/profile');
+  await app.goto('/settings');
   await app.getByRole('button', { name: 'Delete my account…' }).click();
   await expect(app.getByLabel('Type DELETE to confirm')).toBeVisible();
   expect(await accessibilityProblems(app)).toEqual([]);

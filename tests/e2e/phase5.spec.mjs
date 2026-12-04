@@ -21,7 +21,8 @@ test.describe('bot check (Cloudflare Turnstile)', () => {
 
     await app.getByLabel('Password').fill('Correct-Horse-1');
     await app.getByRole('button', { name: 'Login' }).click();
-    await expect(app).toHaveURL(/\/profile$/);
+    // 3 Dec 2026: the Feed after logging in (was the profile)
+    await expect(app).toHaveURL(/\/feed$/);
 
     const tokens = db.captcha.seen;
     expect(tokens).toHaveLength(2);
@@ -45,7 +46,8 @@ test.describe('bot check (Cloudflare Turnstile)', () => {
     await app.getByRole('button', { name: 'Try the security check again' }).click();
     await expect(app.getByTestId('security-check')).toHaveAttribute('data-token', /test-token-/);
     await app.getByRole('button', { name: 'Login' }).click();
-    await expect(app).toHaveURL(/\/profile$/);
+    // 3 Dec 2026: the Feed after logging in (was the profile)
+    await expect(app).toHaveURL(/\/feed$/);
   });
 
   test('a refused check on "forgot password" is explained, not hidden', async ({ app, db }) => {
@@ -100,7 +102,8 @@ test.describe('Terms, Privacy Policy and consent', () => {
 
     await app.getByLabel(/I agree to the Terms of Service/).check();
     await app.getByRole('button', { name: 'Create Account' }).click();
-    await expect(app).toHaveURL(/\/profile$/);
+    // 3 Dec 2026: a new account goes to the profile setup first, then the Feed
+    await expect(app).toHaveURL(/\/onboarding\?next=(\/|%2F)feed$/);
 
     expect(db.signups).toHaveLength(1);
     expect(db.signups[0].data).toMatchObject({ full_name: 'New Person', terms_version: TERMS_VERSION, age_confirmed: true });
@@ -166,14 +169,16 @@ test.describe('Terms, Privacy Policy and consent', () => {
     expect(rpcCalls(db, 'accept_terms')).toHaveLength(0);
   });
 
-  test('the profile page stays open, to download data or delete the account', async ({ app, db, context }) => {
+  // 3 Dec 2026: Settings (was the profile page)
+  test('Settings stays open, to download data or delete the account', async ({ app, db, context }) => {
     db.tables.user_consents = [];
     await signIn(context, db);
     await app.goto('/feed');
     const dialog = app.getByRole('dialog', { name: 'Our Terms and Privacy Policy' });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('link', { name: 'your profile' }).click();
-    await expect(app).toHaveURL(/\/profile$/);
+    // 3 Dec 2026: downloading the data and deleting the account are in Settings
+    await dialog.getByRole('link', { name: 'Settings' }).click();
+    await expect(app).toHaveURL(/\/settings$/);
     await expect(dialog).toHaveCount(0);
     await expect(app.getByRole('button', { name: 'Download my data' })).toBeVisible();
   });

@@ -103,7 +103,8 @@ export const sessionReady: Promise<void> =
   typeof window === 'undefined' ? Promise.resolve() : moveLegacySession()
 
 /** A path inside this app to return to after logging in, or the fallback. */
-export function safeNextPath(value: string | null | undefined, fallback = '/profile') {
+// 3 Dec 2026: after logging in, the Feed (was the profile)
+export function safeNextPath(value: string | null | undefined, fallback = '/feed') {
   const path = sameSitePath(value)
   if (!path || /^\/auth([/?#]|$)/.test(path)) return fallback
   return path

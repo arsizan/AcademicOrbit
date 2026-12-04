@@ -55,9 +55,9 @@ const sections: LegalSection[] = [
           then, write to us.
         </li>
         <li>
-          {/* 2 Dec 2026: the public page */}
+          {/* 2 Dec 2026: the public page. 3 Dec 2026: its switch is in Settings now */}
           Posts you publish as &ldquo;Public&rdquo; or &ldquo;Abstract only&rdquo; also appear on your public page,
-          which anyone can read and search engines can list, unless you switch that page off on your profile.
+          which anyone can read and search engines can list, unless you switch that page off in Settings.
         </li>
         <li>
           Only post what you have the right to share. Many publishers do not allow sharing the published version of a
@@ -172,8 +172,8 @@ const sections: LegalSection[] = [
     title: "Ending your account",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
-        You can delete your account at any time: Profile → Delete my account. We may close an account that breaks these
+        {/* 9 Nov 2026: AcademicOrbit rename. 3 Dec 2026: in Settings now */}
+        You can delete your account at any time: Settings → Delete my account. We may close an account that breaks these
         Terms. If AcademicOrbit itself closes, we will give notice where we can, so you can download your data first.
       </p>
     ),

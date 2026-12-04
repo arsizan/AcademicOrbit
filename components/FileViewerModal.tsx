@@ -129,8 +129,9 @@ export default function FileViewerModal({
           <div className="min-w-0">
             <p className="truncate font-semibold">{viewerTitle}</p>
             <p className="text-xs text-white/60">
-              {formatFileSize(file.file_size)} · {currentIndex + 1} of{" "}
-              {files.length}
+              {/* 3 Dec 2026: preview pictures have no size to show */}
+              {file.file_size ? `${formatFileSize(file.file_size)} · ` : ""}
+              {currentIndex + 1} of {files.length}
             </p>
           </div>
 

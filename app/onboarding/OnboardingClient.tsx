@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
+import { profileCompletion } from "@/lib/profileCompletion"; // 3 Dec 2026
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import OnboardingUI from "./UI";
@@ -17,55 +18,8 @@ function cleanNextPath(value: string | null) {
   return path;
 }
 
-function calculateCompletionScore(values: {
-  fullName: string;
-  department: string;
-  userRole: string;
-  academicLevel: string;
-  skills: string;
-  interests: string;
-  bio: string;
-  researchArea: string;
-  expertise: string;
-  batch: string;
-  session: string;
-  graduationYear: string;
-  currentPosition: string;
-  companyOrInstitution: string;
-}) {
-  const checks = [
-    values.fullName.trim(),
-    values.department.trim(),
-    values.userRole.trim(),
-    values.academicLevel.trim(),
-    values.skills.trim(),
-    values.interests.trim(),
-    values.bio.trim(),
-    values.researchArea.trim(),
-    values.expertise.trim(),
-  ];
-
-  if (values.userRole === "student") {
-    checks.push(values.batch.trim(), values.session.trim());
-  }
-
-  if (values.userRole === "alumni") {
-    checks.push(
-      values.graduationYear.trim(),
-      values.currentPosition.trim(),
-      values.companyOrInstitution.trim(),
-    );
-  }
-
-  if (values.userRole === "faculty") {
-    checks.push(values.companyOrInstitution.trim());
-  }
-
-  const completed = checks.filter(Boolean).length;
-
-  return Math.round((completed / checks.length) * 100);
-}
-
+// 3 Dec 2026: the completeness measure is shared with the profile page and
+// the Feed's reminder (lib/profileCompletion.ts); it also counts the photo.
 export default function OnboardingClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -97,27 +51,32 @@ export default function OnboardingClient() {
   const [companyOrInstitution, setCompanyOrInstitution] = useState("");
 
   const [officeHours, setOfficeHours] = useState("");
+  // 3 Dec 2026: the photo counts towards completeness (set on the profile page)
+  const [profilePicUrl, setProfilePicUrl] = useState("");
   const [mentorshipAvailable, setMentorshipAvailable] = useState(false);
 
   const completionScore = useMemo(
     () =>
-      calculateCompletionScore({
-        fullName,
+      profileCompletion({
+        full_name: fullName,
         department,
-        userRole,
-        academicLevel,
+        user_role: userRole,
+        academic_level: academicLevel,
         skills,
         interests,
         bio,
-        researchArea,
-        expertise,
+        research_area: researchArea,
+        // Saving copies the skills into "expertise" when it is left empty.
+        expertise: expertise || skills,
+        profile_pic_url: profilePicUrl,
         batch,
         session,
-        graduationYear,
-        currentPosition,
-        companyOrInstitution,
-      }),
+        graduation_year: graduationYear,
+        current_position: currentPosition,
+        company_or_institution: companyOrInstitution,
+      }).score,
     [
+      profilePicUrl,
       fullName,
       department,
       userRole,
@@ -156,10 +115,11 @@ useEffect(() => {
       setUserId(activeUserId);
       setEmail(authUser.email || "");
 
+      // 3 Dec 2026: profile_pic_url too (the photo counts towards completeness)
       const { data: profileData, error } = await supabase
         .from("profiles")
         .select(
-          "full_name, email, department, skills, interests, bio, user_role, academic_level, batch, session, graduation_year, current_position, company_or_institution, research_area, expertise, office_hours, mentorship_available",
+          "full_name, email, department, skills, interests, bio, user_role, academic_level, batch, session, graduation_year, current_position, company_or_institution, research_area, expertise, office_hours, mentorship_available, profile_pic_url",
         )
         .eq("id", activeUserId)
         .maybeSingle();
@@ -195,6 +155,8 @@ useEffect(() => {
         setExpertise(profileData.expertise || "");
         setOfficeHours(profileData.office_hours || "");
         setMentorshipAvailable(Boolean(profileData.mentorship_available));
+        // 3 Dec 2026
+        setProfilePicUrl(profileData.profile_pic_url || "");
       }
     } catch (error) {
       if (isAuthLockError(error)) {

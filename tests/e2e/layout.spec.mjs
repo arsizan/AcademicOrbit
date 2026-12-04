@@ -136,6 +136,8 @@ test('on a phone the bottom bar does not cover the message box', async ({ app })
 test('on a narrow screen the Menu button shows the feed\'s side columns', async ({ app }) => {
   await app.setViewportSize({ width: 820, height: 800 });
   await app.goto('/feed');
+  // 3 Dec 2026: the button is there while the Feed loads too; wait for the Feed
+  await expect(app.getByRole('article').first()).toBeVisible();
   const menuButton = app.getByRole('button', { name: 'Menu', exact: true });
   await expect(menuButton).toBeVisible();
   await expect(app.getByRole('heading', { name: 'Trending Topics' })).toBeHidden();
@@ -151,8 +153,13 @@ test('on a narrow screen the Menu button shows the feed\'s side columns', async 
   await expect(menu).toBeHidden();
   await expect(menuButton).toBeFocused();
 
-  // Wide enough for the side columns: no Menu button.
+  // Wide enough for the side columns: they are on the page, and the Menu
+  // (3 Dec 2026: on every width now) shows only the shortcuts.
   await app.setViewportSize({ width: 1280, height: 800 });
-  await expect(menuButton).toBeHidden();
   await expect(app.getByRole('heading', { name: 'Trending Topics' })).toBeVisible();
+  await menuButton.click();
+  await expect(menu.getByRole('link', { name: /^Settings/ })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Trending Topics' })).toHaveCount(0);
+  await app.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 });

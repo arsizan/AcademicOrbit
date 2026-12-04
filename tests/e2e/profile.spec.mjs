@@ -13,7 +13,10 @@ test('ORCID sign-in: the database confirms the code, the profile shows the iD as
   db.tables.profiles[0].orcid_id = '0000-0002-1825-0097';
   await app.route('https://sandbox.orcid.org/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>ORCID</title>' }));
 
+  // 3 Dec 2026: the ORCID iD is in the profile's Research tab
   await app.goto('/profile');
+  await app.getByRole('tab', { name: 'Research' }).click();
+  await expect(app).toHaveURL(/\/profile\?tab=research$/);
   await app.getByRole('button', { name: 'Verify with ORCID' }).click();
   await expect(app).toHaveURL(/^https:\/\/sandbox\.orcid\.org\/oauth\/authorize\?/);
   const authorize = new URL(app.url());
@@ -27,13 +30,16 @@ test('ORCID sign-in: the database confirms the code, the profile shows the iD as
   await app.goto(`/profile/orcid?code=one-time-code&state=${state}`);
   const [call] = await waitForRpc(db, 'verify_orcid');
   expect(call.args).toEqual({ p_code: 'one-time-code', p_redirect_uri: 'http://127.0.0.1:3100/profile/orcid' });
-  await expect(app).toHaveURL(/\/profile$/);
+  // 3 Dec 2026: back on the Research tab
+  await expect(app).toHaveURL(/\/profile\?tab=research$/);
+  await expect(app.getByRole('tab', { name: 'Research' })).toHaveAttribute('aria-selected', 'true');
   await expect(app.getByText('Verified', { exact: true })).toBeVisible();
 });
 
 test('ORCID sign-in that ORCID does not confirm shows why, and the iD stays unverified', async ({ app, db }) => {
   await app.route('https://sandbox.orcid.org/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>ORCID</title>' }));
-  await app.goto('/profile');
+  // 3 Dec 2026: the Research tab, opened from the address
+  await app.goto('/profile?tab=research');
   await app.getByRole('button', { name: 'Verify with ORCID' }).click();
   await expect(app).toHaveURL(/^https:\/\/sandbox\.orcid\.org\/oauth\/authorize\?/);
   const state = new URL(app.url()).searchParams.get('state');
@@ -51,8 +57,9 @@ test('an ORCID return that this tab did not start is refused', async ({ app, db 
   expect(new URL(app.url()).search).toBe('');
 });
 
+// 3 Dec 2026: in Settings now (was the profile)
 test('"Download my data" saves everything as one JSON file', async ({ app, db }) => {
-  await app.goto('/profile');
+  await app.goto('/settings');
   const download = app.waitForEvent('download');
   await app.getByRole('button', { name: 'Download my data' }).click();
   const file = await download;
@@ -63,7 +70,8 @@ test('"Download my data" saves everything as one JSON file', async ({ app, db })
 
 test('deleting the account removes the files first, then the account, then signs out', async ({ app, db }) => {
   db.storage.push({ bucket: 'profile-avatars', path: `${db.U}/profile-1.png`, owner: db.U, size: 10 });
-  await app.goto('/profile');
+  // 3 Dec 2026: in Settings now (was the profile)
+  await app.goto('/settings');
   await app.getByRole('button', { name: 'Delete my account…' }).click();
   const deleteButton = app.getByRole('button', { name: 'Delete my account permanently' });
   await expect(deleteButton).toBeDisabled();

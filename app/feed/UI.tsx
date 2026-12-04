@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import AppNav from "@/components/AppNav";
 // 9 Nov 2026: AcademicOrbit rename
@@ -9,9 +9,13 @@ import AppSkeleton from "@/components/AppSkeleton";
 import PostList from "@/components/posts/PostList";
 import { Avatar, formatFileSize, formatLabel } from "@/components/posts/PostParts";
 import type { PostActions } from "@/lib/posts/usePostActions";
+// 3 Dec 2026: "Are you sure to close this post?"
+import { confirmAction } from "@/lib/feedback";
 import type { PlatformAuthor, Post } from "@/lib/posts/types";
 // 16 Nov 2026: new design (one list of post types, grouped in the composer)
 import { POST_TYPES, POST_TYPE_GROUPS, postTypeInfo } from "@/lib/posts/postTypes";
+// 3 Dec 2026: the reminder to complete the profile
+import ProfileReminder from "@/components/ProfileReminder";
 import {
   Search, Upload, Plus, ChevronDown, ChevronRight, X, FileText, BookOpen, Globe, FileQuestion,
   // 16 Nov 2026: new design
@@ -70,7 +74,10 @@ type FeedUIProps = {
   handleRemovePlatformAuthor: (profileId: string) => void;
   handleAddManualAuthor: () => void;
   handleRemoveManualAuthor: (name: string) => void;
-  handleCreatePost: () => void;
+  // 3 Dec 2026: answers whether the post was published (the pop-up closes then)
+  handleCreatePost: () => Promise<boolean>;
+  /** 3 Dec 2026: empties the editor ("Close" on an unfinished post). */
+  handleDiscardPost: () => void;
   /** Comment, save, request, copy link, hide and report (lib/posts/usePostActions). */
   postActions: PostActions;
   handleGoToWorkspace: () => void;
@@ -82,6 +89,8 @@ type FeedUIProps = {
   hasMorePosts?: boolean;
   loadingMorePosts?: boolean;
   handleLoadMorePosts?: () => void;
+  // 3 Dec 2026: how complete the profile is, for the reminder
+  completion?: { score: number; missing: string[] } | null;
 };
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -131,17 +140,115 @@ export default function FeedUI({
   setFullPaperAccessMode, setDoi, setKeywords, setFiles, setFullPaperFile,
   setCoAuthorSearch, setManualAuthorName,
   handleAddPlatformAuthor, handleRemovePlatformAuthor, handleAddManualAuthor, handleRemoveManualAuthor,
-  handleCreatePost, postActions,
+  handleCreatePost, handleDiscardPost, postActions,
   handleGoToWorkspace, handleGoToMentorship, handleGoToResearcher, handleGoToRecommendations,
   hasMorePosts = false, loadingMorePosts = false, handleLoadMorePosts,
+  completion = null,
 }: FeedUIProps) {
   const isPaperPost = contentCategory === "research_paper";
 
-  const [composerOpen, setComposerOpen] = useState(false);
+  const searchParams = useSearchParams();
+  // 3 Dec 2026: /feed?compose=1 (the profile's "Write your first post") opens
+  // the editor straight away.
+  const [composerOpen, setComposerOpen] = useState(() => searchParams.get("compose") === "1");
   // 16 Nov 2026: the co-author fields open on request
   const [coAuthorsOpen, setCoAuthorsOpen] = useState(false);
   // Post opened from a shared link (?post=...), highlighted in the list.
-  const linkedPostId = useSearchParams().get("post");
+  const linkedPostId = searchParams.get("post");
+
+  // ── 3 Dec 2026: the post editor is a pop-up window over the Feed ─────────
+  // Closing it with something written asks first ("Are you sure to close
+  // this post?": Continue editing / Close). Escape and a click outside it
+  // count as closing. The page behind does not scroll while it is open, and
+  // the keyboard stays inside it.
+  const composerRef = useRef<HTMLDivElement>(null);
+  const composerOpenerRef = useRef<HTMLElement | null>(null);
+  const askingToCloseRef = useRef(false);
+  const composerHasText =
+    Boolean(title.trim() || content.trim() || abstract.trim() || doi.trim() || keywords.trim()) ||
+    selectedFileNames.length > 0 ||
+    Boolean(fullPaperFile) ||
+    selectedPlatformAuthors.length > 0 ||
+    manualAuthors.length > 0;
+
+  const openComposer = (opener?: HTMLElement | null) => {
+    composerOpenerRef.current = opener ?? null;
+    setComposerOpen(true);
+  };
+
+  const closeComposer = () => {
+    setComposerOpen(false);
+    setCoAuthorsOpen(false);
+    if (searchParams.get("compose") === "1") window.history.replaceState(null, "", "/feed");
+    composerOpenerRef.current?.focus();
+  };
+
+  const requestCloseComposer = async () => {
+    if (uploading || askingToCloseRef.current) return;
+    if (!composerHasText) {
+      closeComposer();
+      return;
+    }
+    askingToCloseRef.current = true;
+    const close = await confirmAction({
+      title: "Are you sure to close this post?",
+      message: "What you have written so far will be lost.",
+      confirmLabel: "Close",
+      cancelLabel: "Continue editing",
+      tone: "danger",
+    });
+    askingToCloseRef.current = false;
+    if (!close) return;
+    handleDiscardPost();
+    closeComposer();
+  };
+
+  const publishFromComposer = async () => {
+    if (await handleCreatePost()) closeComposer();
+  };
+
+  // While it is open: Escape asks to close, Tab stays inside, the page
+  // behind keeps still. (The question dialog handles its own Escape.)
+  const requestCloseFromKey = useEffectEvent(() => {
+    void requestCloseComposer();
+  });
+  useEffect(() => {
+    // Opened from the address (?compose=1) while the Feed loads: wait for it.
+    if (!composerOpen || loading) return;
+    const panel = composerRef.current;
+    panel?.querySelector<HTMLElement>("#composer-post-type")?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (askingToCloseRef.current) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestCloseFromKey();
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href]"),
+      ).filter((element) => !element.hasAttribute("disabled") && element.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [composerOpen, loading]);
 
   // 16 Nov 2026: choosing what the post is also sets its category, and a
   // paper starts as "abstract first, full paper on request" (as before, when
@@ -199,20 +306,24 @@ export default function FeedUI({
 
   // ── Composer, closed ──────────────────────────────────────────────────────
   // 16 Nov 2026: new design (the box, and four shortcuts under it)
+  // 3 Dec 2026: each of them opens the pop-up editor (openComposer), and
+  // focus returns to it when the editor closes
   const ComposerStrip = (
     <div className="rounded-2xl border border-border bg-card">
       <div className="flex items-center gap-3 p-3.5 sm:p-4">
         <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
         <button
           type="button"
-          onClick={() => setComposerOpen(true)}
+          onClick={(event) => openComposer(event.currentTarget)}
+          aria-haspopup="dialog"
           className="min-w-0 flex-1 truncate rounded-full bg-muted px-4 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-slate-200"
         >
           Share a research update, paper, dataset or question…
         </button>
         <button
           type="button"
-          onClick={() => setComposerOpen(true)}
+          onClick={(event) => openComposer(event.currentTarget)}
+          aria-haspopup="dialog"
           className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/90"
           aria-label="Create new post"
         >
@@ -224,9 +335,10 @@ export default function FeedUI({
           <button
             key={value}
             type="button"
-            onClick={() => {
+            // 3 Dec 2026: opens the pop-up editor with this type chosen
+            onClick={(event) => {
               chooseType(value);
-              setComposerOpen(true);
+              openComposer(event.currentTarget);
             }}
             // Three fit on a phone; the fourth joins from 640 px.
             className={`items-center justify-center gap-2 px-1 py-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground first:rounded-bl-2xl ${
@@ -244,25 +356,50 @@ export default function FeedUI({
   // ── Composer, open ────────────────────────────────────────────────────────
   // 16 Nov 2026: new design. One question first ("What are you sharing?");
   // the fields that follow depend on the answer.
+  // 3 Dec 2026: in a pop-up window ("Create post"), like other platforms; its
+  // title bar and buttons stay in place while the fields scroll.
   const ComposerExpanded = (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
-          <div>
-            <p className="text-sm font-semibold text-foreground">{fullName || "Researcher"}</p>
-            <p className="text-xs text-muted-foreground">Publishing as you</p>
-          </div>
-        </div>
+    <div
+      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] duration-200 animate-in fade-in motion-reduce:animate-none"
+      onMouseDown={(event) => {
+        // A press on the dimmed page around the window (not a drag that ends there).
+        if (event.target === event.currentTarget) void requestCloseComposer();
+      }}
+    >
+      <div
+        className="flex min-h-full items-start justify-center p-3 sm:items-center sm:p-6"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) void requestCloseComposer();
+        }}
+      >
+    <div
+      ref={composerRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="composer-heading"
+      className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[680px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none sm:max-h-[calc(100dvh-3rem)]"
+    >
+      {/* Title bar */}
+      <div className="relative flex items-center justify-center border-b border-border px-12 py-3.5">
+        <h2 id="composer-heading" className="text-lg font-semibold text-foreground">Create post</h2>
         <button
           type="button"
-          onClick={() => setComposerOpen(false)}
+          onClick={() => void requestCloseComposer()}
           aria-label="Close the post editor"
-          className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-slate-200 hover:text-foreground"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
+      {/* Who is posting */}
+      <div className="flex items-center gap-3">
+        <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
+        <div>
+          <p className="text-sm font-semibold text-foreground">{fullName || "Researcher"}</p>
+          <p className="text-xs text-muted-foreground">Publishing as you</p>
+        </div>
       </div>
 
       {/* What it is */}
@@ -573,25 +710,31 @@ export default function FeedUI({
         </div>
       )}
 
-      {/* Footer */}
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3.5">
+      {/* 3 Dec 2026: end of the scrolling part of the pop-up */}
+      </div>
+
+      {/* Footer. 3 Dec 2026: stays at the bottom of the pop-up */}
+      <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-5">
         <span className="flex min-w-0 items-center gap-1.5 text-xs capitalize text-muted-foreground">
           <Globe className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           <span className="truncate">{formatLabel(visibilityMode)}</span>
         </span>
         <div className="flex flex-shrink-0 items-center gap-2">
-          <button type="button" onClick={() => setComposerOpen(false)} className="rounded-full border border-border px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted">
+          <button type="button" onClick={() => void requestCloseComposer()} disabled={uploading} className="rounded-full border border-border px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted disabled:opacity-60">
             Cancel
           </button>
           <button
+            type="button"
             disabled={uploading || !title.trim()}
-            onClick={handleCreatePost}
+            onClick={() => void publishFromComposer()}
             className="flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {uploading && <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />}
             {uploading ? "Publishing…" : "Publish Post"}
           </button>
         </div>
+      </div>
+    </div>
       </div>
     </div>
   );
@@ -751,7 +894,12 @@ export default function FeedUI({
 
           {/* Center */}
           <section className="mx-auto w-full min-w-0 max-w-[760px] space-y-4">
-            {composerOpen ? ComposerExpanded : ComposerStrip}
+            {/* 3 Dec 2026: an incomplete profile gets a reminder (a card here on
+                phones and tablets; on wide screens at the top of the right column) */}
+            {completion && <ProfileReminder score={completion.score} missing={completion.missing} className="lg:hidden" />}
+            {/* 3 Dec 2026: the box stays; the editor opens over the page */}
+            {ComposerStrip}
+            {composerOpen && ComposerExpanded}
 
             {posts.length === 0 ? (
               <div className="rounded-2xl border border-border bg-card p-12 text-center">
@@ -789,6 +937,10 @@ export default function FeedUI({
           {/* Right */}
           <div className="hidden lg:block">
             <div className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
+              {/* 3 Dec 2026: the profile reminder pops up here, above the topics */}
+              {completion && (
+                <ProfileReminder score={completion.score} missing={completion.missing} className="mb-6 hidden lg:block" />
+              )}
               {RightSidebar}
             </div>
           </div>

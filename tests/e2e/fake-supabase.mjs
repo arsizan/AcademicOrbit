@@ -112,6 +112,9 @@ export function makeDb() {
     admins: new Set(),
     audit: [],
     storage: [], // { bucket, path, owner, size, contentType }
+    // 3 Dec 2026: files a test serves at their public address
+    // ("content-files/uploads/..."): { body: Buffer, type }
+    publicFiles: {},
     rpcCalls: [],
     writes: [],
     deletedAccount: false,
@@ -132,6 +135,8 @@ export function makeDb() {
       paper_access_requests: [],
       hidden_posts: [], content_attachments: [], comments: [], saved_posts: [], content_authors: [],
       post_reports: [],
+      // 3 Dec 2026: preview pictures made from a post's files
+      paper_extracted_images: [],
       workspaces: [], workspace_members: [], workspace_tasks: [], workspace_files: [], workspace_milestones: [],
       workspace_meetings: [], workspace_recordings: [], workspace_updates: [],
       search_events: [], profile_view_events: [],
@@ -683,6 +688,9 @@ export async function installFakeSupabase(page, db, { log = () => {} } = {}) {
       return route.fulfill(json(200, signed));
     }
     if (url.pathname.startsWith('/storage/v1/object/sign/') || url.pathname.startsWith('/storage/v1/object/public/')) {
+      // 3 Dec 2026: a file a test put at this address
+      const file = db.publicFiles[decodeURIComponent(url.pathname.replace('/storage/v1/object/public/', ''))];
+      if (file) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': file.type }, body: file.body });
       return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'image/png' }, body: PNG_1PX });
     }
     if (url.pathname.startsWith('/storage/v1/object/') && method === 'POST') {
@@ -782,6 +790,8 @@ export async function installFakeSupabase(page, db, { log = () => {} } = {}) {
         const rows = applyQuery(db, table, params);
         db.tables[table] = (db.tables[table] || []).filter((r) => !rows.includes(r));
         db.writes.push({ kind: 'delete', table, count: rows.length });
+        // 3 Dec 2026: .delete().select() answers with the deleted rows
+        if (prefer.includes('return=representation')) return route.fulfill(json(200, project(db, rows, params.get('select'))));
         return route.fulfill({ status: 204, headers: cors, body: '' });
       }
       return route.fulfill({ status: 204, headers: cors, body: '' });

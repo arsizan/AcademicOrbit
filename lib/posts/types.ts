@@ -45,6 +45,19 @@ export type Attachment = {
   is_preview_file?: boolean | null;
 };
 
+/**
+ * 3 Dec 2026: a preview picture made from one of the post's files (a PDF
+ * page, a picture inside a Word or PowerPoint file, code); see
+ * lib/posts/filePreviews.ts.
+ */
+export type PostPreview = {
+  id: string;
+  attachment_id: string | null;
+  image_url: string;
+  page_number: number | null;
+  image_order: number;
+};
+
 export type Comment = {
   id: string;
   content_id: string;
@@ -74,6 +87,8 @@ export type Post = {
   created_at: string | null;
   profiles?: Profile | null;
   attachments: Attachment[];
+  /** 3 Dec 2026: preview pictures made from the files (may be empty). */
+  previews?: PostPreview[];
   authors: ContentAuthor[];
   comments: Comment[];
   save_count: number;

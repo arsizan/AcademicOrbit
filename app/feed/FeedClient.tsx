@@ -21,6 +21,10 @@ import FeedUI, { type PlatformAuthor, type Post } from "./UI";
 import LoadError from "@/components/LoadError";
 import { friendlyError, isUnclearFailure, notify } from "@/lib/feedback";
 import { newId } from "@/lib/ids";
+// 3 Dec 2026: the reminder to complete the profile
+import { COMPLETION_COLUMNS, profileCompletion } from "@/lib/profileCompletion";
+// 3 Dec 2026: preview pictures made from the post's files
+import { makeAndSavePreviews, newPostPreviewSources } from "@/lib/posts/savePreviews";
 
 // The feed shows the newest 50 posts and grows by 50 with "Load more posts"
 // (audit RG-17), up to 150. Each refresh asks for comments, files and authors
@@ -122,6 +126,8 @@ export default function FeedClient() {
   const [userId, setUserId] = useState("");
 const [fullName, setFullName] = useState("");
 const [profilePicUrl, setProfilePicUrl] = useState("");
+// 3 Dec 2026: how complete the profile is (null until it is loaded)
+const [completion, setCompletion] = useState<{ score: number; missing: string[] } | null>(null);
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -297,9 +303,8 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
 
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-     .select(
-  "full_name, department, skills, interests, user_role, academic_level, onboarding_completed, profile_pic_url",
-)
+     // 3 Dec 2026: every field the completeness measure reads (lib/profileCompletion.ts)
+     .select(`onboarding_completed, ${COMPLETION_COLUMNS}`)
       .eq("id", currentUserId)
       .maybeSingle();
 
@@ -312,15 +317,13 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
       return;
     }
 
+    // 3 Dec 2026: only someone who never finished the profile setup is sent
+    // there. A profile that is set up but not complete gets a reminder on
+    // the Feed instead (ProfileReminder), which can be closed.
     const needsOnboarding =
       !profileData ||
       !profileData.onboarding_completed ||
-      !profileData.full_name ||
-      !profileData.department ||
-      !profileData.skills ||
-      !profileData.interests ||
-      !profileData.user_role ||
-      !profileData.academic_level;
+      !profileData.full_name;
 
     if (needsOnboarding) {
       router.push("/onboarding?next=/feed");
@@ -329,6 +332,8 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
 
     setFullName(profileData.full_name || "");
     setProfilePicUrl(profileData.profile_pic_url || "");
+    // 3 Dec 2026: for the reminder
+    setCompletion(profileCompletion(profileData));
 
     // 13 Nov 2026: posts that could not be read are not an empty feed
     if (!(await fetchPosts(currentUserId))) setLoadError(true);
@@ -538,22 +543,24 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
     }
   };
 
-  const handleCreatePost = async () => {
+  // 3 Dec 2026: answers whether the post was published, so the pop-up editor
+  // closes only then.
+  const handleCreatePost = async (): Promise<boolean> => {
     if (!title.trim()) {
       notify("Add a title first.", "info");
-      return;
+      return false;
     }
 
     if (!content.trim() && !abstract.trim()) {
       notify("Write the post text or an abstract first.", "info");
-      return;
+      return false;
     }
 
     const isPaper = contentCategory === "research_paper";
 
     if (isPaper && !abstract.trim()) {
       notify("For research paper posts, abstract is required.", "info");
-      return;
+      return false;
     }
 
     if (
@@ -562,10 +569,12 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
       !fullPaperFile
     ) {
       notify("Upload the full paper file for request-based access.", "info");
-      return;
+      return false;
     }
 
     // Check every file before anything is uploaded (audit RG-21).
+    // 3 Dec 2026: every "return false" here means "not published" (the
+    // pop-up editor stays open with what was written)
     const fileProblem = [fullPaperFile, ...files]
       .filter((file): file is File => Boolean(file))
       .map((file) => uploadProblem(file))
@@ -573,17 +582,17 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
 
     if (fileProblem) {
       notify(fileProblem, "error");
-      return;
+      return false;
     }
 
     if ((fullPaperFile ? 1 : 0) + files.length > MAX_POST_FILES) {
       notify(`A post can have up to ${MAX_POST_FILES} files.`, "info");
-      return;
+      return false;
     }
 
     if (selectedPlatformAuthors.length + manualAuthors.length > MAX_POST_AUTHORS) {
       notify(`A post can list up to ${MAX_POST_AUTHORS} co-authors.`, "info");
-      return;
+      return false;
     }
 
     setUploading(true);
@@ -672,13 +681,53 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
         if (!keepUploads) await removeUploads(uploaded);
         notify(friendlyError(error, "Could not create the post."), "error");
         setUploading(false);
-        return;
+        return false;
+      }
+    }
+
+    // 3 Dec 2026: preview pictures from the post's public files (PDF pages,
+    // pictures inside Office files, code), the full paper first when it is
+    // public. A restricted full paper is never used. The post is already
+    // published; if this fails it simply has no previews.
+    const paperRestricted =
+      isPaper && (fullPaperAccessMode === "request_required" || fullPaperAccessMode === "private");
+    const firstFile = fullPaperFile ? 1 : 0;
+    // Each public file and where it is in `uploaded`.
+    const publicFiles: [File, number][] = [
+      ...(fullPaperFile && !paperRestricted ? [[fullPaperFile, 0] as [File, number]] : []),
+      ...files.map((file, i) => [file, firstFile + i] as [File, number]),
+    ];
+    const uploadIndex = new Map(publicFiles);
+    const previewFiles = newPostPreviewSources(publicFiles.map(([file]) => file));
+    if (previewFiles.length > 0) {
+      try {
+        const { data: attachmentRows } = await supabase
+          .from("content_attachments")
+          .select("id, storage_path")
+          .eq("content_id", contentId);
+        const idForPath = new Map(
+          ((attachmentRows || []) as { id: string; storage_path: string }[]).map((row) => [row.storage_path, row.id]),
+        );
+        await makeAndSavePreviews({
+          userId,
+          contentId,
+          sources: previewFiles.map((file) => ({
+            name: file.name,
+            type: file.type || null,
+            blob: file,
+            attachmentId: idForPath.get(uploaded[uploadIndex.get(file) ?? -1]?.storage_path ?? "") ?? null,
+          })),
+        });
+      } catch (error) {
+        logDev("POST PREVIEWS ERROR:", error);
+        notify("Your post is published. Its preview pictures could not be saved.", "info");
       }
     }
 
     resetPostForm();
     await fetchPosts(userId);
     setUploading(false);
+    return true;
   };
 
   // 13 Nov 2026: say the feed could not be loaded instead of showing it empty
@@ -726,6 +775,8 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
       handleAddManualAuthor={handleAddManualAuthor}
       handleRemoveManualAuthor={handleRemoveManualAuthor}
       handleCreatePost={handleCreatePost}
+      // 3 Dec 2026: "Close" in the pop-up editor drops what was written
+      handleDiscardPost={resetPostForm}
       postActions={postActions}
       handleGoToWorkspace={() => router.push("/workspace")}
       handleGoToMentorship={() => router.push("/mentorship")}
@@ -738,6 +789,8 @@ const [profilePicUrl, setProfilePicUrl] = useState("");
       hasMorePosts={hasMorePosts}
       loadingMorePosts={loadingMorePosts}
       handleLoadMorePosts={handleLoadMorePosts}
+      // 3 Dec 2026: the reminder to complete the profile
+      completion={completion}
     />
   );
 }

@@ -74,7 +74,8 @@ export default function OrcidCallbackClient() {
       }
 
       notify(`ORCID iD ${result.orcid_id} verified.`, "success");
-      router.replace("/profile");
+      // 3 Dec 2026: the Research tab, where the ORCID iD and the numbers are
+      router.replace("/profile?tab=research");
     };
 
     void verify();
@@ -89,7 +90,8 @@ export default function OrcidCallbackClient() {
             <h1 className="mt-4 text-xl font-bold text-foreground">ORCID iD not verified</h1>
             <p role="alert" className="mt-2 text-sm text-muted-foreground">{problem}</p>
             <Link
-              href="/profile"
+              // 3 Dec 2026: the Research tab, where the ORCID iD is
+              href="/profile?tab=research"
               className="mt-6 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90"
             >
               Back to your profile

@@ -12,9 +12,9 @@ import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK }
 import PasswordInput from "@/components/auth/PasswordInput";
 
 // Where to go after logging in: the page that sent the visitor here
-// (proxy.ts adds ?next=), or the profile.
+// (proxy.ts adds ?next=), or the Feed (3 Dec 2026; was the profile).
 function nextPathFromUrl() {
-  if (typeof window === "undefined") return "/profile";
+  if (typeof window === "undefined") return "/feed";
   return safeNextPath(new URLSearchParams(window.location.search).get("next"));
 }
 

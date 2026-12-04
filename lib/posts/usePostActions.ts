@@ -6,6 +6,9 @@ import { createNotification } from "@/lib/notifications";
 import { confirmAction, friendlyError, notify, showCopyDialog } from "@/lib/feedback";
 import { logDev } from "@/lib/log";
 import type { Post } from "./types";
+// 3 Dec 2026: preview pictures for a post made before they existed
+import { attachmentPreviewSources, makeAndSavePreviews, type PreviewSource } from "./savePreviews";
+import { PUBLIC_BUCKET_NAME } from "./loadPosts";
 
 /*
  * What a reader can do with a post card (comment, save, ask to collaborate,
@@ -39,6 +42,9 @@ export function usePostActions({
   const [paperAccessRequestingPostId, setPaperAccessRequestingPostId] = useState<
     string | null
   >(null);
+
+  // 3 Dec 2026: the post whose preview pictures are being made.
+  const [makingPreviewsPostId, setMakingPreviewsPostId] = useState<string | null>(null);
 
   const handleCreateComment = async (contentId: string) => {
     const commentText = commentDrafts[contentId]?.trim();
@@ -317,6 +323,93 @@ export function usePostActions({
     notify("Post hidden from your feed.", "success");
   };
 
+  /*
+   * 3 Dec 2026: the author makes preview pictures for a post that has none
+   * (posts made before previews existed, or when making them failed). Only
+   * the post's public files are read, in the author's browser.
+   */
+  const handleMakePreviews = async (post: Post) => {
+    if (!userId || post.user_id !== userId || makingPreviewsPostId) return;
+
+    const attachments = attachmentPreviewSources(post.attachments);
+    if (attachments.length === 0) {
+      notify("This post has no PDF, Word, PowerPoint, notebook or code file to make preview pictures from.", "info");
+      return;
+    }
+
+    setMakingPreviewsPostId(post.id);
+    try {
+      const sources: PreviewSource[] = [];
+      for (const att of attachments) {
+        const response = await fetch(att.file_url);
+        if (!response.ok) continue;
+        sources.push({
+          name: att.original_name || `file.${att.file_ext || ""}`,
+          type: att.mime_type,
+          blob: await response.blob(),
+          attachmentId: att.id,
+        });
+      }
+
+      const saved = await makeAndSavePreviews({ userId, contentId: post.id, sources });
+      if (saved === 0) {
+        notify("No preview pictures could be made from this post's files.", "info");
+        return;
+      }
+
+      await refresh();
+      notify(saved === 1 ? "A preview picture was added to your post." : `${saved} preview pictures were added to your post.`, "success");
+    } catch (error) {
+      logDev("MAKE PREVIEWS ERROR:", error);
+      notify(friendlyError(error, "Could not make the preview pictures."), "error");
+    } finally {
+      setMakingPreviewsPostId(null);
+    }
+  };
+
+  /*
+   * 3 Dec 2026: the author takes the preview pictures off a post (when the
+   * pictures found in a file are not the right ones). The post and its files
+   * stay as they are.
+   */
+  const handleRemovePreviews = async (post: Post) => {
+    if (!userId || post.user_id !== userId || makingPreviewsPostId) return;
+
+    const confirmed = await confirmAction({
+      title: "Remove the preview pictures?",
+      message: "The pictures made from your files are taken off this post. The post and its files stay as they are.",
+      confirmLabel: "Remove pictures",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    setMakingPreviewsPostId(post.id);
+    try {
+      const { data, error } = await supabase
+        .from("paper_extracted_images")
+        .delete()
+        .eq("content_id", post.id)
+        .select("storage_path");
+      if (error) throw error;
+
+      const paths = (data || [])
+        .map((row: { storage_path: string | null }) => row.storage_path)
+        .filter((path): path is string => Boolean(path));
+      if (paths.length > 0) {
+        const { error: removeError } = await supabase.storage.from(PUBLIC_BUCKET_NAME).remove(paths);
+        if (removeError) logDev("REMOVE PREVIEW FILES ERROR:", removeError);
+      }
+
+      await refresh();
+      notify("The preview pictures were removed.", "success");
+    } catch (error) {
+      logDev("REMOVE PREVIEWS ERROR:", error);
+      notify(friendlyError(error, "Could not remove the preview pictures."), "error");
+    } finally {
+      setMakingPreviewsPostId(null);
+    }
+  };
+
   const handleReportPost = async (post: Post, reason: string, details: string) => {
     if (!userId) {
       notify("Log in to report posts.", "error");
@@ -373,6 +466,10 @@ export function usePostActions({
     handleCopyPostLink,
     handleHidePost,
     handleReportPost,
+    // 3 Dec 2026
+    makingPreviewsPostId,
+    handleMakePreviews,
+    handleRemovePreviews,
   };
 }
 

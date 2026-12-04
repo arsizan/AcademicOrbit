@@ -1,7 +1,8 @@
 "use client";
 
 // 10 Nov 2026: Menu button (useRef, ReactNode)
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+// 3 Dec 2026: useSyncExternalStore (is the screen wide enough for side columns)
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -27,6 +28,11 @@ import {
   LogOut,
   FolderKanban,
   GraduationCap,
+  // 3 Dec 2026: Settings, and the shortcuts in the Menu
+  Settings,
+  Bell,
+  ShieldCheck,
+  FileText,
 } from "lucide-react";
 import { logDev } from "@/lib/log";
 
@@ -42,18 +48,33 @@ type ActivePage =
   | "mentorship"
   | "workspace"
   | "search"
-  | "admin";
+  | "admin"
+  // 3 Dec 2026
+  | "settings";
 
 type AppNavProps = {
   activePage: ActivePage;
   // 10 Nov 2026: what the page shows behind the Menu button (like Facebook's)
   // on screens narrower than 1024 px, where its side columns are hidden; the
-  // feed passes its shortcuts, trending topics and stats. No menu, no button.
+  // feed passes its shortcuts, trending topics and stats.
+  // 3 Dec 2026: the Menu button is on every page at every width now, with
+  // shortcuts to all pages; this is added above them below 1024 px.
   menu?: ReactNode;
   // 10 Nov 2026: no bottom bar on narrow screens (Messages while a chat is
   // open, so the bar does not cover the message box)
   hideBottomNav?: boolean;
 };
+
+// 3 Dec 2026: whether the screen is wide enough for a page's side columns
+// (then the Menu leaves them out: they are on the page already).
+const WIDE_QUERY = "(min-width: 1024px)";
+function subscribeToWidth(onChange: () => void) {
+  const query = window.matchMedia(WIDE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const isWideNow = () => window.matchMedia(WIDE_QUERY).matches;
+const isWideOnServer = () => false;
 
 export default function AppNav({ activePage, menu, hideBottomNav = false }: AppNavProps) {
   const router = useRouter();
@@ -62,6 +83,9 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuLayerRef = useRef<HTMLDivElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
+  // 3 Dec 2026
+  const isWide = useSyncExternalStore(subscribeToWidth, isWideNow, isWideOnServer);
+  const pageMenu = menu && !isWide ? menu : null;
 
   const [userId, setUserId] = useState("");
   const [profilePicUrl, setProfilePicUrl] = useState<string | null>(null);
@@ -316,9 +340,10 @@ useEffect(() => {
   }, [userId, loadCounts]);
 
   // 10 Nov 2026: Menu button. An open menu takes the focus (so Tab moves
-  // through its links), and closes with Escape (focus back on the button),
-  // with a press anywhere outside it, and when the window becomes wide enough
-  // to show the side columns again.
+  // through its links), and closes with Escape (focus back on the button)
+  // and with a press anywhere outside it.
+  // 3 Dec 2026: it stays open when the window gets wider (it is on every
+  // width now; the page's own part simply leaves).
   useEffect(() => {
     if (!menuOpen) return;
     menuPanelRef.current?.focus();
@@ -334,18 +359,12 @@ useEffect(() => {
       if (menuLayerRef.current?.contains(target) || menuButtonRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
-    const wide = window.matchMedia("(min-width: 1024px)");
-    const onWidthChange = () => {
-      if (wide.matches) setMenuOpen(false);
-    };
-
+    // 3 Dec 2026: no width listener any more (the Menu is on every width)
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
-    wide.addEventListener("change", onWidthChange);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
-      wide.removeEventListener("change", onWidthChange);
     };
   }, [menuOpen]);
 
@@ -442,6 +461,35 @@ useEffect(() => {
   const accountItem =
     "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-muted focus:bg-muted focus:outline-none";
 
+  // 3 Dec 2026: the shortcuts in the Menu (every page, like Facebook's menu)
+  const shortcutSections: {
+    title: string;
+    items: { id?: ActivePage; href: string; label: string; text: string; icon: typeof Home; badge?: number }[];
+  }[] = [
+    {
+      title: "Pages",
+      items: [
+        { id: "feed", href: "/feed", label: "Feed", text: "New posts from the community", icon: Home },
+        { id: "discover", href: "/discover", label: "Discover", text: "Search published research", icon: Compass },
+        { id: "researchers", href: "/researchers", label: "Researchers", text: "Find people by field or skill", icon: Users },
+        { id: "network", href: "/network", label: "Network", text: "Your academic connections", icon: Orbit },
+        { id: "requests", href: "/requests", label: "Requests", text: "Collaboration, connection and paper requests", icon: UserPlus, badge: pendingRequestCount },
+        { id: "messages", href: "/messages", label: "Messages", text: "Chats and group chats", icon: MessageSquare, badge: unreadMessageCount },
+        { id: "notifications", href: "/notifications", label: "Notifications", text: "Comments, requests and replies", icon: Bell },
+        { id: "search", href: "/search", label: "Search", text: "Researchers, papers and topics", icon: Search },
+      ],
+    },
+    {
+      title: "Your space",
+      items: [
+        { id: "profile", href: "/profile", label: "Your profile", text: "Your posts and research", icon: User },
+        { id: "workspace", href: "/workspace", label: "Workspaces", text: "Tasks, files and meetings with your team", icon: FolderKanban },
+        { id: "mentorship", href: "/mentorship", label: "Mentorship", text: "Faculty and alumni mentors", icon: GraduationCap },
+        { id: "settings", href: "/settings", label: "Settings", text: "Public page, password and your data", icon: Settings },
+      ],
+    },
+  ];
+
   return (
     <>
       {/* 16 Nov 2026: new design. One white bar: the logo and search at the
@@ -531,25 +579,23 @@ useEffect(() => {
 
           {/* Right controls */}
           <div className="ml-auto flex flex-shrink-0 items-center gap-1 lg:ml-0 lg:flex-1 lg:basis-0 lg:justify-end">
-            {/* 10 Nov 2026: Menu button (nine dots, like Facebook's), only
-                below 1024 px and only on pages that give it something to show */}
-            {menu && (
-              <button
-                ref={menuButtonRef}
-                type="button"
-                onClick={() => setMenuOpen((open) => !open)}
-                aria-label="Menu"
-                aria-haspopup="dialog"
-                aria-expanded={menuOpen}
-                className={`lg:hidden p-2 rounded-full transition-colors ${
-                  menuOpen
-                    ? "bg-accent text-primary"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                }`}
-              >
-                <Grip aria-hidden="true" className="w-5 h-5" />
-              </button>
-            )}
+            {/* 10 Nov 2026: Menu button (nine dots, like Facebook's).
+                3 Dec 2026: on every page and at every width */}
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              className={`p-2 rounded-full transition-colors ${
+                menuOpen
+                  ? "bg-accent text-primary"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+            >
+              <Grip aria-hidden="true" className="w-5 h-5" />
+            </button>
 
             <NotificationBell />
 
@@ -605,6 +651,10 @@ useEffect(() => {
                   <Link role="menuitem" href="/mentorship" className={accountItem}>
                     <GraduationCap aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Mentorship
                   </Link>
+                  {/* 3 Dec 2026: the public page and the account settings */}
+                  <Link role="menuitem" href="/settings" aria-current={activePage === "settings" ? "page" : undefined} className={accountItem}>
+                    <Settings aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Settings
+                  </Link>
                   <div className="my-1 border-t border-border" />
                   <button type="button" role="menuitem" onClick={handleLogout} className={`${accountItem} text-red-700`}>
                     <LogOut aria-hidden="true" className="h-4 w-4" /> Log out
@@ -620,13 +670,16 @@ useEffect(() => {
           bar's blur would make it the frame for these fixed layers. On
           phones it fills the screen under the top bar; from 640 px it is a
           panel at the right (two columns from 768 px). Above the assistant
-          button (z-90), below messages and dialogs (z-100 and up). */}
-      {menu && menuOpen && (
-        <div ref={menuLayerRef} className="lg:hidden">
+          button (z-90), below messages and dialogs (z-100 and up).
+          3 Dec 2026: on every page and at every width: shortcuts to all
+          pages, Settings and Log out, like Facebook's menu. Below 1024 px the
+          page's own part (the Feed's side columns) comes first. */}
+      {menuOpen && (
+        <div ref={menuLayerRef}>
           <div
             aria-hidden="true"
             onClick={() => setMenuOpen(false)}
-            className="fixed inset-x-0 top-[60px] bottom-0 z-[94] bg-slate-900/30"
+            className="fixed inset-x-0 top-[60px] bottom-0 z-[94] bg-slate-900/30 lg:bg-slate-900/10"
           />
           <div
             ref={menuPanelRef}
@@ -637,7 +690,10 @@ useEffect(() => {
             onClick={(event) => {
               if ((event.target as HTMLElement).closest("a, button")) setMenuOpen(false);
             }}
-            className="fixed inset-x-0 top-[60px] bottom-0 z-[95] overflow-y-auto overscroll-contain bg-background shadow-xl focus:outline-none sm:left-auto sm:right-4 sm:top-[68px] sm:bottom-auto sm:w-[380px] sm:max-h-[calc(100%-84px)] sm:rounded-2xl sm:border sm:border-border md:w-[640px]"
+            // 3 Dec 2026: narrower when it has only the shortcuts
+            className={`fixed inset-x-0 top-[60px] bottom-0 z-[95] overflow-y-auto overscroll-contain bg-background shadow-xl focus:outline-none sm:left-auto sm:right-4 sm:top-[68px] sm:bottom-auto sm:max-h-[calc(100%-84px)] sm:rounded-2xl sm:border sm:border-border ${
+              pageMenu ? "sm:w-[380px] md:w-[640px]" : "sm:w-[440px]"
+            }`}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
               <h2 className="text-lg font-extrabold text-foreground">Menu</h2>
@@ -653,7 +709,69 @@ useEffect(() => {
                 <X aria-hidden="true" className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4">{menu}</div>
+
+            {/* 3 Dec 2026: the page's own part first (below 1024 px), then the shortcuts */}
+            {pageMenu && <div className="border-b border-border p-4">{pageMenu}</div>}
+
+            <div className="space-y-5 p-4">
+              {shortcutSections.map((section) => {
+                const headingId = `app-menu-${section.title.toLowerCase().replace(/\s+/g, "-")}`;
+                return (
+                  <section key={section.title} aria-labelledby={headingId}>
+                    <h3 id={headingId} className="px-1 pb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                      {section.title}
+                    </h3>
+                    <ul className={`grid gap-1 ${pageMenu ? "md:grid-cols-2" : "sm:grid-cols-2"}`}>
+                      {section.items.map(({ id, href, label, text, icon: Icon, badge }) => (
+                        <li key={href}>
+                          <Link
+                            href={href}
+                            aria-current={id && activePage === id ? "page" : undefined}
+                            className={`flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none ${
+                              id && activePage === id ? "bg-muted" : ""
+                            }`}
+                          >
+                            <span className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-card text-foreground ring-1 ring-border">
+                              <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
+                              {badge && badge > 0 ? (
+                                <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white ring-2 ring-background">
+                                  {badge > 99 ? "99+" : badge}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-[14px] font-semibold leading-tight text-foreground">{label}</span>
+                              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{text}</span>
+                            </span>
+                            {id && badge && badge > 0 ? <span className="sr-only">{badgeText(id, badge)}</span> : null}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-[13px]">
+                  <Link href="/privacy" className="font-medium text-muted-foreground hover:text-foreground hover:underline">
+                    <ShieldCheck aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+                    Privacy Policy
+                  </Link>
+                  <Link href="/terms" className="font-medium text-muted-foreground hover:text-foreground hover:underline">
+                    <FileText aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+                    Terms of Service
+                  </Link>
+                </p>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:border-red-200 hover:bg-red-50"
+                >
+                  <LogOut aria-hidden="true" className="h-4 w-4" /> Log out
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

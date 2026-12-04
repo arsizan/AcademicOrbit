@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
+// 3 Dec 2026: the Posts tab
+import ProfilePosts from "./ProfilePosts";
+import type { ProfileTab } from "./ProfileClient";
 // 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import AppNav from "@/components/AppNav";
@@ -22,15 +25,15 @@ import {
   FileText,
   Users,
   Bookmark,
-  LogOut,
   Upload,
   ImageIcon,
   ExternalLink,
   Link2,
   RefreshCcw,
   ShieldCheck,
-  Download,
-  Trash2,
+  // 3 Dec 2026: Settings button and the completeness card
+  Settings,
+  UserRoundPen,
 } from "lucide-react";
 
 type ProfileUIProps = {
@@ -59,16 +62,12 @@ syncingMetrics: boolean;
   orcidVerifiedAt?: string;
   orcidSignInAvailable?: boolean;
   handleVerifyOrcid?: () => void;
-  isAdmin?: boolean;
-  downloadingData?: boolean;
-  deletingAccount?: boolean;
-  handleDownloadData?: () => void;
-  // 2 Dec 2026: the public page (null: not known, the SQL is not run yet)
-  publicPageUrl?: string;
-  publicPage?: boolean | null;
-  savingPublicPage?: boolean;
-  handleTogglePublicPage?: () => void;
-  handleDeleteAccount?: (typedConfirmation: string) => void;
+  // 3 Dec 2026: the public page switch and the Account card moved to
+  // Settings. New: the tabs, the person's posts and the completeness.
+  userId: string;
+  tab: ProfileTab;
+  setTab: (tab: ProfileTab) => void;
+  completion: { score: number; missing: string[] };
 
   profilePicUrl: string;
   coverPhotoUrl: string;
@@ -97,8 +96,11 @@ handleSyncExternalMetrics: () => void;
   // 10 Nov 2026: Cancel next to Save Cover (drops the chosen cover photo)
   handleCancelCover: () => void;
   handleSave: () => void;
-  handleLogout: () => void;
 };
+
+// 3 Dec 2026: what the profile page itself can fill in (the rest is in the
+// profile setup form).
+const EDITABLE_HERE = new Set(["Full name", "Department", "Skills", "Research interests", "Bio"]);
 
 function splitCommaItems(value: string) {
   return value
@@ -165,16 +167,11 @@ syncingMetrics,
 orcidVerifiedAt = "",
 orcidSignInAvailable = false,
 handleVerifyOrcid,
-isAdmin = false,
-downloadingData = false,
-deletingAccount = false,
-handleDownloadData,
-handleDeleteAccount,
-// 2 Dec 2026: the public page
-publicPageUrl = "",
-publicPage = null,
-savingPublicPage = false,
-handleTogglePublicPage,
+// 3 Dec 2026
+userId,
+tab,
+setTab,
+completion,
 profilePicUrl,
   coverPhotoUrl,
   previewProfileUrl,
@@ -199,12 +196,9 @@ handleProfilePicSelect,
   // 10 Nov 2026: Cancel next to Save Cover
   handleCancelCover,
   handleSave,
-  handleLogout,
 }: ProfileUIProps) {
   const profileFileInputRef = useRef<HTMLInputElement>(null);
   const coverFileInputRef = useRef<HTMLInputElement>(null);
-  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
-  const [deleteConfirmation, setDeleteConfirmation] = useState("");
 
   // With ORCID sign-in set up, numbers are only fetched for a verified iD.
   const syncNeedsVerification = orcidSignInAvailable && !orcidVerifiedAt;
@@ -213,20 +207,58 @@ handleProfilePicSelect,
   const skillsList = useMemo(() => splitCommaItems(skills), [skills]);
   const interestsList = useMemo(() => splitCommaItems(interests), [interests]);
 
-  // Profile completeness score — purely derived from filled fields
-  const completionScore = useMemo(() => {
-    const fields = [
-      name,
-      dept,
-      bio,
-      skills,
-      interests,
-      profilePicUrl,
-      coverPhotoUrl,
-    ];
-    const filled = fields.filter((v) => v && v.trim().length > 0).length;
-    return Math.round((filled / fields.length) * 100);
-  }, [name, dept, bio, skills, interests, profilePicUrl, coverPhotoUrl]);
+  // 3 Dec 2026: completeness from lib/profileCompletion.ts (the same as the
+  // Feed's reminder and the setup form); the card is gone at 100%.
+  const completionScore = completion.score;
+  const missingHere = completion.missing.filter((item) => EDITABLE_HERE.has(item));
+  const onlyPhotoMissing = completion.missing.length === 1 && completion.missing[0] === "Profile photo";
+  const allEditableHere = completion.missing.length > 0 && completion.missing.length === missingHere.length;
+
+  // 3 Dec 2026: Edit Profile opens the Research tab, where the bio and the
+  // research profiles are.
+  const startEditing = () => {
+    setEditMode(true);
+    setTab("research");
+  };
+
+  // 3 Dec 2026: the left column stays in view while the page scrolls (from
+  // 1024 px, where it is a column). When it is taller than the window, it
+  // scrolls with the page until its end is in view and stays there, as
+  // Facebook's columns do, so nothing in it is ever out of reach.
+  const stickyColumn = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const TOP = 76; // under the 60 px top bar
+    const place = () => {
+      const room = window.innerHeight - TOP - 16;
+      node.style.top = node.offsetHeight > room ? `${window.innerHeight - node.offsetHeight - 16}px` : `${TOP}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(node);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, []);
+
+  // 3 Dec 2026: the tabs. Left and Right (and Home, End) move between them.
+  const TABS: { id: ProfileTab; label: string }[] = [
+    { id: "posts", label: "Posts" },
+    { id: "research", label: "Research" },
+  ];
+  const moveBetweenTabs = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const index = TABS.findIndex((item) => item.id === tab);
+    let next = -1;
+    if (event.key === "ArrowRight") next = (index + 1) % TABS.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = TABS.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    setTab(TABS[next].id);
+    document.getElementById(`profile-tab-${TABS[next].id}`)?.focus();
+  };
 
   const displayCover = previewCoverUrl || coverPhotoUrl || DEFAULT_COVER;
   const displayProfile = previewProfileUrl || profilePicUrl;
@@ -415,18 +447,21 @@ handleProfilePicSelect,
                 </>
               ) : (
                 <>
+                  {/* 3 Dec 2026: opens the Research tab too */}
                   <button
-                    onClick={() => setEditMode(true)}
+                    onClick={startEditing}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors"
                   >
                     <Edit3 className="w-4 h-4" /> Edit Profile
                   </button>
-                  <button
-                    onClick={handleLogout}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold text-red-600 hover:bg-red-50 hover:border-red-200 transition-colors"
+                  {/* 3 Dec 2026: Settings (public page, password, your data,
+                      log out) instead of the Logout button */}
+                  <Link
+                    href="/settings"
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
                   >
-                    <LogOut className="w-4 h-4" /> Logout
-                  </button>
+                    <Settings className="w-4 h-4" aria-hidden="true" /> Settings
+                  </Link>
                 </>
               )}
             </div>
@@ -455,40 +490,110 @@ handleProfilePicSelect,
             </div>
           )}
 
-          {/* Completion bar */}
-          <div className="mt-5 pt-4 border-t border-border">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
-                Profile Completeness
-              </span>
-              <span className="text-xs font-extrabold text-primary">
-                {completionScore}%
-              </span>
-            </div>
-            <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+          {/* Completion bar. 3 Dec 2026: the shared measure, what is still
+              missing and where to add it; gone once the profile is complete. */}
+          {completionScore < 100 && (
+            <div className="mt-5 pt-4 border-t border-border">
+              <div className="flex items-center justify-between mb-1.5">
+                <span id="profile-completeness-label" className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
+                  Profile Completeness
+                </span>
+                <span className="text-xs font-extrabold text-primary">
+                  {completionScore}%
+                </span>
+              </div>
               <div
-                className="h-full rounded-full transition-all duration-700"
-                style={{
-                  width: `${completionScore}%`,
-                  // 2 Dec 2026: new design (brand blue)
-                  background: "#1d3fa8",
-                }}
-              />
+                role="progressbar"
+                aria-labelledby="profile-completeness-label"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={completionScore}
+                className="w-full h-2 bg-muted rounded-full overflow-hidden"
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{
+                    width: `${completionScore}%`,
+                    // 2 Dec 2026: new design (brand blue)
+                    background: "#1d3fa8",
+                  }}
+                />
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <p className="text-[13px] text-muted-foreground">
+                  Still missing: {completion.missing.slice(0, 4).join(", ")}
+                  {completion.missing.length > 4 ? ` and ${completion.missing.length - 4} more` : ""}.
+                </p>
+                {onlyPhotoMissing ? (
+                  <button
+                    type="button"
+                    onClick={() => profileFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary/90"
+                  >
+                    <Camera className="h-3.5 w-3.5" aria-hidden="true" /> Add a profile photo
+                  </button>
+                ) : allEditableHere ? (
+                  !editMode && (
+                    <button
+                      type="button"
+                      onClick={startEditing}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary/90"
+                    >
+                      <UserRoundPen className="h-3.5 w-3.5" aria-hidden="true" /> Complete profile
+                    </button>
+                  )
+                ) : (
+                  <Link
+                    href="/onboarding?next=/profile"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary/90"
+                  >
+                    <UserRoundPen className="h-3.5 w-3.5" aria-hidden="true" /> Complete profile
+                  </Link>
+                )}
+              </div>
             </div>
-            {completionScore < 100 && (
-              <p className="text-[11px] text-muted-foreground mt-1.5">
-                {completionScore < 60
-                  ? "Add your bio, skills, interests, and photos to complete your researcher profile."
-                  : "Almost there! Fill the remaining sections to reach 100%."}
-              </p>
-            )}
+          )}
+
+          {/* 3 Dec 2026: the tabs, like Facebook's (Posts first) */}
+          <div
+            role="tablist"
+            aria-label="Profile sections"
+            onKeyDown={moveBetweenTabs}
+            className="-mx-5 -mb-5 mt-5 flex gap-1 border-t border-border px-3 lg:-mx-6 lg:-mb-6 lg:px-4"
+          >
+            {TABS.map((item) => {
+              const selected = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  id={`profile-tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={`profile-panel-${item.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setTab(item.id)}
+                  className={`relative px-4 py-3.5 text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${
+                    selected ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-2 bottom-0 h-[3px] rounded-t-full ${selected ? "bg-primary" : "bg-transparent"}`}
+                  />
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* ── Content grid ─────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[296px_1fr] gap-5">
+        {/* 3 Dec 2026: the left column stays in view while the posts scroll,
+            as on the Feed (stickyColumn below) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5">
           {/* ── Left column ─────────────────────────────────────────────── */}
-          <div className="space-y-4">
+          <div ref={stickyColumn} className="space-y-4 lg:sticky lg:top-[76px] lg:self-start">
             {/* Academic info */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
               <h2 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
@@ -624,7 +729,25 @@ handleProfilePicSelect,
           </div>
 
           {/* ── Right column ────────────────────────────────────────────── */}
-          <div className="space-y-4">
+          {/* 3 Dec 2026: the tabs' panels. Posts: everything the person
+              posted, newest first. Research: the cards that were here. Both
+              stay on the page, so switching back does not load again. */}
+          <div className="min-w-0">
+          <div
+            id="profile-panel-posts"
+            role="tabpanel"
+            aria-labelledby="profile-tab-posts"
+            hidden={tab !== "posts"}
+          >
+            {userId && <ProfilePosts userId={userId} fullName={name} profilePicUrl={profilePicUrl} />}
+          </div>
+          <div
+            id="profile-panel-research"
+            role="tabpanel"
+            aria-labelledby="profile-tab-research"
+            hidden={tab !== "research"}
+            className="space-y-4"
+          >
             {/* About / Bio */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
               <div className="flex items-center justify-between mb-3">
@@ -950,165 +1073,8 @@ handleProfilePicSelect,
               </a>
             </div>
 
-            {/* 2 Dec 2026: the public page (what people without an account see) */}
-            {publicPage !== null && handleTogglePublicPage && (
-              <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h2 id="public-page-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-primary" aria-hidden="true" /> Public page
-                    </h2>
-                    <p id="public-page-text" className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                      {publicPage
-                        ? "On: people without an account and search engines can see your profile and your public posts. Your email address and private posts are never shown."
-                        : "Off: only signed-in members can see your profile and posts."}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={publicPage}
-                    aria-labelledby="public-page-heading"
-                    aria-describedby="public-page-text"
-                    onClick={handleTogglePublicPage}
-                    disabled={savingPublicPage}
-                    className={`relative mt-0.5 inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
-                      publicPage ? "bg-primary" : "bg-slate-300"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                        publicPage ? "translate-x-6" : "translate-x-1"
-                      }`}
-                    />
-                  </button>
-                </div>
-                {publicPage && publicPageUrl && (
-                  <a
-                    href={publicPageUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-                  >
-                    See your public page <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            )}
-
-            {/* Account section */}
-            <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
-              <h2 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
-                <Users className="w-4 h-4 text-primary" /> Account
-              </h2>
-              <div className="space-y-2">
-                <a
-                  href="/auth/forgot-password"
-                  className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-sm font-semibold text-foreground transition-colors"
-                >
-                  Change password
-                  <Edit3 className="w-3.5 h-3.5 text-muted-foreground" />
-                </a>
-                {isAdmin && (
-                  <Link
-                    href="/admin"
-                    className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-sm font-semibold text-foreground transition-colors"
-                  >
-                    Admin console
-                    <ShieldCheck className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                  </Link>
-                )}
-                {handleDownloadData && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadData}
-                    disabled={downloadingData}
-                    className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-sm font-semibold text-foreground transition-colors disabled:opacity-60"
-                  >
-                    {downloadingData ? "Preparing your data…" : "Download my data"}
-                    <Download className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                )}
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border text-sm font-semibold text-red-600 hover:bg-red-50 hover:border-red-200 transition-colors"
-                >
-                  {/* 9 Nov 2026: AcademicOrbit rename */}
-                  Logout from AcademicOrbit
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                <Link href="/privacy" className="font-semibold text-muted-foreground hover:text-foreground hover:underline">
-                  Privacy Policy
-                </Link>
-                <Link href="/terms" className="font-semibold text-muted-foreground hover:text-foreground hover:underline">
-                  Terms of Service
-                </Link>
-              </p>
-
-              {handleDeleteAccount && (
-                <div className="mt-4 border-t border-border pt-4">
-                  {!showDeleteAccount ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowDeleteAccount(true)}
-                      className="text-xs font-semibold text-red-700 hover:underline"
-                    >
-                      Delete my account…
-                    </button>
-                  ) : (
-                    <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-red-800">
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        Delete account
-                      </h3>
-                      <p className="text-xs leading-relaxed text-red-800">
-                        This permanently deletes your profile, posts, comments, messages, uploaded
-                        files and connections, and the workspaces you own (for all their members).
-                        Download your data first if you want a copy.
-                      </p>
-                      <div>
-                        <label htmlFor="delete-account-confirm" className="block text-xs font-semibold text-red-800">
-                          Type DELETE to confirm
-                        </label>
-                        <input
-                          id="delete-account-confirm"
-                          type="text"
-                          autoComplete="off"
-                          value={deleteConfirmation}
-                          onChange={(event) => setDeleteConfirmation(event.target.value)}
-                          className="mt-1 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-foreground focus:border-red-500 focus:outline-none"
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAccount(deleteConfirmation)}
-                          disabled={deletingAccount || deleteConfirmation.trim() !== "DELETE"}
-                          className="rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
-                        >
-                          {deletingAccount ? "Deleting…" : "Delete my account permanently"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowDeleteAccount(false);
-                            setDeleteConfirmation("");
-                          }}
-                          disabled={deletingAccount}
-                          className="rounded-lg px-3 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            {/* 3 Dec 2026: the Public page and Account cards are in Settings now */}
+          </div>
           </div>
         </div>
       </div>

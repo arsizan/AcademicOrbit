@@ -12,8 +12,9 @@ import { CONTACT_EMAIL, MINIMUM_AGE, TERMS_DATE_LABEL, TERMS_VERSION } from "@/l
  * Accounts made before the Terms and Privacy Policy existed (or before a new
  * version) accept them once (Phase 5). New accounts accept them on the sign-up
  * form. Shown by AppNav on every page behind the login, except the profile
- * page: someone who does not agree can still download their data or delete
- * their account there.
+ * and Settings pages: someone who does not agree can still download their
+ * data or delete their account in Settings (3 Dec 2026: moved there from the
+ * profile page).
  *
  * It only asks once the database expects this app's version
  * (current_terms_version()), so the app and the database can be updated in
@@ -62,7 +63,8 @@ export default function TermsGate({ userId }: { userId: string }) {
     };
   }, [userId]);
 
-  const open = need !== "none" && !pathname.startsWith("/profile");
+  // 3 Dec 2026: Settings too (downloading the data, deleting the account)
+  const open = need !== "none" && !pathname.startsWith("/profile") && !pathname.startsWith("/settings");
 
   // A modal <dialog>: the page behind cannot be reached with the mouse, the
   // keyboard or a screen reader until the notice is answered.
@@ -151,11 +153,11 @@ export default function TermsGate({ userId }: { userId: string }) {
         {need === "updated" ? (
           <>
             We updated our {termsLinks} on {TERMS_DATE_LABEL}. Please read them and confirm to continue.
-            {/* 2 Dec 2026: what changed (the public page) */}
+            {/* 2 Dec 2026: what changed (the public page). 3 Dec 2026: its switch is in Settings */}
             <span className="mt-2 block">
               New: your profile and the posts you publish as public get a public page that people without an
               account and search engines can read. Your email address, private posts and restricted papers are
-              never shown, and you can switch the page off on your profile.
+              never shown, and you can switch the page off in Settings.
             </span>
           </>
         ) : (
@@ -215,9 +217,10 @@ export default function TermsGate({ userId }: { userId: string }) {
         </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
+          {/* 3 Dec 2026: these are in Settings now */}
           Do not agree? Log out, or open{" "}
-          <Link href="/profile" className={linkClass}>
-            your profile
+          <Link href="/settings" className={linkClass}>
+            Settings
           </Link>{" "}
           to download your data or delete your account.
           {CONTACT_EMAIL ? (

@@ -23,6 +23,8 @@ const PAGE_HELP: { prefix: string; question: string }[] = [
   { prefix: "/workspace", question: "How do I add a teammate to my workspace?" },
   { prefix: "/requests", question: "How do full paper access requests work?" },
   { prefix: "/profile", question: "How do I verify my ORCID iD?" },
+  // 3 Dec 2026
+  { prefix: "/settings", question: "How do I download my data?" },
   { prefix: "/mentorship", question: "How do I become a mentor?" },
   { prefix: "/network", question: "How do I start a chat with a connection?" },
   { prefix: "/researchers", question: "How do I connect with a researcher?" },

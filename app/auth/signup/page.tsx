@@ -134,12 +134,13 @@ export default function SignUpPage() {
       }
 
       // Signed in straight away (email confirmation is off).
-      showSuccess('Signup successful. Opening your profile...')
+      // 3 Dec 2026: straight to the profile setup, then the Feed (was the profile)
+      showSuccess('Signup successful. Let us set up your profile...')
 
       // A full page load (see the login page): the app's router may still
-      // remember /profile as "redirects to login" from before.
+      // remember these pages as "redirects to login" from before.
       setTimeout(() => {
-        window.location.replace('/profile')
+        window.location.replace('/onboarding?next=/feed')
       }, 800)
     } catch (err) {
       logDev('Unexpected signup error:', err)

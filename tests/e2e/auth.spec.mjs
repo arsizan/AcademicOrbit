@@ -68,7 +68,8 @@ test.describe('sign-in check on the server (RG-01)', () => {
     await signIn(context, db);
     for (const next of ['//evil.example', '/\\evil.example', '/\t/evil.example', '/.//evil.example', 'https://evil.example/']) {
       await app.goto(`/auth/login?next=${encodeURIComponent(next)}`);
-      await expect(app, JSON.stringify(next)).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/profile$/);
+      // 3 Dec 2026: the Feed is the default page after logging in (was the profile)
+      await expect(app, JSON.stringify(next)).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/feed$/);
     }
   });
 

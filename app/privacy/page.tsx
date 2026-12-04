@@ -97,7 +97,7 @@ const sections: LegalSection[] = [
           only by you and, when a request is required, by the people whose request you approve. Private posts are
           visible only to you.
         </li>
-        {/* 2 Dec 2026: the public page */}
+        {/* 2 Dec 2026: the public page. 3 Dec 2026: its switch is in Settings now */}
         <li>
           <strong>Everyone, also without an account (your public page):</strong> your name, photo, cover image,
           department, position, institution, research area, bio, skills, interests, research links (Google Scholar,
@@ -105,7 +105,7 @@ const sections: LegalSection[] = [
           publish as &ldquo;Public&rdquo; (in full) or &ldquo;Abstract only&rdquo; (title and abstract only). Search
           engines can list these pages. Your email address, private posts, full texts of abstract-only posts, files,
           restricted papers, comments, chats and workspaces are never on it. Co-authors who are members are named
-          only if their own public page is on. The page is on unless you switch it off on your profile; it is never
+          only if their own public page is on. The page is on unless you switch it off in Settings; it is never
           shown before you accepted the Privacy Policy of 16 November 2026.
         </li>
         <li>
@@ -203,18 +203,19 @@ const sections: LegalSection[] = [
     body: (
       <>
         <ul className={list}>
+          {/* 3 Dec 2026: Download my data and Delete my account are in Settings now */}
           <li>
-            <strong>See and copy your data:</strong> Profile → Download my data gives you your account details and what
+            <strong>See and copy your data:</strong> Settings → Download my data gives you your account details and what
             you added or did here, in one file, with a list of your stored files. Write to us for anything else.
           </li>
           <li><strong>Correct it:</strong> edit your profile at any time.</li>
-          {/* 2 Dec 2026: the public page */}
+          {/* 2 Dec 2026: the public page. 3 Dec 2026: its switch is in Settings now */}
           <li>
-            <strong>Hide your public page:</strong> switch it off on your profile. It disappears at once; search
+            <strong>Hide your public page:</strong> switch it off in Settings. It disappears at once; search
             engines drop it from their results over the following days or weeks.
           </li>
           <li>
-            <strong>Delete it:</strong> Profile → Delete my account. This cannot be undone. To have a single post,
+            <strong>Delete it:</strong> Settings → Delete my account. This cannot be undone. To have a single post,
             comment or message removed, write to us.
           </li>
           <li><strong>Withdraw your consent:</strong> deleting your account withdraws it. You can also write to us.</li>

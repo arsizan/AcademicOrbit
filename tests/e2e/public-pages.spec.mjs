@@ -72,10 +72,11 @@ test('the sitemap lists the public pages', async ({ request }) => {
   }
 });
 
-test('members switch their public page off and on from the profile', async ({ app, context, db }) => {
+// 3 Dec 2026: the switch is in Settings now (was the profile)
+test('members switch their public page off and on in Settings', async ({ app, context, db }) => {
   await signIn(context, db);
   db.tables.profiles.find((p) => p.id === db.U).public_profile = true;
-  await app.goto('/profile');
+  await app.goto('/settings');
   const toggle = app.getByRole('switch', { name: 'Public page' });
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(app.getByRole('link', { name: 'See your public page' })).toHaveAttribute('href', `/scholar/${db.U}`);
@@ -89,9 +90,10 @@ test('members switch their public page off and on from the profile', async ({ ap
   await expect.poll(() => db.tables.profiles.find((p) => p.id === db.U).public_profile).toBe(true);
 });
 
-test('before the database has the switch, the profile does not show it', async ({ app, context, db }) => {
+// 3 Dec 2026: Settings (was the profile)
+test('before the database has the switch, Settings does not show it', async ({ app, context, db }) => {
   await signIn(context, db);
-  await app.goto('/profile');
-  await expect(app.getByRole('heading', { name: 'Test Me' })).toBeVisible();
+  await app.goto('/settings');
+  await expect(app.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await expect(app.getByRole('switch', { name: 'Public page' })).toHaveCount(0);
 });

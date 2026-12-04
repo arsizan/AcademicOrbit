@@ -8,6 +8,7 @@ import type {
   PaperAccessRequestStatus,
   PlatformAuthor,
   Post,
+  PostPreview, // 3 Dec 2026
   Profile,
 } from "./types";
 
@@ -154,6 +155,7 @@ export async function hydratePosts(
     paperAccessResult,
     authorResult,
     texts,
+    previewResult, // 3 Dec 2026: preview pictures
   ] = await Promise.all([
     supabase
       .from("comments")
@@ -184,7 +186,29 @@ export async function hydratePosts(
       .in("content_id", contentIds)
       .order("author_order", { ascending: true }),
     fetchReadableTexts(contentIds),
+    // 3 Dec 2026: preview pictures made from the posts' files.
+    supabase
+      .from("paper_extracted_images")
+      .select("id, content_id, attachment_id, image_url, page_number, image_order")
+      .in("content_id", contentIds)
+      .order("image_order", { ascending: true }),
   ]);
+
+  // 3 Dec 2026: the previews are optional: when they cannot be loaded the
+  // posts are shown without them.
+  if (previewResult.error) logDev("FETCH PREVIEWS ERROR:", previewResult.error);
+  const previewMap: Record<string, PostPreview[]> = {};
+  ((previewResult.data || []) as (PostPreview & { content_id: string })[]).forEach((preview) => {
+    // Only pictures stored in the site's public post files are shown.
+    if (!/^https?:\/\/[^\s"']+\/storage\/v1\/object\/public\/content-files\/uploads\//.test(preview.image_url)) return;
+    (previewMap[preview.content_id] ||= []).push({
+      id: preview.id,
+      attachment_id: preview.attachment_id,
+      image_url: preview.image_url,
+      page_number: preview.page_number,
+      image_order: preview.image_order,
+    });
+  });
 
   // Texts could not be loaded: like a failed attachment load, the caller keeps
   // the posts already on screen rather than showing them without their text.
@@ -337,6 +361,7 @@ export async function hydratePosts(
     created_at: item.created_at,
     profiles: firstOf(item.profiles),
     attachments: attachmentMap[item.id] || [],
+    previews: previewMap[item.id] || [], // 3 Dec 2026
     authors: authorMap[item.id] || [],
     comments: commentMap[item.id] || [],
     save_count: counts.saves[item.id] || 0,
