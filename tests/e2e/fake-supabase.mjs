@@ -139,6 +139,8 @@ export function makeDb() {
       paper_extracted_images: [],
       workspaces: [], workspace_members: [], workspace_tasks: [], workspace_files: [], workspace_milestones: [],
       workspace_meetings: [], workspace_recordings: [], workspace_updates: [],
+      // 7 Dec 2026: Research Runbook
+      workspace_seed_papers: [], workspace_experiments: [],
       search_events: [], profile_view_events: [],
       // 14 Nov 2026: "Delete for me"
       message_hidden: [],
@@ -383,6 +385,17 @@ function rpc(db, fn, args) {
       if (t.workspace_members.some((m) => m.workspace_id === ws.id && m.user_id === args.p_user_id)) throw userError('This researcher is already a member.');
       t.workspace_members.push({ id: newId(), workspace_id: ws.id, user_id: args.p_user_id, role: 'member', created_at: now });
       workspaceChat(db, ws.id);
+      return null;
+    }
+    // 7 Dec 2026: Research Runbook (20261207000000_research_runbook.sql)
+    case 'update_workspace_brief': {
+      const ws = t.workspaces.find((w) => w.id === args.p_workspace_id);
+      const isMember = ws && (ws.owner_id === db.U || t.workspace_members.some((m) => m.workspace_id === ws.id && m.user_id === db.U));
+      if (!isMember) throw new PgError('42501', 'Only members of this workspace can change its research brief.');
+      const clean = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+      const track = clean(args.p_target_track);
+      if (track && !['thesis', 'course_project', 'conference', 'journal', 'other'].includes(track)) throw userError('Choose the target from the list.');
+      Object.assign(ws, { research_question: clean(args.p_research_question), hypothesis: clean(args.p_hypothesis), target_track: track, updated_at: now });
       return null;
     }
     case 'remove_workspace_member': {
@@ -769,6 +782,10 @@ export async function installFakeSupabase(page, db, { log = () => {} } = {}) {
         const body = JSON.parse(req.postData() || '{}');
         const list = Array.isArray(body) ? body : [body];
         const inserted = [];
+        // 7 Dec 2026: the same Discover paper once per workspace (unique index)
+        if (table === 'workspace_seed_papers' && list.some((r) => r.openalex_id && db.tables.workspace_seed_papers.some((x) => x.workspace_id === r.workspace_id && x.openalex_id === r.openalex_id))) {
+          return route.fulfill(json(409, { code: '23505', message: 'duplicate key value violates unique constraint "workspace_seed_papers_work_idx"', details: null, hint: null }));
+        }
         for (const r of list) {
           const row = { id: newId(), created_at: new Date().toISOString(), ...r };
           if (table === 'workspace_meetings') {

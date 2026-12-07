@@ -89,6 +89,8 @@ const PAGES: { match: RegExp; name: string }[] = [
   // 3 Dec 2026
   { match: /^\/settings$/, name: "Settings" },
   { match: /^\/workspace$/, name: "Workspaces" },
+  // 7 Dec 2026: Research Runbook
+  { match: /^\/workspace\/handover$/, name: "a workspace's handover summary" },
   { match: /^\/mentorship$/, name: "the Mentorship page" },
   { match: /^\/recommendations$/, name: "Collaborator suggestions" },
   { match: /^\/topic$/, name: "a topic page" },
@@ -119,6 +121,8 @@ export function pageKey(raw: unknown): string {
 // ─── The guide ─────────────────────────────────────────────────────────────
 
 // 7 Dec 2026: Discover's suggestions and result tabs added below.
+// 7 Dec 2026: the workspace's Research Runbook (brief, seed papers, experiment
+// log, Share as post, handover summary) and Discover's "Add to workspace".
 // 3 Dec 2026: updated below: the screen layout and the Menu, the Feed's pop-up
 // editor and reminder, the profile's tabs, Settings, preview pictures, reading
 // posts (Show more, #tags, co-authors), editing the profile and the account.
@@ -169,6 +173,8 @@ export function platformGuide(): string {
   clock); arrow keys and Enter, or a click, search one. After a search, tabs under the box
   show one kind of work: All, Journal articles, Conference papers, Books, Preprints,
   Reviews, Theses, Datasets, Others. Each result is labelled with its kind.
+  **Add to workspace** on a result lists your workspaces; pick one to keep the paper with
+  that workspace's seed papers (its Runbook tab).
 - Search (/search): searches AcademicOrbit itself: members (by name, department, skill,
   interest, alumni role) and posts or papers. Shows your recent searches and "Smart
   Suggestions" based on your profile.
@@ -207,7 +213,8 @@ export function platformGuide(): string {
   the Feed's reminder and the profile show what is missing. Also reachable from
   **Complete profile** in the reminder or Settings > **Profile details**.
 - Workspaces (/workspace, account menu > Workspaces): project spaces with the tabs
-  Overview, Tasks, Milestones, Files, Members, Meetings, Recordings and Updates.
+  Overview, Runbook, Tasks, Milestones, Files, Members, Meetings, Recordings and Updates.
+  A workspace's handover summary (/workspace/handover) puts it all on one page to print.
 - Mentorship (/mentorship, account menu > Mentorship): your mentorship profile and a
   search for faculty and alumni mentors.
 - Collaborator suggestions (/recommendations): pick one of your research posts and
@@ -314,6 +321,26 @@ ${postTypeList()}
   keeps just their details.
 - Updates: **Post Update** to share progress, decisions and next steps with the team.
 - Shared workspaces get a group chat under Messages > Workspaces.
+- Runbook tab (also **Open Runbook** on the Overview): the research brief, seed papers and
+  the experiment log, seen only by the workspace's members.
+  Brief: **Write the brief** (or **Edit brief**) > research question, hypothesis, target
+  (thesis, course project, conference paper, journal article or other) > **Save brief**.
+  Any member can change it.
+  Seed papers: the papers the work starts from. Add them from Discover (**Add to workspace**)
+  or with **Add a paper by hand** (title, DOI or link, why it matters) > **Add paper**.
+  **Add note** / **Edit note** and **Remove** are for the person who added it and the owner.
+  Experiment log: **Log an experiment** > what you tried, how it went (Worked, Failed or
+  Partly worked), method, data, setup, result, why it worked or failed and what you changed
+  next, an optional link to code or data > **Log experiment**. The buttons above the log
+  show all entries or only one outcome. The person who wrote an entry can **Edit** it;
+  they and the owner can **Delete** it.
+- **Share as post** (on your own experiment entry) opens the Feed's post editor with a
+  draft made from it: a Negative Results post when it failed or partly worked, a Research
+  Note when it worked. Change it as you like and publish it, or close it: nothing is posted
+  by itself. After publishing, the entry shows "Shared as a post" with a link to it.
+- **Handover summary** (top of the Runbook): one page with the brief, the team, progress
+  and milestones, every experiment, the seed papers, the next steps, recent updates and the
+  file names > **Print or save as PDF**. For a new member, a supervisor or the next batch.
 
 == Mentorship ==
 - Become a mentor: Mentorship > "My mentorship profile" > role **Faculty Mentor** or

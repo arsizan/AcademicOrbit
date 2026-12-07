@@ -26,6 +26,8 @@ export const MIGRATIONS = [
   '20261114000000_message_actions.sql',
   // 2 Dec 2026: public pages, new Terms date, post type check
   '20261116000000_public_pages.sql',
+  // 7 Dec 2026: Research Runbook (brief, seed papers, experiment log)
+  '20261207000000_research_runbook.sql',
 ];
 
 const SETUP = `

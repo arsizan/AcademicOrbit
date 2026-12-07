@@ -23,6 +23,8 @@ import {
 import type { Paper, SearchResult } from "@/lib/scholar/types";
 // 7 Dec 2026: the result tabs and the label on each result
 import { DISCOVER_CATEGORIES, paperKindLabel, type DiscoverCategory } from "@/lib/scholar/categories";
+// 7 Dec 2026: Research Runbook: keep a result with a workspace's seed papers
+import AddToWorkspace from "./AddToWorkspace";
 
 /** 7 Dec 2026: one line of the list under the search box. */
 export type Suggestion = { text: string; kind: "recent" | "suggestion" };
@@ -222,6 +224,9 @@ function PaperCard({ paper }: { paper: Paper }) {
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> DOI
           </a>
         )}
+
+        {/* 7 Dec 2026: Research Runbook */}
+        <AddToWorkspace paper={paper} />
       </div>
     </article>
   );

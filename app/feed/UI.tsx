@@ -91,6 +91,10 @@ type FeedUIProps = {
   handleLoadMorePosts?: () => void;
   // 3 Dec 2026: how complete the profile is, for the reminder
   completion?: { score: number; missing: string[] } | null;
+  // 7 Dec 2026: Research Runbook: the editor holds a draft made from this
+  // experiment ("Share as post"), and is told when the editor closes.
+  sharedExperimentTitle?: string | null;
+  onComposerClosed?: () => void;
 };
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -144,13 +148,19 @@ export default function FeedUI({
   handleGoToWorkspace, handleGoToMentorship, handleGoToResearcher, handleGoToRecommendations,
   hasMorePosts = false, loadingMorePosts = false, handleLoadMorePosts,
   completion = null,
+  sharedExperimentTitle = null,
+  onComposerClosed,
 }: FeedUIProps) {
   const isPaperPost = contentCategory === "research_paper";
 
   const searchParams = useSearchParams();
   // 3 Dec 2026: /feed?compose=1 (the profile's "Write your first post") opens
   // the editor straight away.
-  const [composerOpen, setComposerOpen] = useState(() => searchParams.get("compose") === "1");
+  // 7 Dec 2026: so does /feed?compose=experiment (a workspace's "Share as
+  // post", with a draft made from the experiment).
+  const [composerOpen, setComposerOpen] = useState(() =>
+    ["1", "experiment"].includes(searchParams.get("compose") || ""),
+  );
   // 16 Nov 2026: the co-author fields open on request
   const [coAuthorsOpen, setCoAuthorsOpen] = useState(false);
   // Post opened from a shared link (?post=...), highlighted in the list.
@@ -179,7 +189,9 @@ export default function FeedUI({
   const closeComposer = () => {
     setComposerOpen(false);
     setCoAuthorsOpen(false);
-    if (searchParams.get("compose") === "1") window.history.replaceState(null, "", "/feed");
+    // 7 Dec 2026: also after ?compose=experiment
+    if (["1", "experiment"].includes(searchParams.get("compose") || "")) window.history.replaceState(null, "", "/feed");
+    onComposerClosed?.();
     composerOpenerRef.current?.focus();
   };
 
@@ -393,6 +405,15 @@ export default function FeedUI({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
+      {/* 7 Dec 2026: Research Runbook: drafted from an experiment */}
+      {sharedExperimentTitle !== null && (
+        <p className="rounded-xl border border-indigo-100 bg-accent px-3 py-2.5 text-xs leading-relaxed text-indigo-700">
+          Drafted from your experiment log
+          {sharedExperimentTitle ? <> (<span className="font-semibold">{sharedExperimentTitle}</span>)</> : null}.
+          Change anything you like: nothing is posted until you publish it. After that, the experiment log
+          links to this post.
+        </p>
+      )}
       {/* Who is posting */}
       <div className="flex items-center gap-3">
         <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />

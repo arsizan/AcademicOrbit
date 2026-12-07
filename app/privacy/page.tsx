@@ -42,9 +42,11 @@ const sections: LegalSection[] = [
             iD, we store the iD and your research numbers (publications, citations, h-index) from OpenAlex.
           </li>
           <li>
+            {/* 7 Dec 2026: the workspace's Research Runbook */}
             <strong>What you share and do:</strong> posts, papers and other files, comments, saved and hidden posts,
             reports, requests (collaboration, connection, paper access), connections, workspace content (tasks,
-            milestones, updates, files, meetings, recordings) and messages, with their attachments and voice messages.
+            milestones, updates, files, meetings, recordings, and the Runbook: the research brief, seed papers and the
+            experiment log) and messages, with their attachments and voice messages.
           </li>
           <li>
             <strong>Search activity:</strong> the searches you make and the profiles you open, used for suggestions.
@@ -178,11 +180,12 @@ const sections: LegalSection[] = [
           yet be deleted one by one; write to us and we will remove one for you.
         </li>
         <li>
+          {/* 7 Dec 2026: seed papers and experiment entries stay in the team's workspace too */}
           <strong>When you delete your account,</strong> your profile, posts, comments, the messages you sent, your
           chats, workspaces you own, requests and connections are deleted at once, and your files are removed from
           storage. Where you were listed as a co-author on someone else&rsquo;s post, your name stays there without a
-          link to your account; so do tasks and milestones you created in other people&rsquo;s workspaces. Copies in our
-          backups are gone within about 30 days.
+          link to your account; so do tasks, milestones, seed papers and experiment entries you created in other
+          people&rsquo;s workspaces. Copies in our backups are gone within about 30 days.
         </li>
         <li>
           <strong>When someone else deletes their account,</strong> your chats with them are deleted too; files you

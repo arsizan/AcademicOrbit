@@ -5,6 +5,9 @@ import { useMemo, useRef, useState } from "react";
 import AppSkeleton from "@/components/AppSkeleton";
 import AppNav from "@/components/AppNav";
 import LocalRecorder from "./LocalRecorder";
+// 7 Dec 2026: Research Runbook (brief, seed papers, experiment log)
+import RunbookPanel from "./Runbook";
+import { targetTrackLabel, type ResearchBrief } from "@/lib/runbook";
 import {
   Plus,
   X,
@@ -36,6 +39,9 @@ import {
   Sparkles,
   Hash,
   Layers,
+  // 7 Dec 2026: Research Runbook
+  NotebookPen,
+  Target,
 } from "lucide-react";
 
 // ─── Types (preserved verbatim) ──────────────────────────────────────────────
@@ -44,6 +50,8 @@ export type WorkspaceType = "personal" | "shared";
 
 export type WorkspaceTab =
   | "overview"
+  // 7 Dec 2026: Research Runbook
+  | "runbook"
   | "tasks"
   | "milestones"
   | "files"
@@ -63,6 +71,11 @@ export type Workspace = {
   due_date: string | null;
   created_at: string | null;
   updated_at: string | null;
+  // 7 Dec 2026: Research Runbook: the research brief (absent until the
+  // database update 20261207000000_research_runbook.sql is run)
+  research_question?: string | null;
+  hypothesis?: string | null;
+  target_track?: string | null;
 };
 
 export type WorkspaceTask = {
@@ -258,12 +271,16 @@ type WorkspaceUIProps = {
   handleCreateMeeting: () => void;
   handleAddUpdate: () => void;
   handleReloadCurrentWorkspace: () => void;
+  // 7 Dec 2026: Research Runbook: the brief was saved
+  handleBriefSaved: (workspaceId: string, brief: ResearchBrief) => void;
 };
 
 // ─── Constants (preserved verbatim) ──────────────────────────────────────────
 
 const TABS: { value: WorkspaceTab; label: string; icon: typeof CheckSquare }[] = [
   { value: "overview",   label: "Overview",   icon: Layers },
+  // 7 Dec 2026: Research Runbook
+  { value: "runbook",    label: "Runbook",    icon: NotebookPen },
   { value: "tasks",      label: "Tasks",      icon: CheckSquare },
   { value: "milestones", label: "Milestones", icon: Flag },
   { value: "files",      label: "Files",      icon: Folder },
@@ -455,12 +472,21 @@ export default function WorkspaceUI({
   handleAddTask, handleUpdateTaskStatus, handleUploadFiles,
   handleAddMilestone, handleUpdateMilestoneStatus,
   handleCreateMeeting, handleAddUpdate, handleReloadCurrentWorkspace,
+  handleBriefSaved,
 }: WorkspaceUIProps) {
   const isOwner = Boolean(selectedWorkspace && selectedWorkspace.owner_id === userId);
   const isPersonal = selectedWorkspace?.workspace_type === "personal";
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const filesInputRef = useRef<HTMLInputElement>(null);
+
+  // 7 Dec 2026: the Runbook loads when its tab is first opened, then stays
+  // (hidden) while other tabs are open, so a half-written entry is not lost.
+  // Another workspace starts closed again.
+  const [runbookWorkspaceId, setRunbookWorkspaceId] = useState("");
+  if (activeTab === "runbook" && selectedWorkspace && runbookWorkspaceId !== selectedWorkspace.id) {
+    setRunbookWorkspaceId(selectedWorkspace.id);
+  }
 
   // Sort + group tasks by status for cleaner view
   const tasksByStatus = useMemo(() => {
@@ -764,6 +790,46 @@ if (loading) {
                 {/* ── OVERVIEW ─────────────────────────────────────────── */}
                 {activeTab === "overview" && (
                   <div className="space-y-4">
+                    {/* 7 Dec 2026: Research Runbook: the research brief first */}
+                    <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                          <Target className="w-4 h-4 text-primary" aria-hidden="true" /> Research brief
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("runbook")}
+                          className="text-xs text-primary font-semibold hover:underline flex items-center gap-1"
+                        >
+                          Open Runbook <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                      {selectedWorkspace.research_question || selectedWorkspace.hypothesis ? (
+                        <div className="mt-2 space-y-1.5">
+                          {selectedWorkspace.research_question && (
+                            <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
+                              {selectedWorkspace.research_question}
+                            </p>
+                          )}
+                          {selectedWorkspace.hypothesis && (
+                            <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap break-words line-clamp-3">
+                              <span className="font-semibold text-foreground">Hypothesis:</span> {selectedWorkspace.hypothesis}
+                            </p>
+                          )}
+                          {targetTrackLabel(selectedWorkspace.target_track) && (
+                            <span className="inline-flex text-[10px] font-bold bg-accent text-primary border border-primary/15 px-2 py-0.5 rounded-full">
+                              Target: {targetTrackLabel(selectedWorkspace.target_track)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                          No research question yet. In the Runbook, write the brief, keep the papers you start
+                          from and log every experiment, including the ones that did not work.
+                        </p>
+                      )}
+                    </div>
+
                     {/* Status grid */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       {[
@@ -852,6 +918,20 @@ if (loading) {
                         </div>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* ── RUNBOOK (7 Dec 2026) ─────────────────────────────── */}
+                {runbookWorkspaceId === selectedWorkspace.id && (
+                  <div hidden={activeTab !== "runbook"}>
+                    <RunbookPanel
+                      key={selectedWorkspace.id}
+                      workspace={selectedWorkspace}
+                      userId={userId}
+                      isOwner={isOwner}
+                      members={members}
+                      onBriefSaved={(brief) => handleBriefSaved(selectedWorkspace.id, brief)}
+                    />
                   </div>
                 )}
 

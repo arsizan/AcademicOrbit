@@ -21,6 +21,8 @@ import WorkspaceUI, {
 import { logDev } from "@/lib/log";
 import { confirmAction, friendlyError, notify } from "@/lib/feedback";
 import { newId } from "@/lib/ids";
+// 7 Dec 2026: Research Runbook
+import type { ResearchBrief } from "@/lib/runbook";
 
 // Workspace files go to a private bucket, readable only by workspace members
 // through short-lived signed links (audit RG-05). Path: {workspaceId}/{userId}/{file}.
@@ -109,7 +111,11 @@ export default function WorkspaceClient() {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
+  // 7 Dec 2026: /workspace?workspaceId=…&tab=runbook (from the handover
+  // summary) opens the Runbook tab.
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(() =>
+    searchParams.get("tab") === "runbook" ? "runbook" : "overview",
+  );
 
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
@@ -539,6 +545,14 @@ export default function WorkspaceClient() {
       cancelled = true;
     };
   }, [router]);
+
+  // 7 Dec 2026: Research Runbook: the saved brief shows at once (overview
+  // and Runbook) without loading the workspace again.
+  const handleBriefSaved = (workspaceId: string, brief: ResearchBrief) => {
+    setWorkspaces((current) =>
+      current.map((workspace) => (workspace.id === workspaceId ? { ...workspace, ...brief } : workspace)),
+    );
+  };
 
   const handleSelectWorkspace = async (workspaceId: string) => {
     setSelectedWorkspaceId(workspaceId);
@@ -1130,6 +1144,8 @@ export default function WorkspaceClient() {
           ? (noteLocalChange(), loadWorkspaceRecordings(selectedWorkspaceId))
           : null
       }
+      // 7 Dec 2026: Research Runbook
+      handleBriefSaved={handleBriefSaved}
     />
   );
 }

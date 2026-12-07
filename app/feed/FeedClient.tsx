@@ -25,6 +25,9 @@ import { newId } from "@/lib/ids";
 import { COMPLETION_COLUMNS, profileCompletion } from "@/lib/profileCompletion";
 // 3 Dec 2026: preview pictures made from the post's files
 import { makeAndSavePreviews, newPostPreviewSources } from "@/lib/posts/savePreviews";
+// 7 Dec 2026: Research Runbook: a post drafted from an experiment ("Share as post")
+import { postTypeInfo } from "@/lib/posts/postTypes";
+import { clearExperimentPostDraft, readExperimentPostDraft } from "@/lib/runbook";
 
 // The feed shows the newest 50 posts and grows by 50 with "Load more posts"
 // (audit RG-17), up to 150. Each refresh asks for comments, files and authors
@@ -153,6 +156,9 @@ const [completion, setCompletion] = useState<{ score: number; missing: string[] 
   const [manualAuthors, setManualAuthors] = useState<string[]>([]);
 
   const [posts, setPosts] = useState<Post[]>([]);
+  // 7 Dec 2026: Research Runbook: the experiment the open draft was made
+  // from; after publishing, the experiment log links to the post.
+  const [sharedExperiment, setSharedExperiment] = useState<{ id: string; title: string } | null>(null);
   const [hasMorePosts, setHasMorePosts] = useState(false);
   const [loadingMorePosts, setLoadingMorePosts] = useState(false);
   // How many of the newest posts every refresh fetches, so posts loaded with
@@ -334,6 +340,22 @@ const [completion, setCompletion] = useState<{ score: number; missing: string[] 
     setProfilePicUrl(profileData.profile_pic_url || "");
     // 3 Dec 2026: for the reminder
     setCompletion(profileCompletion(profileData));
+
+    // 7 Dec 2026: Research Runbook: "Share as post" on an experiment opens
+    // the editor here (/feed?compose=experiment) with a draft made from it.
+    // The member edits it and publishes it, or closes it.
+    if (new URLSearchParams(window.location.search).get("compose") === "experiment") {
+      const draft = readExperimentPostDraft(currentUserId);
+      if (draft) {
+        const info = postTypeInfo(draft.postType);
+        setPostType(info.value);
+        setContentCategory(info.category);
+        setTitle(draft.title);
+        setContent(draft.content);
+        setKeywords(draft.keywords);
+        setSharedExperiment({ id: draft.experimentId, title: draft.experimentTitle });
+      }
+    }
 
     // 13 Nov 2026: posts that could not be read are not an empty feed
     if (!(await fetchPosts(currentUserId))) setLoadError(true);
@@ -724,10 +746,36 @@ const [completion, setCompletion] = useState<{ score: number; missing: string[] 
       }
     }
 
+    // 7 Dec 2026: Research Runbook: the experiment this post was drafted
+    // from now links to it ("Shared as a post"). The post is published either way.
+    if (sharedExperiment) {
+      const { data: linked, error: linkError } = await supabase
+        .from("workspace_experiments")
+        .update({ shared_post_id: contentId })
+        .eq("id", sharedExperiment.id)
+        .select("id");
+      if (linkError || !linked || linked.length === 0) {
+        logDev("LINK EXPERIMENT TO POST ERROR:", linkError);
+        notify("Your post is published. It could not be linked to the experiment log.", "info");
+      } else {
+        notify("Your post is published, and the experiment log links to it.", "success");
+      }
+      clearExperimentPostDraft();
+      setSharedExperiment(null);
+    }
+
     resetPostForm();
     await fetchPosts(userId);
     setUploading(false);
     return true;
+  };
+
+  // 7 Dec 2026: Research Runbook: closing the editor (published, closed or
+  // left empty) ends the draft made from an experiment.
+  const handleComposerClosed = () => {
+    if (!sharedExperiment) return;
+    clearExperimentPostDraft();
+    setSharedExperiment(null);
   };
 
   // 13 Nov 2026: say the feed could not be loaded instead of showing it empty
@@ -791,6 +839,9 @@ const [completion, setCompletion] = useState<{ score: number; missing: string[] 
       handleLoadMorePosts={handleLoadMorePosts}
       // 3 Dec 2026: the reminder to complete the profile
       completion={completion}
+      // 7 Dec 2026: Research Runbook: a draft made from an experiment
+      sharedExperimentTitle={sharedExperiment?.title ?? null}
+      onComposerClosed={handleComposerClosed}
     />
   );
 }
