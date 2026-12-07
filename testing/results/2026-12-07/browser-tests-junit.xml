@@ -1,0 +1,322 @@
+<testsuites id="" name="" tests="133" failures="0" skipped="0" errors="0" time="299.363666">
+<testsuite name="a11y.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="11" failures="0" skipped="0" time="53.838" errors="0">
+<testcase name="admin console" classname="a11y.spec.mjs" time="4.454">
+</testcase>
+<testcase name="settings with the delete-account panel open" classname="a11y.spec.mjs" time="5.569">
+</testcase>
+<testcase name="message box with an attachment and the options menu" classname="a11y.spec.mjs" time="6.933">
+</testcase>
+<testcase name="ORCID return page with an error" classname="a11y.spec.mjs" time="2.367">
+</testcase>
+<testcase name="/feed with its data loaded" classname="a11y.spec.mjs" time="7.877">
+</testcase>
+<testcase name="/requests with its data loaded" classname="a11y.spec.mjs" time="5.779">
+</testcase>
+<testcase name="/network with its data loaded" classname="a11y.spec.mjs" time="7.628">
+</testcase>
+<testcase name="/workspace with its data loaded" classname="a11y.spec.mjs" time="3.593">
+</testcase>
+<testcase name="/notifications with its data loaded" classname="a11y.spec.mjs" time="3.094">
+</testcase>
+<testcase name="/search?q=researcher with its data loaded" classname="a11y.spec.mjs" time="2.749">
+</testcase>
+<testcase name="/researchers/00000000-0000-4000-8000-000000000002 with its data loaded" classname="a11y.spec.mjs" time="3.795">
+</testcase>
+</testsuite>
+<testsuite name="admin.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="3" failures="0" skipped="0" time="9.67" errors="0">
+<testcase name="people who are not admins see no admin data" classname="admin.spec.mjs" time="2.281">
+</testcase>
+<testcase name="an admin removes a reported post; its files are deleted and the action is logged" classname="admin.spec.mjs" time="3.97">
+</testcase>
+<testcase name="an admin can dismiss reports and keep the post" classname="admin.spec.mjs" time="3.419">
+</testcase>
+</testsuite>
+<testsuite name="assistant.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="9" failures="0" skipped="0" time="9.497" errors="0">
+<testcase name="a question about the site gets a streamed answer from the guide, with safe page buttons" classname="assistant.spec.mjs" time="1.411">
+</testcase>
+<testcase name="nothing private or internal is sent to the model" classname="assistant.spec.mjs" time="0.246">
+</testcase>
+<testcase name="answers never show keys, tokens, email addresses or phone numbers, not even while they are written" classname="assistant.spec.mjs" time="0.138">
+</testcase>
+<testcase name="the assistant needs a signed-in member and a request of normal size" classname="assistant.spec.mjs" time="0.04">
+</testcase>
+<testcase name="a password, key or token in a question is never sent to the model" classname="assistant.spec.mjs" time="0.063">
+</testcase>
+<testcase name="only a follow-up carries the earlier turns, cut short and cleaned, and it is not cached" classname="assistant.spec.mjs" time="0.548">
+</testcase>
+<testcase name="when the help step fails the short answer is shown; when routing fails a site question still gets help" classname="assistant.spec.mjs" time="0.142">
+</testcase>
+<testcase name="the panel shows help answers with steps, bold names and page buttons, and sends the page and earlier turns" classname="assistant.spec.mjs" time="4.572">
+</testcase>
+<testcase name="the guide only names buttons and pages that exist in the app" classname="assistant.spec.mjs" time="2.337">
+</testcase>
+</testsuite>
+<testsuite name="auth.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="10" failures="0" skipped="0" time="39.81" errors="0">
+<testcase name="sign-in check on the server (RG-01) › a signed-out visitor is sent to the login page, and back after logging in" classname="auth.spec.mjs" time="5.597">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › public pages and API routes are not redirected" classname="auth.spec.mjs" time="3.575">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › a signed-in visitor opens private pages directly" classname="auth.spec.mjs" time="3.772">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › a session that is no longer valid counts as signed out" classname="auth.spec.mjs" time="1.848">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › a rate-limited or slow Supabase does not sign anyone out" classname="auth.spec.mjs" time="4.083">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › a signed-in visitor on the login page goes straight on" classname="auth.spec.mjs" time="1.142">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › &quot;next&quot; cannot lead to another site, however it is written" classname="auth.spec.mjs" time="10.997">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › logging in opens the page even when the app had remembered its redirect to login" classname="auth.spec.mjs" time="4.178">
+</testcase>
+<testcase name="sign-in check on the server (RG-01) › a session saved by the previous version (localStorage) is moved into cookies" classname="auth.spec.mjs" time="4.547">
+</testcase>
+<testcase name="security headers are sent with every page" classname="auth.spec.mjs" time="0.071">
+</testcase>
+</testsuite>
+<testsuite name="discover.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="3" failures="0" skipped="0" time="11.028" errors="0">
+<testcase name="suggestions appear while typing; a picked one is searched and remembered" classname="discover.spec.mjs" time="4.633">
+</testcase>
+<testcase name="tabs under the box show one kind of work, and each result says its kind" classname="discover.spec.mjs" time="4.358">
+</testcase>
+<testcase name="no tabs before a search" classname="discover.spec.mjs" time="2.037">
+</testcase>
+</testsuite>
+<testsuite name="feed.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="2" failures="0" skipped="0" time="14.139" errors="0">
+<testcase name="a post, its co-authors and files are saved in one call after the upload (RG-20)" classname="feed.spec.mjs" time="7.135">
+</testcase>
+<testcase name="when the post cannot be saved, its uploaded files are deleted again" classname="feed.spec.mjs" time="7.004">
+</testcase>
+</testsuite>
+<testsuite name="fonts.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="2" failures="0" skipped="0" time="59.66" errors="0">
+<testcase name="pages without an account use only Newsreader" classname="fonts.spec.mjs" time="13.478">
+</testcase>
+<testcase name="every page of a signed-in member uses only Newsreader" classname="fonts.spec.mjs" time="46.182">
+</testcase>
+</testsuite>
+<testsuite name="layout.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="7" failures="0" skipped="0" time="47.471" errors="0">
+<testcase name="the profile card under a name stays open while the pointer is on it" classname="layout.spec.mjs" time="11.213">
+</testcase>
+<testcase name="on a phone the profile card fits in the window" classname="layout.spec.mjs" time="6.041">
+</testcase>
+<testcase name="Save Cover and Cancel are not hidden behind the profile card (1280 px)" classname="layout.spec.mjs" time="5.757">
+</testcase>
+<testcase name="Save Cover and Cancel are not hidden behind the profile card (390 px)" classname="layout.spec.mjs" time="4.651">
+</testcase>
+<testcase name="the public profile shows the whole photo, and its left column stops after its last card" classname="layout.spec.mjs" time="3.169">
+</testcase>
+<testcase name="on a phone the bottom bar does not cover the message box" classname="layout.spec.mjs" time="4.504">
+</testcase>
+<testcase name="on a narrow screen the Menu button shows the feed&apos;s side columns" classname="layout.spec.mjs" time="12.136">
+</testcase>
+</testsuite>
+<testsuite name="message-actions.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="7" failures="0" skipped="0" time="51.06" errors="0">
+<testcase name="a message I just sent can be edited, and then shows &quot;Edited&quot;" classname="message-actions.spec.mjs" time="8.448">
+</testcase>
+<testcase name="Escape stops editing without saving" classname="message-actions.spec.mjs" time="6.926">
+</testcase>
+<testcase name="older messages cannot be edited; only my own can be deleted for everyone" classname="message-actions.spec.mjs" time="5.253">
+</testcase>
+<testcase name="delete for me asks first, then hides the message only for me" classname="message-actions.spec.mjs" time="8.804">
+</testcase>
+<testcase name="delete for everyone asks first; Cancel keeps the message" classname="message-actions.spec.mjs" time="6.911">
+</testcase>
+<testcase name="pinning shows the message in the pinned bar; Unpin there removes it" classname="message-actions.spec.mjs" time="9.025">
+</testcase>
+<testcase name="the message menu works with the keyboard and stays inside the chat on a phone" classname="message-actions.spec.mjs" time="5.693">
+</testcase>
+</testsuite>
+<testsuite name="messages.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="10" failures="0" skipped="0" time="67.758" errors="0">
+<testcase name="sending text saves one message; the database moves the chat to the top (RG-20)" classname="messages.spec.mjs" time="5.071">
+</testcase>
+<testcase name="a file is uploaded to the chat folder and sent with the message" classname="messages.spec.mjs" time="5.538">
+</testcase>
+<testcase name="a file that is too big is refused before uploading" classname="messages.spec.mjs" time="12.363">
+</testcase>
+<testcase name="a voice message is recorded, can be listened to, and is sent" classname="messages.spec.mjs" time="7.35">
+</testcase>
+<testcase name="switching chats while the browser asks for the microphone does not leave it on" classname="messages.spec.mjs" time="6.194">
+</testcase>
+<testcase name="a double click on the microphone asks for it once" classname="messages.spec.mjs" time="7.095">
+</testcase>
+<testcase name="a chosen file stays with its chat" classname="messages.spec.mjs" time="5.848">
+</testcase>
+<testcase name="muting a chat keeps its unread messages out of the badge" classname="messages.spec.mjs" time="8.225">
+</testcase>
+<testcase name="the options menu works with the keyboard" classname="messages.spec.mjs" time="4.692">
+</testcase>
+<testcase name="a new direct chat is opened by one database call (RG-20)" classname="messages.spec.mjs" time="5.382">
+</testcase>
+</testsuite>
+<testsuite name="offline.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="4" failures="0" skipped="0" time="44.415" errors="0">
+<testcase name="the feed says it could not be loaded, and does not open the profile setup form" classname="offline.spec.mjs" time="15.698">
+</testcase>
+<testcase name="the profile setup form is not shown empty when the saved profile cannot be read" classname="offline.spec.mjs" time="8.889">
+</testcase>
+<testcase name="notifications say they could not be loaded instead of &quot;No notifications&quot;" classname="offline.spec.mjs" time="9.931">
+</testcase>
+<testcase name="the network page says it could not be loaded instead of &quot;Your network is empty&quot;" classname="offline.spec.mjs" time="9.897">
+</testcase>
+</testsuite>
+<testsuite name="phase5.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="19" failures="0" skipped="0" time="99.789" errors="0">
+<testcase name="bot check (Cloudflare Turnstile) › login sends a token, and every attempt uses a new one" classname="phase5.spec.mjs" time="6.422">
+</testcase>
+<testcase name="bot check (Cloudflare Turnstile) › when the check cannot load, the form says so and sends nothing" classname="phase5.spec.mjs" time="6.222">
+</testcase>
+<testcase name="bot check (Cloudflare Turnstile) › a refused check on &quot;forgot password&quot; is explained, not hidden" classname="phase5.spec.mjs" time="4.316">
+</testcase>
+<testcase name="bot check (Cloudflare Turnstile) › the sign-in forms with the check have no accessibility problems" classname="phase5.spec.mjs" time="14.66">
+</testcase>
+<testcase name="bot check (Cloudflare Turnstile) › pages allow the check script and frame, and nothing else new" classname="phase5.spec.mjs" time="0.064">
+</testcase>
+<testcase name="Terms, Privacy Policy and consent › sign-up needs the age and Terms boxes, and stores the consent" classname="phase5.spec.mjs" time="6.67">
+</testcase>
+<testcase name="Terms, Privacy Policy and consent › the Privacy Policy and Terms are public, dated, and name the contact address" classname="phase5.spec.mjs" time="4.903">
+</testcase>
+<testcase name="Terms, Privacy Policy and consent › an older account accepts the Terms once, then continues" classname="phase5.spec.mjs" time="12.811">
+</testcase>
+<testcase name="Terms, Privacy Policy and consent › someone who does not agree can log out" classname="phase5.spec.mjs" time="5.646">
+</testcase>
+<testcase name="Terms, Privacy Policy and consent › Settings stays open, to download data or delete the account" classname="phase5.spec.mjs" time="7.15">
+</testcase>
+<testcase name="Terms, Privacy Policy and consent › nobody is asked while the database expects another version" classname="phase5.spec.mjs" time="4.97">
+</testcase>
+<testcase name="error log › an error nothing caught is reported, without the part of the address after &quot;?&quot;" classname="phase5.spec.mjs" time="3.67">
+</testcase>
+<testcase name="error log › admins see the errors and mark them as fixed" classname="phase5.spec.mjs" time="2.899">
+</testcase>
+<testcase name="if the error log cannot be loaded, admins are told and can try again" classname="phase5.spec.mjs" time="2.476">
+</testcase>
+<testcase name="sessions signed with asymmetric keys (ES256) › the server checks them itself, without asking Supabase Auth" classname="phase5.spec.mjs" time="0.091">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="sessions signed with asymmetric keys (ES256) › a forged ES256 session counts as signed out" classname="phase5.spec.mjs" time="0.024">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="sessions signed with asymmetric keys (ES256) › a token nobody can read counts as signed out" classname="phase5.spec.mjs" time="0.025">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="sessions signed with asymmetric keys (ES256) › when the published keys cannot be loaded, nobody is sent to the login page" classname="phase5.spec.mjs" time="0.041">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="a large profile picture is made smaller before upload" classname="phase5.spec.mjs" time="16.729">
+</testcase>
+</testsuite>
+<testsuite name="previews.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="6" failures="0" skipped="0" time="57.099" errors="0">
+<testcase name="a PDF gives its first pages as preview pictures on the post" classname="previews.spec.mjs" time="10.998">
+</testcase>
+<testcase name="a Word file gives the pictures inside it, without small logos" classname="previews.spec.mjs" time="6.991">
+</testcase>
+<testcase name="a post with a picture of its own gets no previews" classname="previews.spec.mjs" time="8.288">
+</testcase>
+<testcase name="a restricted full paper is never made into previews" classname="previews.spec.mjs" time="9.535">
+</testcase>
+<testcase name="the author makes previews for an older post, and can take them off again" classname="previews.spec.mjs" time="15.339">
+</testcase>
+<testcase name="pictures that are not in the site storage are not shown" classname="previews.spec.mjs" time="5.948">
+</testcase>
+</testsuite>
+<testsuite name="profile.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="6" failures="0" skipped="0" time="34.479" errors="0">
+<testcase name="the default cover picture is served by the app itself" classname="profile.spec.mjs" time="4.513">
+</testcase>
+<testcase name="ORCID sign-in: the database confirms the code, the profile shows the iD as verified" classname="profile.spec.mjs" time="10.653">
+</testcase>
+<testcase name="ORCID sign-in that ORCID does not confirm shows why, and the iD stays unverified" classname="profile.spec.mjs" time="7.042">
+</testcase>
+<testcase name="an ORCID return that this tab did not start is refused" classname="profile.spec.mjs" time="1.577">
+</testcase>
+<testcase name="&quot;Download my data&quot; saves everything as one JSON file" classname="profile.spec.mjs" time="4.48">
+</testcase>
+<testcase name="deleting the account removes the files first, then the account, then signs out" classname="profile.spec.mjs" time="6.214">
+</testcase>
+</testsuite>
+<testsuite name="public-pages.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="7" failures="0" skipped="0" time="22.229" errors="0">
+<testcase name="a member&apos;s public page opens without an account and shows only public facts" classname="public-pages.spec.mjs" time="3.122">
+</testcase>
+<testcase name="a public post shows its text; members-only parts are only counted" classname="public-pages.spec.mjs" time="3.496">
+</testcase>
+<testcase name="an abstract-only post shows the abstract, not the text" classname="public-pages.spec.mjs" time="2.238">
+</testcase>
+<testcase name="pages that are not public say &quot;not found&quot;" classname="public-pages.spec.mjs" time="4.838">
+</testcase>
+<testcase name="the sitemap lists the public pages" classname="public-pages.spec.mjs" time="0.124">
+</testcase>
+<testcase name="members switch their public page off and on in Settings" classname="public-pages.spec.mjs" time="4.765">
+</testcase>
+<testcase name="before the database has the switch, Settings does not show it" classname="public-pages.spec.mjs" time="3.646">
+</testcase>
+</testsuite>
+<testsuite name="redesign.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="19" failures="0" skipped="0" time="161.379" errors="0">
+<testcase name="the subjects move from left to right without end, and stop for reduced motion" classname="redesign.spec.mjs" time="5.559">
+</testcase>
+<testcase name="the home page sections float in when scrolled to" classname="redesign.spec.mjs" time="3.948">
+</testcase>
+<testcase name="the login page fits one screen (1366×657)" classname="redesign.spec.mjs" time="3.079">
+</testcase>
+<testcase name="the login page fits one screen (1536×730)" classname="redesign.spec.mjs" time="5.305">
+</testcase>
+<testcase name="the login page fits one screen (1920×975)" classname="redesign.spec.mjs" time="3.573">
+</testcase>
+<testcase name="logging in opens the Feed, where an incomplete profile gets a reminder that can be closed" classname="redesign.spec.mjs" time="15">
+</testcase>
+<testcase name="a complete profile gets no reminder; an unfinished setup still opens the setup form" classname="redesign.spec.mjs" time="9.66">
+</testcase>
+<testcase name="the post editor is a pop-up, and closing an unfinished post asks first" classname="redesign.spec.mjs" time="11.905">
+</testcase>
+<testcase name="/feed?compose=1 opens the editor at once" classname="redesign.spec.mjs" time="5.072">
+</testcase>
+<testcase name="a long abstract shows two lines and &quot;Show more&quot;; topics are plain words" classname="redesign.spec.mjs" time="6.81">
+</testcase>
+<testcase name="co-authors: members open their profile, others say they have no account" classname="redesign.spec.mjs" time="6.957">
+</testcase>
+<testcase name="the Menu is on every page and leads to Settings (1440 px)" classname="redesign.spec.mjs" time="19.662">
+</testcase>
+<testcase name="the Menu is on every page and leads to Settings (390 px)" classname="redesign.spec.mjs" time="16.953">
+</testcase>
+<testcase name="the account menu has Settings; Settings has the account actions" classname="redesign.spec.mjs" time="17.168">
+</testcase>
+<testcase name="Settings logs out" classname="redesign.spec.mjs" time="5.354">
+</testcase>
+<testcase name="the profile opens on Posts (the person&apos;s posts, newest first); Research has the cards" classname="redesign.spec.mjs" time="8.593">
+</testcase>
+<testcase name="the profile says what is missing, and drops the card at 100%" classname="redesign.spec.mjs" time="7.188">
+</testcase>
+<testcase name="the profile&apos;s left column stays in view while the posts scroll" classname="redesign.spec.mjs" time="5.785">
+</testcase>
+<testcase name="someone without posts is asked to write the first one" classname="redesign.spec.mjs" time="3.808">
+</testcase>
+</testsuite>
+<testsuite name="requests.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="1" failures="0" skipped="0" time="4.782" errors="0">
+<testcase name="accepting a collaboration request is one database call that also opens the chat (RG-20)" classname="requests.spec.mjs" time="4.782">
+</testcase>
+</testsuite>
+<testsuite name="runbook.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="4" failures="0" skipped="0" time="46.186" errors="0">
+<testcase name="brief, a seed paper, an experiment, and &quot;Share as post&quot; as an edited Negative Results post" classname="runbook.spec.mjs" time="23.735">
+</testcase>
+<testcase name="closing the draft posts nothing and links nothing" classname="runbook.spec.mjs" time="8.793">
+</testcase>
+<testcase name="Discover: &quot;Add to workspace&quot; keeps a result with the seed papers, once" classname="runbook.spec.mjs" time="5.348">
+</testcase>
+<testcase name="the handover summary has the brief, the experiments, the papers and the next steps, and prints" classname="runbook.spec.mjs" time="8.31">
+</testcase>
+</testsuite>
+<testsuite name="workspace.spec.mjs" timestamp="2026-12-07T19:48:26.023Z" hostname="chromium" tests="3" failures="0" skipped="0" time="16.006" errors="0">
+<testcase name="a shared workspace is created by one database call and opened (RG-20)" classname="workspace.spec.mjs" time="4.735">
+</testcase>
+<testcase name="adding a task updates the list without reloading the workspace (RG-31)" classname="workspace.spec.mjs" time="5.797">
+</testcase>
+<testcase name="meeting rooms get a random name from the database (RG-22)" classname="workspace.spec.mjs" time="5.474">
+</testcase>
+</testsuite>
+</testsuites>

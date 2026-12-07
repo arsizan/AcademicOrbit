@@ -1,0 +1,120 @@
+# AcademicOrbit unit tests — run on 7 Dec 2026 (Node.js v22.23.4)
+# Command: node --test --test-reporter=spec "testing/unit/*.test.mjs"
+# (Paths are shown relative to the repository.)
+
+✔ UT-06a a Google-style API key in an answer -> [hidden] (1.611506ms)
+✔ UT-06b a JSON Web Token (Supabase key or session) -> [hidden] (0.430724ms)
+✔ UT-06c a member's email address and a Bangladeshi phone number -> [hidden] (0.117384ms)
+✔ UT-06d the database address (project.supabase.co) and 'service role' -> [hidden] (0.128598ms)
+✔ UT-06e the public contact address stays visible (0.101936ms)
+✔ UT-06f normal help text is not changed (0.063953ms)
+✔ UT-07a a question with a written-out password -> blocked (0.274225ms)
+✔ UT-07b a question with a key or token -> blocked (0.073186ms)
+✔ UT-07c an ordinary question about passwords -> allowed (0.201283ms)
+✔ UT-08a anything that is not a list -> no history (1.961372ms)
+✔ UT-08b BVA 5 turns sent -> only the last 3 kept (0.360486ms)
+✔ UT-08c BVA question of 300 characters kept; 301 cut to 300 (0.636951ms)
+✔ UT-08d EP wrong shapes are dropped; secrets inside history are hidden (0.092803ms)
+✔ UT-08e follow-up questions are recognised (English and Banglish) (0.410065ms)
+✔ UT-09a normalise: lower case, punctuation removed, Bangla letters kept (3.110914ms)
+✔ UT-09b 'federated lea' -> the typed word is finished first ('federated learning') (0.549186ms)
+✔ UT-09c the most common continuation comes next ('federated learning for healthcare') (0.233417ms)
+✔ UT-09d no suggestion ends with a joining word or runs into a subtitle (0.219065ms)
+✔ UT-09e BVA 1 typed letter -> no suggestions; 2 letters -> suggestions (0.895782ms)
+✔ UT-09f never more than 8 suggestions (16.347864ms)
+✔ UT-09g the typed text must start a word ('learn' does not match 'unlearning') (0.282136ms)
+✔ UT-10a tabs in order: All first, then Journal, Conference, Book ... Others last (0.209769ms)
+✔ UT-10b EP a known tab name is kept; an unknown or missing one falls back to All (0.314911ms)
+✔ UT-10c each tab sends the right filter (0.357007ms)
+✔ UT-11a article in a journal -> 'Journal article'; elsewhere -> 'Article' (0.158467ms)
+✔ UT-11b anything published at a conference -> 'Conference paper' (0.051776ms)
+✔ UT-11c other kinds and unknown kinds get readable names (0.116896ms)
+✔ UT-17a EP no profile -> 0% and 10 items missing (0.623454ms)
+✔ UT-17b student with every field (12 of 12) -> 100% (0.141796ms)
+✔ UT-17c student without batch and session (10 of 12) -> 83%, both named as missing (0.432959ms)
+✔ UT-17d alumni are also asked for graduation year, position and institution (10 of 13 -> 77%) (0.095407ms)
+✔ UT-17e EP a field with only spaces counts as empty (0.125911ms)
+✔ UT-12a EP http and https links are accepted (0.966258ms)
+✔ UT-12b EP javascript:, ftp: and text are rejected (no unsafe links) (0.09616ms)
+✔ UT-12c BVA link of 1000 characters accepted; 1001 rejected (0.092398ms)
+✔ UT-13a EP the same DOI written three ways is read the same (0.203009ms)
+✔ UT-13b BVA registrant code of 3 digits rejected, 4 accepted, 9 accepted, 10 rejected (0.115749ms)
+✔ UT-13c BVA DOI of 200 characters accepted; 201 rejected (0.07038ms)
+✔ UT-13d path 1: nothing typed -> no DOI, no link (0.812624ms)
+✔ UT-13e path 2: a DOI -> kept as DOI with its doi.org link (0.128175ms)
+✔ UT-13f path 3: a web link -> kept as link (0.187414ms)
+✔ UT-13g path 4: neither -> 'invalid' (the form shows an error) (0.204614ms)
+✔ UT-13h a seed paper opens its link, else its DOI, else nothing (0.103617ms)
+✔ UT-14a EP failed experiment -> Negative Results post, 'What did not work: ...' (0.140196ms)
+✔ UT-14b EP partly worked -> Negative Results; worked -> Research Note (0.061444ms)
+✔ UT-14c the draft lists method, data, setup, result, reason and link, one per line (0.064828ms)
+✔ UT-14d an entry with only a title still makes a post ('What we tried: ...') (0.082975ms)
+✔ UT-14e an unsafe link is left out of the post (0.054804ms)
+✔ UT-14f BVA a 250-character title is cut to 200; topics become keywords (0.052029ms)
+✔ UT-15a saved draft is read back by the same member (0.20078ms)
+✔ UT-15b another member on the same browser gets nothing (privacy) (0.055362ms)
+✔ UT-15c a tampered draft is ignored; after clearing there is no draft (0.061509ms)
+✔ UT-15d storage switched off -> save reports false, nothing breaks (0.050263ms)
+✔ UT-16a database not updated yet -> clear message instead of an empty Runbook (0.06442ms)
+✔ UT-16b labels: outcome, reason heading and target (0.070866ms)
+✔ UT-01a BVA length 7 (Abcdef1) -> rejected (1.213315ms)
+✔ UT-01b BVA length 8 (Abcdef12) -> accepted (0.234547ms)
+✔ UT-01c BVA length 9 (Abcdef123) -> accepted (0.120509ms)
+✔ UT-01d EP empty password -> rejected (0.090939ms)
+✔ UT-01e EP no uppercase -> rejected (0.084637ms)
+✔ UT-01f EP no lowercase -> rejected (0.069992ms)
+✔ UT-01g EP no number -> rejected (0.063337ms)
+✔ UT-02a path 1: empty value -> null (0.139867ms)
+✔ UT-02b path 2: no leading slash (feed) -> null (0.283164ms)
+✔ UT-02c path 3: leaves the site (//evil.example, /<tab>/evil.example, /\evil.example) -> null (0.30769ms)
+✔ UT-02d path 4: /.//evil.example normalises to //evil.example -> null (1.623959ms)
+✔ UT-02e path 5: on-site address keeps path, query and #part (0.174439ms)
+✔ UT-02f path 6 (second check fails without //) is infeasible: 200,000 random inputs never reach it (780.851024ms)
+✔ UT-03a BVA 59 characters -> kept (59) (0.213418ms)
+✔ UT-03b BVA 60 characters -> kept (60) (0.072891ms)
+✔ UT-03c BVA 61 characters -> cut to 60 (0.033629ms)
+✔ UT-03d EP query-breaking characters , ( ) " ' \ % _ * : ; become spaces (0.038747ms)
+✔ UT-03e EP name, email and department characters stay (0.030902ms)
+✖ UT-03f no trailing space after the 60-character cut (0.800139ms)
+✔ UT-04a BVA image exactly 5 MB -> allowed (0.123294ms)
+✔ UT-04b BVA image 5 MB + 1 byte -> rejected (0.198663ms)
+✔ UT-04c BVA empty file (0 bytes) -> rejected; 1 byte -> allowed (0.085628ms)
+✔ UT-04d BVA post file 50 MB -> allowed; 50 MB + 1 byte -> rejected (0.057754ms)
+✔ UT-04e BVA chat file 25 MB -> allowed; 25 MB + 1 byte -> rejected (0.065764ms)
+✔ UT-04f EP a PDF as a profile picture -> rejected (0.047039ms)
+✔ UT-04g EP an HTML file is stored as a download (cannot run in the browser) (0.836146ms)
+✔ UT-04h EP a PDF keeps its type; chat audio alias audio/x-m4a becomes audio/mp4 (0.183857ms)
+✔ UT-05a BVA search: 20th request allowed, 21st blocked (0.370802ms)
+✔ UT-05b BVA AI assistant: 15th question allowed, 16th blocked (0.497009ms)
+✔ UT-05c EP one member's limit does not block another member (0.086806ms)
+ℹ tests 85
+ℹ suites 0
+ℹ pass 84
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1351.677573
+
+✖ failing tests:
+
+test at testing/unit/security.test.mjs:116:1
+✖ UT-03f no trailing space after the 60-character cut (0.800139ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (testing/unit/security.test.mjs:117:10)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

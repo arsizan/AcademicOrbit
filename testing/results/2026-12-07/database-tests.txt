@@ -1,0 +1,96 @@
+# AcademicOrbit database tests (integration) — run on 7 Dec 2026
+# Command: npm run test:db   (PGlite = the PostgreSQL engine, with the project's migrations and security rules)
+
+
+=== message-actions.test.mjs
+EDIT: own message, first 5 minutes, not empty; direct updates refused
+PIN: members pin and unpin; outsiders cannot
+DELETE FOR ME: only for the person who chose it; the chat list follows
+DELETE FOR EVERYONE: own messages only; text and attachment removed
+RERUN: second run keeps everything as it is
+
+ALL MESSAGE ACTION CHECKS PASSED: 21
+
+=== phase3.test.mjs
+MIGRATIONS: applied, phase 3 re-run OK
+POST TEXT: content column closed, readable_post_texts follows public/own/approved, writes and policies unaffected
+PAPER ACCESS: requests start pending, only the owner changes status, nobody re-points them
+METRICS: browser writes ignored, sync fetches from OpenAlex, redirects only inside OpenAlex, rate limited (failed attempts too, no row)
+SEARCH: researcher search, directory and suggestions match the old browser results
+SEARCH: posts follow privacy, hidden posts and readable text
+RECOMMEND: scores, keywords and ranking match the old browser code
+ALL 77 PHASE 3 ASSERTIONS PASSED
+
+=== phase4-legacy.test.mjs
+MIGRATIONS: Phase 4 and the after-deploy file run (twice) over older rows
+MESSAGES: older empty messages can still be marked as read
+NOTIFICATIONS: outside links removed, the link rule is now checked for all rows
+MEETINGS: guessable rooms replaced once
+CHATS: no chat stays on top with a time in the future
+POST FILES: a post that names someone else's paper opens nothing and deletes nothing of theirs
+DELETE ACCOUNT: works with older rows that pointed at the account
+
+ALL PHASE 4 LEGACY CHECKS PASSED: 29
+
+=== phase4.test.mjs
+MIGRATIONS: applied, Phase 4 re-run OK
+GRANTS: anon has none of the new functions; internal helpers and tables are closed
+ADMINS: only rows in public.admins pass; adding one is audited
+POST FILES: a post lists only files from its author's own folder for that post
+MODERATION: reports start pending and stay visible-only; queue, dismiss, remove (+files, notice, audit)
+WORKSPACES: create/share/add/remove are single calls; a failed step undoes the others
+DIRECT CHATS: one chat per pair, both members, connected people only
+REQUESTS: answer + chat/connection + notice happen together; answered once; failures roll back
+RESTRICTED PAPERS: author and approved readers only; a post cannot point at someone else's paper
+CREATE_POST: post + co-authors + files in one call; paths, buckets, links and uploads are checked
+MESSAGES: server time, chat bumped by the database, attachments checked end to end, mute flag
+JITSI: room names are random and made by the database
+ORCID: only the database verifies (secret in Vault), one account per iD, changes reset it, sync follows it
+EXPORT: own data only, files listed, rate limited, audited
+DELETE ACCOUNT: files first (listed + deletable), then everything in one call; co-author names kept
+
+ALL PHASE 4 CHECKS PASSED: 214
+
+=== phase5.test.mjs
+ROW RULES: every rule unchanged except reading the user once; post-file rules split by action; a rule that differs stops everything
+INDEXES: every foreign key in public has an index
+POST FILES: authors add, change and remove their own; others read public posts only
+SEARCH: finds what the old search found, plus any word order, words across title and text, word endings and name typos; privacy kept; long input and long posts safe; indexes used
+CONSENT: stored at sign-up with the age confirmation, accepted later by older accounts, private, exported, deleted with the account
+ERROR LOG: no query strings, ids, emails or tokens; grouped and counted; capped for floods; 30 days; admins only; fixes audited
+GRANTS: new tables closed (consents readable by their owner only), new functions signed-in only except report_error
+
+ALL PHASE 5 CHECKS PASSED: 150
+
+=== public-pages.test.mjs
+WHO: only members who accepted the new Terms, kept the page on, have a name and are not banned
+PROFILE: name, department, bio, links and public posts; no email, no private post, no hidden text
+POSTS: public in full, abstract-only without the text, private never; files and comments only counted
+SWITCH: off hides everything at once; only the member can change it; accepting the new Terms makes an older account public
+GRANTS: visitors get the three functions only; the tables and the helper stay closed
+POST TYPES: new kinds are stored; long or strange names are refused
+RERUN: second run keeps everything as it is
+
+ALL PUBLIC PAGE CHECKS PASSED: 43
+
+=== rename.test.mjs
+MIGRATION: applied over rows with the old name
+ROWS: meeting room, deleted-author name and default request text renamed; members' own words kept
+FUNCTIONS: new rooms, age message, export format, deletion and ORCID texts use the new name
+GRANTS: unchanged (signed-in members only; the room trigger function is not callable)
+RERUN: second run keeps everything as it is
+ORDER: before Phase 5 the file refuses to run and leaves the database as it was
+
+ALL RENAME CHECKS PASSED: 31
+
+=== runbook.test.mjs
+BRIEF: any member writes it, outsiders and visitors cannot, limits and targets checked, empty clears
+SEED PAPERS: members add and see them, once per paper, outsiders cannot; only the note changes; adder or owner removes
+EXPERIMENTS: members log and see them, outsiders and visitors cannot; author edits; author or owner deletes; own posts only
+EXPORT: your seed papers and experiments are in your download; the brief comes with the workspaces you own
+ACCOUNT DELETION: the papers and experiments stay in the workspace without the name
+RERUN AND CLEAN-UP: a second run keeps everything; a deleted workspace takes its runbook with it
+
+ALL RUNBOOK CHECKS PASSED: 64
+
+All 8 database test files passed.

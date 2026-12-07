@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="UT-06a a Google-style API key in an answer -> [hidden]" time="0.001244" classname="test"/>
+	<testcase name="UT-06b a JSON Web Token (Supabase key or session) -> [hidden]" time="0.000310" classname="test"/>
+	<testcase name="UT-06c a member's email address and a Bangladeshi phone number -> [hidden]" time="0.000093" classname="test"/>
+	<testcase name="UT-06d the database address (project.supabase.co) and 'service role' -> [hidden]" time="0.000127" classname="test"/>
+	<testcase name="UT-06e the public contact address stays visible" time="0.000100" classname="test"/>
+	<testcase name="UT-06f normal help text is not changed" time="0.000066" classname="test"/>
+	<testcase name="UT-07a a question with a written-out password -> blocked" time="0.000255" classname="test"/>
+	<testcase name="UT-07b a question with a key or token -> blocked" time="0.000071" classname="test"/>
+	<testcase name="UT-07c an ordinary question about passwords -> allowed" time="0.000176" classname="test"/>
+	<testcase name="UT-08a anything that is not a list -> no history" time="0.001503" classname="test"/>
+	<testcase name="UT-08b BVA 5 turns sent -> only the last 3 kept" time="0.000301" classname="test"/>
+	<testcase name="UT-08c BVA question of 300 characters kept; 301 cut to 300" time="0.000626" classname="test"/>
+	<testcase name="UT-08d EP wrong shapes are dropped; secrets inside history are hidden" time="0.000088" classname="test"/>
+	<testcase name="UT-08e follow-up questions are recognised (English and Banglish)" time="0.000379" classname="test"/>
+	<testcase name="UT-09a normalise: lower case, punctuation removed, Bangla letters kept" time="0.001983" classname="test"/>
+	<testcase name="UT-09b 'federated lea' -> the typed word is finished first ('federated learning')" time="0.000368" classname="test"/>
+	<testcase name="UT-09c the most common continuation comes next ('federated learning for healthcare')" time="0.000162" classname="test"/>
+	<testcase name="UT-09d no suggestion ends with a joining word or runs into a subtitle" time="0.000220" classname="test"/>
+	<testcase name="UT-09e BVA 1 typed letter -> no suggestions; 2 letters -> suggestions" time="0.000536" classname="test"/>
+	<testcase name="UT-09f never more than 8 suggestions" time="0.006806" classname="test"/>
+	<testcase name="UT-09g the typed text must start a word ('learn' does not match 'unlearning')" time="0.000160" classname="test"/>
+	<testcase name="UT-10a tabs in order: All first, then Journal, Conference, Book ... Others last" time="0.000139" classname="test"/>
+	<testcase name="UT-10b EP a known tab name is kept; an unknown or missing one falls back to All" time="0.000278" classname="test"/>
+	<testcase name="UT-10c each tab sends the right filter" time="0.000287" classname="test"/>
+	<testcase name="UT-11a article in a journal -> 'Journal article'; elsewhere -> 'Article'" time="0.000108" classname="test"/>
+	<testcase name="UT-11b anything published at a conference -> 'Conference paper'" time="0.000039" classname="test"/>
+	<testcase name="UT-11c other kinds and unknown kinds get readable names" time="0.000078" classname="test"/>
+	<testcase name="UT-17a EP no profile -> 0% and 10 items missing" time="0.000848" classname="test"/>
+	<testcase name="UT-17b student with every field (12 of 12) -> 100%" time="0.000136" classname="test"/>
+	<testcase name="UT-17c student without batch and session (10 of 12) -> 83%, both named as missing" time="0.000665" classname="test"/>
+	<testcase name="UT-17d alumni are also asked for graduation year, position and institution (10 of 13 -> 77%)" time="0.000163" classname="test"/>
+	<testcase name="UT-17e EP a field with only spaces counts as empty" time="0.000316" classname="test"/>
+	<testcase name="UT-12a EP http and https links are accepted" time="0.001219" classname="test"/>
+	<testcase name="UT-12b EP javascript:, ftp: and text are rejected (no unsafe links)" time="0.000197" classname="test"/>
+	<testcase name="UT-12c BVA link of 1000 characters accepted; 1001 rejected" time="0.000121" classname="test"/>
+	<testcase name="UT-13a EP the same DOI written three ways is read the same" time="0.000248" classname="test"/>
+	<testcase name="UT-13b BVA registrant code of 3 digits rejected, 4 accepted, 9 accepted, 10 rejected" time="0.000164" classname="test"/>
+	<testcase name="UT-13c BVA DOI of 200 characters accepted; 201 rejected" time="0.000104" classname="test"/>
+	<testcase name="UT-13d path 1: nothing typed -> no DOI, no link" time="0.000551" classname="test"/>
+	<testcase name="UT-13e path 2: a DOI -> kept as DOI with its doi.org link" time="0.000135" classname="test"/>
+	<testcase name="UT-13f path 3: a web link -> kept as link" time="0.000241" classname="test"/>
+	<testcase name="UT-13g path 4: neither -> 'invalid' (the form shows an error)" time="0.000230" classname="test"/>
+	<testcase name="UT-13h a seed paper opens its link, else its DOI, else nothing" time="0.000108" classname="test"/>
+	<testcase name="UT-14a EP failed experiment -> Negative Results post, 'What did not work: ...'" time="0.000134" classname="test"/>
+	<testcase name="UT-14b EP partly worked -> Negative Results; worked -> Research Note" time="0.000062" classname="test"/>
+	<testcase name="UT-14c the draft lists method, data, setup, result, reason and link, one per line" time="0.000058" classname="test"/>
+	<testcase name="UT-14d an entry with only a title still makes a post ('What we tried: ...')" time="0.000041" classname="test"/>
+	<testcase name="UT-14e an unsafe link is left out of the post" time="0.000040" classname="test"/>
+	<testcase name="UT-14f BVA a 250-character title is cut to 200; topics become keywords" time="0.000037" classname="test"/>
+	<testcase name="UT-15a saved draft is read back by the same member" time="0.000166" classname="test"/>
+	<testcase name="UT-15b another member on the same browser gets nothing (privacy)" time="0.000050" classname="test"/>
+	<testcase name="UT-15c a tampered draft is ignored; after clearing there is no draft" time="0.000056" classname="test"/>
+	<testcase name="UT-15d storage switched off -> save reports false, nothing breaks" time="0.000094" classname="test"/>
+	<testcase name="UT-16a database not updated yet -> clear message instead of an empty Runbook" time="0.000069" classname="test"/>
+	<testcase name="UT-16b labels: outcome, reason heading and target" time="0.000093" classname="test"/>
+	<testcase name="UT-01a BVA length 7 (Abcdef1) -> rejected" time="0.000805" classname="test"/>
+	<testcase name="UT-01b BVA length 8 (Abcdef12) -> accepted" time="0.000142" classname="test"/>
+	<testcase name="UT-01c BVA length 9 (Abcdef123) -> accepted" time="0.000085" classname="test"/>
+	<testcase name="UT-01d EP empty password -> rejected" time="0.000065" classname="test"/>
+	<testcase name="UT-01e EP no uppercase -> rejected" time="0.000061" classname="test"/>
+	<testcase name="UT-01f EP no lowercase -> rejected" time="0.000064" classname="test"/>
+	<testcase name="UT-01g EP no number -> rejected" time="0.000050" classname="test"/>
+	<testcase name="UT-02a path 1: empty value -> null" time="0.000155" classname="test"/>
+	<testcase name="UT-02b path 2: no leading slash (feed) -> null" time="0.000205" classname="test"/>
+	<testcase name="UT-02c path 3: leaves the site (//evil.example, /&lt;tab>/evil.example, /\evil.example) -> null" time="0.000367" classname="test"/>
+	<testcase name="UT-02d path 4: /.//evil.example normalises to //evil.example -> null" time="0.000131" classname="test"/>
+	<testcase name="UT-02e path 5: on-site address keeps path, query and #part" time="0.001009" classname="test"/>
+	<testcase name="UT-02f path 6 (second check fails without //) is infeasible: 200,000 random inputs never reach it" time="0.996170" classname="test"/>
+	<testcase name="UT-03a BVA 59 characters -> kept (59)" time="0.000220" classname="test"/>
+	<testcase name="UT-03b BVA 60 characters -> kept (60)" time="0.000072" classname="test"/>
+	<testcase name="UT-03c BVA 61 characters -> cut to 60" time="0.000033" classname="test"/>
+	<testcase name="UT-03d EP query-breaking characters , ( ) &amp;quot; ' \ % _ * : ; become spaces" time="0.000038" classname="test"/>
+	<testcase name="UT-03e EP name, email and department characters stay" time="0.000030" classname="test"/>
+	<testcase name="UT-03f no trailing space after the 60-character cut" time="0.000717" classname="test" failure="Expected values to be strictly equal:true !== false">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:true !== false">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
+
+true !== false
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.&lt;anonymous> (testing/unit/security.test.mjs:117:10)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+      at Test.postRun (node:internal/test_runner/test:1173:19)
+      at Test.run (node:internal/test_runner/test:1101:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="UT-04a BVA image exactly 5 MB -> allowed" time="0.000132" classname="test"/>
+	<testcase name="UT-04b BVA image 5 MB + 1 byte -> rejected" time="0.000143" classname="test"/>
+	<testcase name="UT-04c BVA empty file (0 bytes) -> rejected; 1 byte -> allowed" time="0.000060" classname="test"/>
+	<testcase name="UT-04d BVA post file 50 MB -> allowed; 50 MB + 1 byte -> rejected" time="0.000060" classname="test"/>
+	<testcase name="UT-04e BVA chat file 25 MB -> allowed; 25 MB + 1 byte -> rejected" time="0.000062" classname="test"/>
+	<testcase name="UT-04f EP a PDF as a profile picture -> rejected" time="0.000107" classname="test"/>
+	<testcase name="UT-04g EP an HTML file is stored as a download (cannot run in the browser)" time="0.000603" classname="test"/>
+	<testcase name="UT-04h EP a PDF keeps its type; chat audio alias audio/x-m4a becomes audio/mp4" time="0.000165" classname="test"/>
+	<testcase name="UT-05a BVA search: 20th request allowed, 21st blocked" time="0.000434" classname="test"/>
+	<testcase name="UT-05b BVA AI assistant: 15th question allowed, 16th blocked" time="0.000089" classname="test"/>
+	<testcase name="UT-05c EP one member's limit does not block another member" time="0.000069" classname="test"/>
+	<!-- tests 85 -->
+	<!-- suites 0 -->
+	<!-- pass 84 -->
+	<!-- fail 1 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 1490.034982 -->
+</testsuites>

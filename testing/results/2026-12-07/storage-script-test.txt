@@ -1,0 +1,4 @@
+# Storage backup script test — run on 7 Dec 2026
+# Command: npm run test:scripts
+
+STORAGE BACKUP: all buckets and folders copied, unsafe names refused, failures reported, manifest checked (20)

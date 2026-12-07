@@ -1,0 +1,25 @@
+# Code coverage of the tested modules — 7 Dec 2026
+# Command: node --test --experimental-test-coverage --test-coverage-include="lib/**" "testing/unit/*.test.mjs"
+# Uncovered lines are mostly the network calls (OpenAlex, Supabase sign-in check); the browser tests cover those paths.
+
+ℹ start of coverage report
+ℹ -------------------------------------------------------------------------------
+ℹ file                   | line % | branch % | funcs % | uncovered lines
+ℹ -------------------------------------------------------------------------------
+ℹ lib                    |        |          |         | 
+ℹ  ai                    |        |          |         | 
+ℹ   safety.ts            |  98.95 |    96.55 |   91.67 | 95-96
+ℹ  passwordPolicy.ts     | 100.00 |   100.00 |  100.00 | 
+ℹ  profileCompletion.ts  | 100.00 |   100.00 |  100.00 | 
+ℹ  runbook.ts            |  98.50 |    91.36 |  100.00 | 254-255 262-263
+ℹ  safePath.ts           |  93.33 |    90.91 |  100.00 | 16-17
+ℹ  scholar               |        |          |         | 
+ℹ   categories.ts        |  92.16 |    71.88 |  100.00 | 62 64 66 68 83 87 89 93
+ℹ   suggest.ts           |  62.50 |   100.00 |   71.43 | 84-108 116-144
+ℹ  searchTerm.ts         | 100.00 |   100.00 |  100.00 | 
+ℹ  serverAuth.ts         |  71.90 |    77.78 |   40.00 | 19-39 51-59 111-114
+ℹ  uploadRules.ts        | 100.00 |    82.61 |  100.00 | 
+ℹ -------------------------------------------------------------------------------
+ℹ all files              |  90.32 |    89.79 |   89.47 | 
+ℹ -------------------------------------------------------------------------------
+ℹ end of coverage report
