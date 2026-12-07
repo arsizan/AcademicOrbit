@@ -75,6 +75,10 @@ const hits = new Map<string, number[]>();
 const LIMITS: Record<string, number> = {
   search: 20,
   assistant: 15,
+  // 7 Dec 2026: Discover's tabs (journal articles, conference papers, ...)
+  // and the suggestions while typing have budgets of their own.
+  category: 60,
+  suggest: 600,
 };
 
 export function checkRateLimit(

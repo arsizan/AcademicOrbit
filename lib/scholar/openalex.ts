@@ -9,6 +9,8 @@
  */
 
 import type { JournalMetrics, Paper, PaperAuthor } from "./types";
+// 7 Dec 2026: the Discover tabs (journal articles, conference papers, ...)
+import { categoryFilters, type DiscoverCategory } from "./categories";
 
 const BASE = "https://api.openalex.org";
 const MAILTO = process.env.OPENALEX_MAILTO || "";
@@ -201,6 +203,8 @@ export function rebuildAbstract(
 type OpenAlexSourceRef = {
   id?: string;
   display_name?: string;
+  /** 7 Dec 2026: journal, conference, repository, ebook platform, ... */
+  type?: string | null;
   issn_l?: string | null;
   host_organization_name?: string | null;
   is_oa?: boolean;
@@ -270,6 +274,7 @@ function normaliseWork(work: OpenAlexWork): Paper {
     year: typeof work.publication_year === "number" ? work.publication_year : null,
     publicationDate: work.publication_date || null,
     type: work.type || null,
+    venueType: source.type || null, // 7 Dec 2026
     authors: normaliseAuthors(work),
     journal: source.display_name
       ? {
@@ -308,13 +313,15 @@ export type OpenAlexSearchOptions = {
   /** Inclusive lower bound on publication year. */
   fromYear?: number;
   openAccessOnly?: boolean;
+  /** 7 Dec 2026: one Discover tab (journal articles, conference papers, ...). */
+  category?: DiscoverCategory;
 };
 
 export async function searchWorks(
   query: string,
   options: OpenAlexSearchOptions = {},
 ): Promise<{ papers: Paper[]; totalFound: number }> {
-  const { perPage = 40, fromYear, openAccessOnly } = options;
+  const { perPage = 40, fromYear, openAccessOnly, category = "all" } = options;
 
   const primary = toOpenAlexQuery(query);
   if (!primary) return { papers: [], totalFound: 0 };
@@ -333,7 +340,9 @@ export async function searchWorks(
     url.searchParams.set("per-page", String(Math.min(perPage, 200)));
     url.searchParams.set("sort", "relevance_score:desc");
 
-    const filters: string[] = ["has_abstract:true"];
+    // 7 Dec 2026: the tab's filters (lib/scholar/categories.ts); "All" keeps
+    // the has-an-abstract filter it always had.
+    const filters: string[] = categoryFilters(category);
     if (fromYear) filters.push(`from_publication_date:${fromYear}-01-01`);
     if (openAccessOnly) filters.push("is_oa:true");
     url.searchParams.set("filter", filters.join(","));

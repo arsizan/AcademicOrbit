@@ -6,6 +6,9 @@
  * provider changes a field name, only the adapter file changes.
  */
 
+// 7 Dec 2026: the Discover tabs
+import type { DiscoverCategory } from "./categories";
+
 export type PaperAuthor = {
   name: string;
   /** OpenAlex author id, when known — lets us link to their other work later. */
@@ -44,6 +47,12 @@ export type Paper = {
   year: number | null;
   publicationDate: string | null;
   type: string | null;
+  /**
+   * 7 Dec 2026: the kind of place it was published in (OpenAlex source type:
+   * "journal", "conference", "repository", ...), for the result's label and
+   * the tabs (lib/scholar/categories.ts).
+   */
+  venueType: string | null;
   authors: PaperAuthor[];
   journal: JournalMetrics | null;
   citationCount: number;
@@ -58,6 +67,8 @@ export type Paper = {
 
 export type SearchResult = {
   query: string;
+  /** 7 Dec 2026: the tab the results are for ("all" when not given). */
+  category?: DiscoverCategory;
   totalFound: number;
   papers: Paper[];
   /** Which enrichment steps succeeded, so the UI can degrade honestly. */

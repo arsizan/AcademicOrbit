@@ -10,6 +10,8 @@
 import { fetchJournalMetrics, searchWorks } from "./openalex";
 import { enrichWithSemanticScholar } from "./semanticScholar";
 import type { Paper, SearchResult } from "./types";
+// 7 Dec 2026: the Discover tabs
+import type { DiscoverCategory } from "./categories";
 
 export type { Paper, SearchResult } from "./types";
 
@@ -17,6 +19,8 @@ export type SearchOptions = {
   perPage?: number;
   fromYear?: number;
   openAccessOnly?: boolean;
+  /** 7 Dec 2026: one Discover tab; "all" when not given. */
+  category?: DiscoverCategory;
 };
 
 /**
@@ -110,15 +114,18 @@ export async function searchPapers(
   }
 
   // 1. Retrieve. If this fails there is nothing to show, so it is the only throw.
+  const category = options.category ?? "all"; // 7 Dec 2026
   const { papers: found, totalFound } = await searchWorks(trimmed, {
     perPage: options.perPage ?? 40,
     fromYear: options.fromYear,
     openAccessOnly: options.openAccessOnly,
+    category,
   });
 
   if (found.length === 0) {
     return {
       query: trimmed,
+      category, // 7 Dec 2026
       totalFound,
       papers: [],
       diagnostics: {
@@ -181,6 +188,7 @@ export async function searchPapers(
 
   return {
     query: trimmed,
+    category, // 7 Dec 2026
     totalFound,
     papers: scorePapers(papers),
     diagnostics: {

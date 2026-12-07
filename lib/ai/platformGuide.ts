@@ -118,6 +118,7 @@ export function pageKey(raw: unknown): string {
 
 // ─── The guide ─────────────────────────────────────────────────────────────
 
+// 7 Dec 2026: Discover's suggestions and result tabs added below.
 // 3 Dec 2026: updated below: the screen layout and the Menu, the Feed's pop-up
 // editor and reminder, the profile's tabs, Settings, preview pictures, reading
 // posts (Show more, #tags, co-authors), editing the profile and the account.
@@ -164,6 +165,10 @@ export function platformGuide(): string {
 - Discover (/discover): searches about 250 million published papers (OpenAlex and
   Semantic Scholar). Each result shows citations, a journal "impact" figure, whether it
   is Open (free) or Paywalled, and a **Read PDF** button when a free PDF exists.
+  While you type, suggestions appear under the box (your recent searches first, with a
+  clock); arrow keys and Enter, or a click, search one. After a search, tabs under the box
+  show one kind of work: All, Journal articles, Conference papers, Books, Preprints,
+  Reviews, Theses, Datasets, Others. Each result is labelled with its kind.
 - Search (/search): searches AcademicOrbit itself: members (by name, department, skill,
   interest, alumni role) and posts or papers. Shows your recent searches and "Smart
   Suggestions" based on your profile.

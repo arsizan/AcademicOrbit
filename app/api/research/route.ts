@@ -8,6 +8,8 @@
  */
 
 import { searchPapers } from "@/lib/scholar";
+// 7 Dec 2026: the Discover tabs (?type=journal, conference, ...)
+import { parseCategory } from "@/lib/scholar/categories";
 import { checkRateLimit, getUserFromRequest } from "@/lib/serverAuth";
 
 export const runtime = "nodejs";
@@ -37,13 +39,21 @@ export async function GET(request: Request) {
     return json({ error: "Sign in to search the literature." }, 401);
   }
 
-  const limit = checkRateLimit(user.id);
+  // 7 Dec 2026: a tab other than "All" has its own hourly budget, so looking
+  // through the tabs of one search does not use up the searches.
+  const category = parseCategory(url.searchParams.get("type"));
+  const limit = checkRateLimit(user.id, category === "all" ? "search" : "category");
   if (!limit.allowed) {
     return json(
       {
-        error: `You have used all 20 searches for this hour. Try again in ${Math.ceil(
-          limit.resetsInSeconds / 60,
-        )} minutes.`,
+        error:
+          category === "all"
+            ? `You have used all 20 searches for this hour. Try again in ${Math.ceil(
+                limit.resetsInSeconds / 60,
+              )} minutes.`
+            : `You have opened the result tabs 60 times this hour. Try again in ${Math.ceil(
+                limit.resetsInSeconds / 60,
+              )} minutes, or use All.`,
       },
       429,
       { "Retry-After": String(limit.resetsInSeconds) },
@@ -58,6 +68,7 @@ export async function GET(request: Request) {
       perPage: 40,
       fromYear: Number.isFinite(fromYear) ? fromYear : undefined,
       openAccessOnly: url.searchParams.get("oa") === "1",
+      category, // 7 Dec 2026
     });
 
     return json(result, 200, {
