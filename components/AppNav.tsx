@@ -1,14 +1,15 @@
 "use client";
 
-// 10 Nov 2026: Menu button (useRef, ReactNode)
-// 3 Dec 2026: useSyncExternalStore (is the screen wide enough for side columns)
+// Top bar of every page behind the login: logo, search box, page links with red counts (Requests,
+// Messages), the Menu (all pages, and the page's own side menu on small screens), the notification bell
+// and the account menu. On phones the page links are a bar at the bottom. Also shows TermsGate.
+
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import NotificationBell from "@/components/NotificationBell";
-// 16 Nov 2026: new design (the logo is an SVG now; the name has its own piece)
 import BrandLogo, { BrandName } from "@/components/BrandLogo";
 import TermsGate from "@/components/TermsGate";
 import {
@@ -18,17 +19,14 @@ import {
   UserPlus,
   MessageSquare,
   User,
-  // 10 Nov 2026: Menu button
   Grip,
   X,
-  // 16 Nov 2026: new design (tab icons and the account menu)
   Compass,
   Orbit,
   ChevronDown,
   LogOut,
   FolderKanban,
   GraduationCap,
-  // 3 Dec 2026: Settings, and the shortcuts in the Menu
   Settings,
   Bell,
   ShieldCheck,
@@ -36,6 +34,7 @@ import {
 } from "lucide-react";
 import { logDev } from "@/lib/log";
 
+/** Which page is open (its link is highlighted). */
 type ActivePage =
   | "feed"
   | "discover"
@@ -49,48 +48,44 @@ type ActivePage =
   | "workspace"
   | "search"
   | "admin"
-  // 3 Dec 2026
   | "settings";
 
+/**
+ * activePage = the open page; menu = the page's own side menu (Feed), shown in the Menu on small
+ * screens; hideBottomNav = hide the phone bar.
+ */
 type AppNavProps = {
   activePage: ActivePage;
-  // 10 Nov 2026: what the page shows behind the Menu button (like Facebook's)
-  // on screens narrower than 1024 px, where its side columns are hidden; the
-  // feed passes its shortcuts, trending topics and stats.
-  // 3 Dec 2026: the Menu button is on every page at every width now, with
-  // shortcuts to all pages; this is added above them below 1024 px.
   menu?: ReactNode;
-  // 10 Nov 2026: no bottom bar on narrow screens (Messages while a chat is
-  // open, so the bar does not cover the message box)
   hideBottomNav?: boolean;
 };
 
-// 3 Dec 2026: whether the screen is wide enough for a page's side columns
-// (then the Menu leaves them out: they are on the page already).
+/** Wide screen (1024 px or more): the page's side columns are visible, so the Menu leaves them out. */
 const WIDE_QUERY = "(min-width: 1024px)";
+/** Lets React know when the screen width crosses 1024 px. */
 function subscribeToWidth(onChange: () => void) {
   const query = window.matchMedia(WIDE_QUERY);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
+/** True on a wide screen. */
 const isWideNow = () => window.matchMedia(WIDE_QUERY).matches;
+/** The server cannot know the width: assume a small screen. */
 const isWideOnServer = () => false;
 
+/** The top bar. Used by every signed-in page (activePage tells which link to highlight). */
 export default function AppNav({ activePage, menu, hideBottomNav = false }: AppNavProps) {
   const router = useRouter();
-  // 10 Nov 2026: Menu button
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuLayerRef = useRef<HTMLDivElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
-  // 3 Dec 2026
   const isWide = useSyncExternalStore(subscribeToWidth, isWideNow, isWideOnServer);
   const pageMenu = menu && !isWide ? menu : null;
 
   const [userId, setUserId] = useState("");
   const [profilePicUrl, setProfilePicUrl] = useState<string | null>(null);
   const [userInitials, setUserInitials] = useState("U");
-  // 16 Nov 2026: the account menu (photo at the right of the bar)
   const [userName, setUserName] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
@@ -99,6 +94,10 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [searchText, setSearchText] = useState("");
 
+  /**
+   * Red counts: pending requests sent to me (research_requests, profile_requests, paper_access_requests)
+   * and unread messages (my_conversation_summaries, muted chats not counted). currentUserId = me.
+   */
   const loadCounts = useCallback(async (currentUserId: string) => {
     if (!currentUserId) {
       setPendingRequestCount(0);
@@ -141,9 +140,6 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
         (paperAccessResult.count || 0),
     );
 
-    // Unread message count: the same numbers the Messages page shows, from
-    // one database function (audit RG-18, RG-19). It covers every chat I am
-    // in, group chats included, and uses my own last-read time.
     const { data: summaries, error: unreadError } = await supabase.rpc(
       "my_conversation_summaries",
     );
@@ -154,7 +150,6 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
       return;
     }
 
-    // Chats I muted do not count.
     const unreadCount = (
       (summaries || []) as { unread_count: number | string | null; muted?: boolean | null }[]
     ).reduce((total, row) => total + (row.muted ? 0 : Number(row.unread_count) || 0), 0);
@@ -162,7 +157,7 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
     setUnreadMessageCount(unreadCount);
   }, []);
 
-  // Load profile (name + pic) for avatar
+  /** My name, initials and photo for the account button. */
   const loadProfile = useCallback(async (currentUserId: string) => {
     const { data: profile } = await supabase
       .from("profiles")
@@ -173,7 +168,7 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
     if (profile) {
       setProfilePicUrl(profile.profile_pic_url);
       if (profile.full_name) {
-        setUserName(String(profile.full_name).trim()); // 16 Nov 2026: account menu
+        setUserName(String(profile.full_name).trim());
         const parts = String(profile.full_name).trim().split(/\s+/);
         const initials = (parts[0]?.[0] || "") + (parts[1]?.[0] || "");
         setUserInitials(initials.toUpperCase() || "U");
@@ -181,8 +176,8 @@ export default function AppNav({ activePage, menu, hideBottomNav = false }: AppN
     }
   }, []);
 
-  // Initial load
- // Initial auth load + auth state listener
+// On open: checks sign-in, loads the counts and my profile, and follows sign-in / sign-out
+// (onAuthStateChange).
 useEffect(() => {
   let mounted = true;
   let unsubscribe: (() => void) | undefined;
@@ -200,9 +195,6 @@ useEffect(() => {
 
   const setupAuth = async () => {
     try {
-      // IMPORTANT:
-      // Finish the initial auth request BEFORE registering
-      // onAuthStateChange.
       const user = await getCurrentUserSafe();
 
       if (!mounted) return;
@@ -243,9 +235,6 @@ useEffect(() => {
         return;
       }
 
-      // IMPORTANT:
-      // Never perform Supabase DB calls directly inside
-      // the auth callback. Let the callback finish first.
       window.setTimeout(() => {
         if (!mounted) return;
 
@@ -264,14 +253,14 @@ useEffect(() => {
   };
 }, [loadCounts, loadProfile]);
 
-  // Realtime count refresh
+  // Keeps the counts live: reloads them on Supabase Realtime changes (messages, requests, chats),
+  // when the browser tab gets focus, and on the academicorbit:refresh-nav-counts event (e.g. after muting a chat).
   useEffect(() => {
     if (!userId) return;
 
     const refreshCounts = () => loadCounts(userId);
 
     window.addEventListener("focus", refreshCounts);
-    // 9 Nov 2026: AcademicOrbit rename
     window.addEventListener("academicorbit:refresh-nav-counts", refreshCounts);
 
     const channel = supabase
@@ -331,7 +320,6 @@ useEffect(() => {
     return () => {
       window.removeEventListener("focus", refreshCounts);
       window.removeEventListener(
-        // 9 Nov 2026: AcademicOrbit rename
         "academicorbit:refresh-nav-counts",
         refreshCounts,
       );
@@ -339,11 +327,7 @@ useEffect(() => {
     };
   }, [userId, loadCounts]);
 
-  // 10 Nov 2026: Menu button. An open menu takes the focus (so Tab moves
-  // through its links), and closes with Escape (focus back on the button)
-  // and with a press anywhere outside it.
-  // 3 Dec 2026: it stays open when the window gets wider (it is on every
-  // width now; the page's own part simply leaves).
+  // While the Menu is open: it takes the focus; Escape or a press outside closes it.
   useEffect(() => {
     if (!menuOpen) return;
     menuPanelRef.current?.focus();
@@ -353,13 +337,11 @@ useEffect(() => {
       setMenuOpen(false);
       menuButtonRef.current?.focus();
     };
-    // The dimmed backdrop is part of the menu layer and closes it on click.
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (menuLayerRef.current?.contains(target) || menuButtonRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
-    // 3 Dec 2026: no width listener any more (the Menu is on every width)
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
     return () => {
@@ -368,8 +350,7 @@ useEffect(() => {
     };
   }, [menuOpen]);
 
-  // 16 Nov 2026: the account menu closes with Escape (focus back on its
-  // button) and with a press anywhere outside it.
+  // While the account menu is open: Escape or a press outside closes it.
   useEffect(() => {
     if (!accountOpen) return;
     accountMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -393,7 +374,7 @@ useEffect(() => {
     };
   }, [accountOpen]);
 
-  // Up / Down / Home / End move between the account menu's items.
+  /** Up / Down / Home / End move between the account menu's items. */
   const moveInAccountMenu = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
       accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
@@ -411,14 +392,14 @@ useEffect(() => {
     items[next].focus();
   };
 
+  /** Search box sent: opens /search?q=<text> (the Search page). */
   const handleGlobalSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
     const value = searchText.trim();
     router.push(value ? `/search?q=${encodeURIComponent(value)}` : "/search");
   };
 
-  // A full page load, so nothing from the signed-in session stays in the
-  // app's in-memory page cache; replace(), so Back does not return to it.
+  /** Log out (account menu / Menu): signs out and loads /auth/login fresh, so nothing of the session stays. */
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.replace("/auth/login");
@@ -427,12 +408,10 @@ useEffect(() => {
   const nav: {
     id: ActivePage;
     label: string;
-    // 16 Nov 2026: the name in the phone's bottom bar, when the full one does not fit
     shortLabel?: string;
     icon: typeof Home;
     badge?: number;
   }[] = [
-    // 16 Nov 2026: new icons (a compass for Discover, an orbit for Network)
     { id: "feed", label: "Feed", icon: Home },
     { id: "discover", label: "Discover", icon: Compass },
     { id: "researchers", label: "Researchers", shortLabel: "People", icon: Users },
@@ -452,16 +431,16 @@ useEffect(() => {
     { id: "profile", label: "Profile", icon: User },
   ];
 
+  /** Address of a page link (/feed, /discover, ...). */
   const routeFor = (id: ActivePage) => (id === "feed" ? "/feed" : `/${id}`);
 
-  // What the red count means, for screen readers ("Requests, 3 pending").
+  /** What a red count means, for screen readers (", 3 pending" / ", 2 unread"). */
   const badgeText = (id: ActivePage, count: number) =>
     `, ${count} ${id === "messages" ? "unread" : "pending"}`;
 
   const accountItem =
     "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-muted focus:bg-muted focus:outline-none";
 
-  // 3 Dec 2026: the shortcuts in the Menu (every page, like Facebook's menu)
   const shortcutSections: {
     title: string;
     items: { id?: ActivePage; href: string; label: string; text: string; icon: typeof Home; badge?: number }[];
@@ -492,36 +471,23 @@ useEffect(() => {
 
   return (
     <>
-      {/* 16 Nov 2026: new design. One white bar: the logo and search at the
-          left, the pages as tabs in the middle (the open page has an amber
-          bar under it, like the logo's ring), alerts and the account menu at
-          the right. Still 60 px high: other pages count on that. */}
+      {/* Top bar */}
       <nav aria-label="Main" className="sticky top-0 z-50 border-b border-border bg-card">
-        {/* 3 Dec 2026: the full width of the screen, as on Facebook (the logo
-            at the left edge, the account menu at the right edge), lined up
-            with the Feed's side columns */}
         <div
           className="flex items-center gap-2 px-3 sm:gap-3 sm:px-4"
           style={{ height: 60 }}
         >
-          {/* 3 Dec 2026: the logo and the search share the left part, the
-              account controls the right part, both the same width from 1024 px,
-              so the page tabs sit exactly in the middle of the screen. */}
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 lg:basis-0">
-            {/* Logo. A link (not a button) so it can be opened in a new tab; the
-                label names it on phones, where the text next to it is hidden. */}
             <Link
               href="/feed"
-              // 9 Nov 2026: AcademicOrbit rename
               aria-label="AcademicOrbit home"
               className="flex flex-shrink-0 items-center gap-2"
             >
               <BrandLogo size={34} />
-              {/* 3 Dec 2026: from 1536 px (was 1280), so the search keeps its width */}
               <BrandName className="hidden text-[19px] leading-none sm:block lg:hidden 2xl:block" />
             </Link>
 
-            {/* Search */}
+            {/* Search box (researchers, papers, topics) */}
             <form
               role="search"
               onSubmit={handleGlobalSearch}
@@ -540,7 +506,7 @@ useEffect(() => {
             </form>
           </div>
 
-          {/* Page tabs (desktop). Profile is in the account menu at the right. */}
+          {/* Page links (wide screens) with red counts */}
           <div className="hidden h-full flex-none items-stretch justify-center gap-1 lg:flex">
             {nav
               .filter(({ id }) => id !== "profile")
@@ -551,7 +517,6 @@ useEffect(() => {
                     key={id}
                     href={routeFor(id)}
                     aria-current={active ? "page" : undefined}
-                    // 3 Dec 2026: 12 px labels (was 11): Newsreader's letters are smaller
                     className={`group relative flex min-w-[78px] flex-col items-center justify-center gap-1 px-2 text-[12px] font-medium transition-colors xl:min-w-[88px] ${
                       active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
@@ -577,10 +542,8 @@ useEffect(() => {
               })}
           </div>
 
-          {/* Right controls */}
           <div className="ml-auto flex flex-shrink-0 items-center gap-1 lg:ml-0 lg:flex-1 lg:basis-0 lg:justify-end">
-            {/* 10 Nov 2026: Menu button (nine dots, like Facebook's).
-                3 Dec 2026: on every page and at every width */}
+            {/* Menu button */}
             <button
               ref={menuButtonRef}
               type="button"
@@ -597,13 +560,11 @@ useEffect(() => {
               <Grip aria-hidden="true" className="w-5 h-5" />
             </button>
 
+            {/* Notification bell (NotificationBell.tsx) */}
             <NotificationBell />
 
-            {/* 16 Nov 2026: the account menu (replaces the Logout button and
-                the Profile tab). The name includes the initials shown in place
-                of a photo, so what is seen is also what is announced (WCAG
-                2.5.3). No brackets: checkers skip text inside them. */}
             <div className="relative">
+              {/* Account button and its menu: profile, workspaces, mentorship, settings, log out */}
               <button
                 ref={accountButtonRef}
                 type="button"
@@ -615,8 +576,6 @@ useEffect(() => {
               >
                 <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-white">
                   {profilePicUrl ? (
-                    // Avatar from Supabase Storage: a plain <img> so it does not use
-                    // Vercel's image-optimization quota.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={profilePicUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -632,7 +591,6 @@ useEffect(() => {
                   role="menu"
                   aria-label="Your account"
                   onKeyDown={moveInAccountMenu}
-                  // A link or button in the menu also closes it.
                   onClick={(event) => {
                     if ((event.target as HTMLElement).closest("a, button")) setAccountOpen(false);
                   }}
@@ -651,7 +609,6 @@ useEffect(() => {
                   <Link role="menuitem" href="/mentorship" className={accountItem}>
                     <GraduationCap aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Mentorship
                   </Link>
-                  {/* 3 Dec 2026: the public page and the account settings */}
                   <Link role="menuitem" href="/settings" aria-current={activePage === "settings" ? "page" : undefined} className={accountItem}>
                     <Settings aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Settings
                   </Link>
@@ -666,14 +623,6 @@ useEffect(() => {
         </div>
       </nav>
 
-      {/* 10 Nov 2026: the Menu panel. Outside the top bar on purpose: the
-          bar's blur would make it the frame for these fixed layers. On
-          phones it fills the screen under the top bar; from 640 px it is a
-          panel at the right (two columns from 768 px). Above the assistant
-          button (z-90), below messages and dialogs (z-100 and up).
-          3 Dec 2026: on every page and at every width: shortcuts to all
-          pages, Settings and Log out, like Facebook's menu. Below 1024 px the
-          page's own part (the Feed's side columns) comes first. */}
       {menuOpen && (
         <div ref={menuLayerRef}>
           <div
@@ -681,16 +630,15 @@ useEffect(() => {
             onClick={() => setMenuOpen(false)}
             className="fixed inset-x-0 top-[60px] bottom-0 z-[94] bg-slate-900/30 lg:bg-slate-900/10"
           />
+          {/* The Menu panel: the page's own menu (small screens), all pages, Privacy / Terms, log out */}
           <div
             ref={menuPanelRef}
             role="dialog"
             aria-label="Menu"
             tabIndex={-1}
-            // A link or button in the menu also closes it.
             onClick={(event) => {
               if ((event.target as HTMLElement).closest("a, button")) setMenuOpen(false);
             }}
-            // 3 Dec 2026: narrower when it has only the shortcuts
             className={`fixed inset-x-0 top-[60px] bottom-0 z-[95] overflow-y-auto overscroll-contain bg-background shadow-xl focus:outline-none sm:left-auto sm:right-4 sm:top-[68px] sm:bottom-auto sm:max-h-[calc(100%-84px)] sm:rounded-2xl sm:border sm:border-border ${
               pageMenu ? "sm:w-[380px] md:w-[640px]" : "sm:w-[440px]"
             }`}
@@ -710,7 +658,6 @@ useEffect(() => {
               </button>
             </div>
 
-            {/* 3 Dec 2026: the page's own part first (below 1024 px), then the shortcuts */}
             {pageMenu && <div className="border-b border-border p-4">{pageMenu}</div>}
 
             <div className="space-y-5 p-4">
@@ -776,12 +723,8 @@ useEffect(() => {
         </div>
       )}
 
-      {/* Mobile bottom nav. Narrow side padding so all seven items fit on a
-          360px-wide phone; before, Messages and Profile were pushed off screen. */}
-      {/* 10 Nov 2026: left out when the page asks (hideBottomNav) */}
       {!hideBottomNav && (
-      // 16 Nov 2026: new design (solid white bar; the open page is ink with
-      // an amber bar above it)
+      // Phone bar at the bottom: the main pages with red counts
       <nav aria-label="Pages" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border">
         <div
           className="flex items-stretch justify-around px-1"
@@ -815,9 +758,7 @@ useEffect(() => {
         </div>
       </nav>
       )}
-      {/* 10 Nov 2026: (end of the hideBottomNav condition above) */}
 
-      {/* Older accounts accept the Terms and Privacy Policy once (Phase 5). */}
       {userId && <TermsGate key={userId} userId={userId} />}
     </>
   );

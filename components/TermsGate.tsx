@@ -1,5 +1,9 @@
 "use client";
 
+// Terms / Privacy acceptance for accounts made before the Terms existed or before a new version:
+// a box that must be answered (age 18+ and accept) before using the site. New accounts accept on the
+// sign-up form. Not shown on Profile and Settings (to read, download or delete one's data). Shown by AppNav.
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,24 +12,10 @@ import { friendlyError } from "@/lib/feedback";
 import { logDev } from "@/lib/log";
 import { CONTACT_EMAIL, MINIMUM_AGE, TERMS_DATE_LABEL, TERMS_VERSION } from "@/lib/legal";
 
-/*
- * Accounts made before the Terms and Privacy Policy existed (or before a new
- * version) accept them once (Phase 5). New accounts accept them on the sign-up
- * form. Shown by AppNav on every page behind the login, except the profile
- * and Settings pages: someone who does not agree can still download their
- * data or delete their account in Settings (3 Dec 2026: moved there from the
- * profile page).
- *
- * It only asks once the database expects this app's version
- * (current_terms_version()), so the app and the database can be updated in
- * either order without locking anyone in.
- *
- * If the check itself fails (a network problem), nothing is shown: an error
- * must never lock people out. The next page load asks again.
- */
-
+/** none, first (never accepted) or updated (accepted an older version). */
 type Need = "none" | "first" | "updated";
 
+/** userId = the signed-in member (from AppNav). */
 export default function TermsGate({ userId }: { userId: string }) {
   const pathname = usePathname() || "";
   const [need, setNeed] = useState<Need>("none");
@@ -36,6 +26,8 @@ export default function TermsGate({ userId }: { userId: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const firstFieldRef = useRef<HTMLInputElement>(null);
 
+  // Checks my accepted version (user_consents) against the current one (database function
+  // current_terms_version).
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -50,8 +42,6 @@ export default function TermsGate({ userId }: { userId: string }) {
           logDev("TERMS CHECK ERROR:", consent.error || current.error);
           return;
         }
-        // The database is not on this version yet (or already on a newer
-        // one): asking now could not be saved. Wait until both match.
         if (current.data !== TERMS_VERSION) return;
         if (!consent.data) setNeed("first");
         else if (consent.data.terms_version !== TERMS_VERSION) setNeed("updated");
@@ -63,11 +53,9 @@ export default function TermsGate({ userId }: { userId: string }) {
     };
   }, [userId]);
 
-  // 3 Dec 2026: Settings too (downloading the data, deleting the account)
   const open = need !== "none" && !pathname.startsWith("/profile") && !pathname.startsWith("/settings");
 
-  // A modal <dialog>: the page behind cannot be reached with the mouse, the
-  // keyboard or a screen reader until the notice is answered.
+  // Opens the box as a modal <dialog>: the page behind cannot be used until it is answered.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!open || !dialog) return;
@@ -80,13 +68,13 @@ export default function TermsGate({ userId }: { userId: string }) {
 
   if (!open) return null;
 
+  /** "Agree and continue": both boxes must be ticked; saves the answer with the database function accept_terms. */
   const handleAccept = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
     setProblem("");
 
     if (!ageConfirmed) {
-      // 9 Nov 2026: AcademicOrbit rename
       setProblem(`AcademicOrbit is for people aged ${MINIMUM_AGE} or older. Tick the box to confirm your age.`);
       firstFieldRef.current?.focus();
       return;
@@ -113,8 +101,8 @@ export default function TermsGate({ userId }: { userId: string }) {
     }
   };
 
+  /** "Log out" instead of accepting. */
   const handleLogout = async () => {
-    // Signing out everywhere needs the server; without it, sign out here.
     const { error } = await supabase.auth.signOut();
     if (error) await supabase.auth.signOut({ scope: "local" });
     window.location.replace("/");
@@ -134,11 +122,11 @@ export default function TermsGate({ userId }: { userId: string }) {
   );
 
   return (
+    // The box
     <dialog
       ref={dialogRef}
       aria-labelledby="terms-gate-title"
       aria-describedby="terms-gate-text"
-      // Escape does not dismiss it; if the browser closes it anyway, it opens again.
       onCancel={(event) => event.preventDefault()}
       onClose={() => {
         const dialog = dialogRef.current;
@@ -153,7 +141,6 @@ export default function TermsGate({ userId }: { userId: string }) {
         {need === "updated" ? (
           <>
             We updated our {termsLinks} on {TERMS_DATE_LABEL}. Please read them and confirm to continue.
-            {/* 2 Dec 2026: what changed (the public page). 3 Dec 2026: its switch is in Settings */}
             <span className="mt-2 block">
               New: your profile and the posts you publish as public get a public page that people without an
               account and search engines can read. Your email address, private posts and restricted papers are
@@ -162,13 +149,13 @@ export default function TermsGate({ userId }: { userId: string }) {
           </>
         ) : (
           <>
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             AcademicOrbit now has {termsLinks}. They explain what we store, who can see it and the rules for using
             AcademicOrbit. Please read them and confirm to continue.
           </>
         )}
       </p>
 
+      {/* Form: confirm age, accept Terms and Privacy Policy, Log out / Agree and continue */}
       <form onSubmit={handleAccept} noValidate className="mt-5 space-y-3">
         <label htmlFor="terms-gate-age" className="flex items-start gap-3 text-sm text-foreground">
           <input
@@ -217,7 +204,6 @@ export default function TermsGate({ userId }: { userId: string }) {
         </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {/* 3 Dec 2026: these are in Settings now */}
           Do not agree? Log out, or open{" "}
           <Link href="/settings" className={linkClass}>
             Settings

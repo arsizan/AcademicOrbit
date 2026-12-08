@@ -1,5 +1,8 @@
 "use client";
 
+// Settings page (/settings): links to the profile, the public page switch, change password,
+// download my data, admin console, log out, legal pages and delete account.
+
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,15 +26,10 @@ import { supabase } from "@/lib/supabase";
 import { confirmAction, friendlyError, notify } from "@/lib/feedback";
 import { logDev } from "@/lib/log";
 
-/*
- * 3 Dec 2026: the Settings page. What was in the "Public page" and "Account"
- * cards of the profile page moved here (the same database calls), so the
- * profile shows the person's research and posts only.
- */
-
-// Deleting many files: a few requests of this size each.
+/** How many files are deleted per storage request when an account is deleted. */
 const REMOVE_BATCH = 100;
 
+/** Saves data as a .json file in the browser. Called by handleDownloadData. */
 function downloadJson(data: unknown, fileName: string) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -44,10 +42,13 @@ function downloadJson(data: unknown, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Style of a settings card. */
 const card = "rounded-2xl border border-border bg-card shadow-sm";
+/** Style of one clickable row in a card. */
 const rowClass =
   "flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60";
 
+/** Round icon at the left of a settings row (red tone for the delete row). */
 function RowIcon({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "danger" }) {
   return (
     <span
@@ -60,6 +61,7 @@ function RowIcon({ children, tone = "plain" }: { children: ReactNode; tone?: "pl
   );
 }
 
+/** Title + small text of a settings row. */
 function RowText({ title, text, tone = "plain" }: { title: string; text: string; tone?: "plain" | "danger" }) {
   return (
     <span className="min-w-0 flex-1">
@@ -69,6 +71,7 @@ function RowText({ title, text, tone = "plain" }: { title: string; text: string;
   );
 }
 
+/** Small heading above a group of settings rows. */
 function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
     <h2 id={id} className="mb-2.5 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -77,6 +80,7 @@ function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
+/** The Settings page. Rendered by app/settings/page.tsx. */
 export default function SettingsClient() {
   const router = useRouter();
 
@@ -84,7 +88,6 @@ export default function SettingsClient() {
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
-  // null until the database has the public page column (the switch is hidden)
   const [publicPage, setPublicPage] = useState<boolean | null>(null);
   const [savingPublicPage, setSavingPublicPage] = useState(false);
   const [downloadingData, setDownloadingData] = useState(false);
@@ -92,6 +95,8 @@ export default function SettingsClient() {
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
 
+  // On open: checks sign-in, loads the public-page switch from profiles and asks is_admin()
+  // (to show the Admin console row).
   useEffect(() => {
     let cancelled = false;
 
@@ -132,8 +137,10 @@ export default function SettingsClient() {
     };
   }, [router]);
 
-  // The public page (the database decides what it shows; see
-  // supabase/migrations/20261116000000_public_pages.sql).
+  /**
+   * Runs on the "Public page" switch: turns the member's public page (/scholar/<id>) on or off
+   * (profiles.public_profile).
+   */
   const handleTogglePublicPage = async () => {
     if (!userId || publicPage === null || savingPublicPage) return;
     const next = !publicPage;
@@ -155,7 +162,10 @@ export default function SettingsClient() {
     );
   };
 
-  // Everything stored about you, as one JSON file (data portability).
+  /**
+   * Runs on "Download your data": calls the database function export_my_data() and saves the result
+   * as academicorbit-data-<date>.json.
+   */
   const handleDownloadData = async () => {
     setDownloadingData(true);
     try {
@@ -173,8 +183,11 @@ export default function SettingsClient() {
     }
   };
 
-  // Deletes the files first (the database cannot), then the account and
-  // everything that belongs to it, in one database call.
+  /**
+   * Runs on "Delete my account" (the member must type DELETE and confirm): deletes the member's files
+   * (my_storage_objects, then storage remove in batches), then delete_my_account() removes the account
+   * and its data; then goes to the landing page.
+   */
   const handleDeleteAccount = async () => {
     if (deleteConfirmation.trim() !== "DELETE") {
       notify("Type DELETE in capital letters to confirm.", "info");
@@ -221,8 +234,7 @@ export default function SettingsClient() {
     }
   };
 
-  // A full page load, so nothing from the session stays in the app's
-  // in-memory page cache; replace(), so Back does not return here.
+  /** Runs on "Log out": signs out and opens /auth/login with a full page load. */
   const handleLogout = async () => {
     await supabase.auth.signOut();
     window.location.replace("/auth/login");
@@ -245,7 +257,7 @@ export default function SettingsClient() {
         </header>
 
         <div className="space-y-8">
-          {/* Profile */}
+          {/* Profile links */}
           <section aria-labelledby="settings-profile">
             <SectionHeading id="settings-profile">Profile</SectionHeading>
             <div className={`${card} divide-y divide-border overflow-hidden`}>
@@ -262,8 +274,8 @@ export default function SettingsClient() {
             </div>
           </section>
 
-          {/* Public page */}
           {publicPage !== null && (
+            // Visibility: public page switch
             <section aria-labelledby="settings-visibility">
               <SectionHeading id="settings-visibility">Visibility</SectionHeading>
               <div className={`${card} p-5`}>
@@ -311,7 +323,7 @@ export default function SettingsClient() {
             </section>
           )}
 
-          {/* Account */}
+          {/* Account: password, download data, admin, log out */}
           <section aria-labelledby="settings-account">
             <SectionHeading id="settings-account">Account</SectionHeading>
             <div className={`${card} divide-y divide-border overflow-hidden`}>
@@ -341,7 +353,7 @@ export default function SettingsClient() {
             </div>
           </section>
 
-          {/* Legal */}
+          {/* Legal: privacy and terms */}
           <section aria-labelledby="settings-legal">
             <SectionHeading id="settings-legal">Legal</SectionHeading>
             <div className={`${card} divide-y divide-border overflow-hidden`}>
@@ -358,7 +370,7 @@ export default function SettingsClient() {
             </div>
           </section>
 
-          {/* Delete account */}
+          {/* Danger zone: delete account */}
           <section aria-labelledby="settings-delete">
             <SectionHeading id="settings-delete">Delete account</SectionHeading>
             <div className={`${card} p-5`}>

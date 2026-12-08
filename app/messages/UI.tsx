@@ -1,7 +1,10 @@
 "use client";
 
+// Messages page (draws only): chat list with tabs and search, the open chat (header, pinned bar,
+// messages, typing dots) and the message box (file, voice, text, send). All data and handlers come from
+// MessagesClient.tsx; message menu / edit box / pinned bar are in ./MessageActions.tsx.
 
-// 9 Nov 2026: AcademicOrbit rename
+
 import AppSkeleton from "@/components/AppSkeleton";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AppNav from "@/components/AppNav";
@@ -23,20 +26,19 @@ import {
   Paperclip,
   Square,
   UserRound,
-  Pin, // 14 Nov 2026: pinned mark next to a message's time
+  Pin,
 } from "lucide-react";
 import type { VoiceNote } from "./useVoiceRecorder";
 import { MAX_VOICE_SECONDS } from "./useVoiceRecorder";
-// 14 Nov 2026: edit, delete for me / everyone, pin
 import { MessageEditor, MessageMenu, PinnedBar, isSavedMessage, messageElementId } from "./MessageActions";
 
-// ─── Types (preserved verbatim) ──────────────────────────────────────────────
-
+/** The three chat tabs: direct, collaboration, workspace_group. */
 export type ConversationDivision =
   | "direct"
   | "collaboration"
   | "workspace_group";
 
+/** Profile fields shown in chats (name, email, department, photo). */
 export type ProfileLite = {
   id: string;
   full_name: string | null;
@@ -45,6 +47,7 @@ export type ProfileLite = {
   profile_pic_url: string | null;
 };
 
+/** A chat member with their profile. */
 export type ConversationMemberView = {
   id: string;
   conversation_id: string;
@@ -56,6 +59,7 @@ export type ConversationMemberView = {
   profile: ProfileLite | null;
 };
 
+/** One message: text, sender, times, file / voice details, pinned / edited times. */
 export type MessageRow = {
   id: string;
   conversation_id: string;
@@ -70,9 +74,7 @@ export type MessageRow = {
   attachment_size?: number | null;
   attachment_kind?: "file" | "image" | "voice" | null;
   attachment_duration_seconds?: number | null;
-  /** Short-lived signed link to the attachment (private bucket). */
   attachment_url?: string | null;
-  // 14 Nov 2026: message actions
   edited_at?: string | null;
   pinned_at?: string | null;
   pinned_by?: string | null;
@@ -82,10 +84,10 @@ export type MessageRow = {
 export type PendingFile = {
   file: File;
   kind: "file" | "image";
-  /** Local preview for images. */
   previewUrl: string;
 };
 
+/** A chat as shown in the list: title, members, post / workspace, last message, unread, muted. */
 export type ConversationView = {
   id: string;
   participant_one_id: string | null;
@@ -111,15 +113,16 @@ export type ConversationView = {
   } | null;
   last_message: MessageRow | null;
   unread_count: number;
-  /** Muted by me: not counted in the unread badges. */
   muted?: boolean;
 };
 
+/** Someone typing in the open chat. */
 export type TypingUser = {
   user_id: string;
   name: string;
 };
 
+/** Props from MessagesClient: chats, messages, message box state and every handler. */
 type MessagesUIProps = {
   loading: boolean;
   userId: string;
@@ -150,21 +153,17 @@ type MessagesUIProps = {
   handleOpenWorkspace: (workspaceId: string) => void;
   handleOpenPost: (contentId: string) => void;
 
-  // "Show more conversations" and "Load older messages" (audit RG-17).
   hasMoreConversations?: boolean;
   handleShowMoreConversations?: () => void;
   hasOlderMessages?: boolean;
   loadingOlderMessages?: boolean;
   handleLoadOlderMessages?: () => void;
 
-  // Attachments, voice messages and the "More options" menu (Phase 4).
   pendingFile?: PendingFile | null;
   voiceRecording?: boolean;
-  /** Waiting for the browser's microphone permission. */
   voiceStarting?: boolean;
   voiceSeconds?: number;
   voiceNote?: VoiceNote | null;
-  /** The last recording stopped at the time limit. */
   voiceLimitReached?: boolean;
   handlePickAttachment?: (file: File | null) => void;
   handleRemoveAttachment?: () => void;
@@ -172,20 +171,16 @@ type MessagesUIProps = {
   handleStopVoice?: () => void;
   handleCancelVoice?: () => void;
   handleDiscardVoice?: () => void;
-  /** A file's link stopped working on screen (expired): get a new one. */
   handleAttachmentLinkFailed?: (path: string) => void;
   handleToggleMute?: (conversationId: string) => void;
   handleOpenProfile?: (profileId: string) => void;
-  // 14 Nov 2026: message actions (MessageActions.tsx)
   handleEditMessage?: (message: MessageRow, text: string) => Promise<boolean>;
   handleDeleteMessage?: (message: MessageRow, forEveryone: boolean) => void;
   handleTogglePin?: (message: MessageRow) => void;
-  /** The open chat's pinned messages, oldest pin first. */
   pinnedMessages?: MessageRow[];
 };
 
-// ─── Constants (preserved verbatim) ──────────────────────────────────────────
-
+/** The three tabs: Direct, Collaborations, Workspaces. */
 const DIVISIONS: {
   label: string;
   value: ConversationDivision;
@@ -196,14 +191,10 @@ const DIVISIONS: {
   { label: "Workspaces", value: "workspace_group", description: "Group chats for shared workspace members" },
 ];
 
-// The research assistant's round button floats over the bottom right corner
-// of this page (components/assistant/ResearchAssistant.tsx: 56 px wide, 16 px
-// from the edge, 24 px on large screens). The rows above the message box (a
-// chosen file, a recording) keep their buttons out from under it.
+/** Right margin so the rows above the message box stay clear of the assistant's round button. */
 const CLEAR_OF_ASSISTANT = "mr-16 lg:mr-[4.5rem]";
 
-// ─── Helpers (preserved + extended) ──────────────────────────────────────────
-
+/** Time of a message: the time today ("10:42 AM"), else the date. */
 function formatTime(dateString: string | null) {
   if (!dateString) return "";
   try {
@@ -226,6 +217,7 @@ function formatTime(dateString: string | null) {
   }
 }
 
+/** Time in the chat list: now, 5m, 3h, 2d, or the date. */
 function formatListTime(dateString: string | null) {
   if (!dateString) return "";
   try {
@@ -244,6 +236,7 @@ function formatListTime(dateString: string | null) {
   }
 }
 
+/** Date line between days: Today, Yesterday, the weekday (this week) or the date. */
 function dateSeparatorLabel(d: Date) {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -255,6 +248,7 @@ function dateSeparatorLabel(d: Date) {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(d);
 }
 
+/** Name of a chat member. */
 function getMemberName(member: ConversationMemberView | undefined | null) {
   return (
     member?.profile?.full_name ||
@@ -263,6 +257,7 @@ function getMemberName(member: ConversationMemberView | undefined | null) {
   );
 }
 
+/** "You" for my messages, else the sender's name. */
 function getSenderName(
   senderId: string,
   members: ConversationMemberView[],
@@ -273,35 +268,40 @@ function getSenderName(
   return getMemberName(member);
 }
 
+/** First letter of a group chat's title. */
 function getAvatarInitial(title: string) {
   return (title || "?").charAt(0).toUpperCase();
 }
 
+/** Two initials for a person without a photo. */
 function getInitials(name: string) {
   const parts = (name || "").trim().split(/\s+/);
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
 }
 
+/** Stable colour from a name, for an initials avatar. */
 function colorFromString(s: string) {
-  // 2 Dec 2026: new design (the brand's avatar colours; white initials read at 5:1 or more)
   const palette = ["#1d3fa8", "#16224a", "#0e7490", "#047857", "#8a3566", "#a64b08"];
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return palette[Math.abs(hash) % palette.length];
 }
 
+/** Tab name of a chat type. */
 function typeLabel(type: ConversationDivision) {
   if (type === "direct") return "Direct";
   if (type === "collaboration") return "Collaboration";
   return "Workspace";
 }
 
+/** Colour of a chat type's label. */
 function typeChipStyle(type: ConversationDivision) {
   if (type === "direct") return "bg-blue-50 text-blue-700 border border-blue-100";
   if (type === "collaboration") return "bg-violet-50 text-violet-700 border border-violet-100";
   return "bg-emerald-50 text-emerald-700 border border-emerald-100";
 }
 
+/** Last message line in the chat list (or a hint when there is none). */
 function lastMessagePreview(conversation: ConversationView) {
   const body = conversation.last_message?.body?.trim();
   if (!body) {
@@ -316,6 +316,7 @@ function lastMessagePreview(conversation: ConversationView) {
   return body;
 }
 
+/** File size as B / KB / MB. */
 function formatBytes(bytes: number | null | undefined) {
   if (!bytes || bytes <= 0) return "";
   if (bytes < 1024) return `${bytes} B`;
@@ -323,18 +324,19 @@ function formatBytes(bytes: number | null | undefined) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Seconds as m:ss (voice messages). */
 function formatDuration(totalSeconds: number | null | undefined) {
   const value = Math.max(0, Math.round(totalSeconds || 0));
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
+/** The other person of a direct chat. */
 function getOtherMember(conversation: ConversationView | null, currentUserId: string): ConversationMemberView | null {
   if (!conversation) return null;
   return conversation.members.find((m) => m.user_id !== currentUserId) ?? null;
 }
 
-// ─── Avatar primitive ────────────────────────────────────────────────────────
-
+/** Profile photo or initials. */
 function Avatar({
   name, picUrl, size = "md", online,
 }: {
@@ -370,12 +372,10 @@ function Avatar({
   );
 }
 
-// ─── Group icon tile (collab/workspace conversations) ───────────────────────
-
+/** Square icon for collaboration and workspace chats. */
 function GroupTile({
   initial, type, count,
 }: { initial: string; type: ConversationDivision; count?: number }) {
-  // 2 Dec 2026: new design colours
   const color = type === "collaboration" ? "#8a3566" : type === "workspace_group" ? "#0e7490" : "#1d3fa8";
   return (
     <div className="relative flex-shrink-0">
@@ -394,8 +394,10 @@ function GroupTile({
   );
 }
 
-// ─── Attachment inside a message ─────────────────────────────────────────────
-
+/**
+ * File inside a message: voice player, photo, or a file link. message comes from the message list;
+ * onLinkFailed = MessagesClient.refreshAttachmentUrl (renews an expired link).
+ */
 function MessageAttachment({
   message,
   mine,
@@ -407,6 +409,7 @@ function MessageAttachment({
 }) {
   const name = message.attachment_name || "Attachment";
   const url = message.attachment_url || "";
+  /** The file did not load: ask for a new link. */
   const linkFailed = () => {
     if (message.attachment_path) onLinkFailed?.(message.attachment_path);
   };
@@ -440,9 +443,6 @@ function MessageAttachment({
   if (message.attachment_kind === "image") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="block">
-        {/* A signed link from private storage; next/image cannot resize those.
-            The box has a fixed size, so a picture that loads later does not
-            push the newest messages out of view. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={url}
@@ -477,8 +477,10 @@ function MessageAttachment({
   );
 }
 
-// ─── "More options" menu of the open chat ───────────────────────────────────
-
+/**
+ * The ... menu of the open chat: Mute / Unmute chat, View profile (direct chats).
+ * onToggleMute = MessagesClient.handleToggleMute.
+ */
 function ChatMoreMenu({
   conversation,
   otherMember,
@@ -514,7 +516,7 @@ function ChatMoreMenu({
     });
   }
 
-  // Focus the first item when the menu opens; close on a click elsewhere.
+  // While open: focus the first item; a click elsewhere closes it.
   useEffect(() => {
     if (!open) return;
     menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -531,11 +533,13 @@ function ChatMoreMenu({
 
   if (items.length === 0) return null;
 
+  /** Closes the menu (and puts focus back on its button). */
   const close = (returnFocus: boolean) => {
     setOpen(false);
     if (returnFocus) buttonRef.current?.focus();
   };
 
+  /** Keyboard in the menu: arrows / Home / End move, Escape closes. */
   const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const entries = Array.from(
       menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || [],
@@ -605,8 +609,7 @@ function ChatMoreMenu({
   );
 }
 
-// ─── Main UI ─────────────────────────────────────────────────────────────────
-
+/** Draws the page from the props it gets from MessagesClient. */
 export default function MessagesUI({
   loading,
   userId,
@@ -650,13 +653,11 @@ export default function MessagesUI({
   handleAttachmentLinkFailed,
   handleToggleMute,
   handleOpenProfile,
-  // 14 Nov 2026: message actions
   handleEditMessage,
   handleDeleteMessage,
   handleTogglePin,
   pinnedMessages = [],
 }: MessagesUIProps) {
-  // 14 Nov 2026: the message being edited; closed when another chat is opened.
   const [editingMessageId, setEditingMessageId] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [editingChatId, setEditingChatId] = useState(selectedConversationId);
@@ -666,6 +667,7 @@ export default function MessagesUI({
   }
   const hasMessageActions = Boolean(handleDeleteMessage && handleTogglePin);
 
+  /** Save in the edit box: calls handleEditMessage and closes the box when it worked. */
   const saveEdit = async (message: MessageRow, text: string) => {
     if (!handleEditMessage || savingEdit) return;
     setSavingEdit(true);
@@ -678,7 +680,6 @@ export default function MessagesUI({
   const voiceBusy = voiceRecording || voiceStarting;
   const canSend = !sending && !voiceBusy && (Boolean(messageText.trim()) || hasAttachment);
 
-  // ── Composer: focus and what screen readers hear ─────────────────────────
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const micButtonRef = useRef<HTMLButtonElement>(null);
   const stopButtonRef = useRef<HTMLButtonElement>(null);
@@ -686,9 +687,7 @@ export default function MessagesUI({
   const wasRecordingRef = useRef(false);
   const wasStartingRef = useRef(false);
 
-  // Buttons that disappear or turn off while recording would leave keyboard
-  // focus nowhere: move it to the next useful control instead. Focus that is
-  // somewhere else (another chat, the text box) is left alone.
+  // Keeps keyboard focus useful while recording starts / stops (Stop, Send or the text box).
   useEffect(() => {
     const active = document.activeElement;
     const focusLost = !active || active === document.body || active === micButtonRef.current;
@@ -698,7 +697,6 @@ export default function MessagesUI({
     } else if (!voiceRecording && wasRecordingRef.current) {
       if (focusLost) (voiceNote ? sendButtonRef.current : textareaRef.current)?.focus();
     } else if (!voiceStarting && wasStartingRef.current && !voiceRecording) {
-      // The microphone was refused: back to the microphone button.
       if (focusLost) micButtonRef.current?.focus();
     }
 
@@ -706,7 +704,6 @@ export default function MessagesUI({
     wasStartingRef.current = voiceStarting;
   }, [voiceRecording, voiceStarting, voiceNote]);
 
-  // One polite announcement per change, not a ticking clock.
   const composerStatus =
     sending && hasAttachment
       ? "Sending…"
@@ -722,6 +719,7 @@ export default function MessagesUI({
               ? `Attached ${pendingFile.file.name}, ${formatBytes(pendingFile.file.size)}.`
               : "";
 
+  /** Removes the chosen file or recording and puts the cursor back in the text box. */
   const removeAndRefocus = (remove?: () => void) => {
     remove?.();
     textareaRef.current?.focus();
@@ -729,8 +727,6 @@ export default function MessagesUI({
   const [search, setSearch] = useState("");
   const [showNewChat, setShowNewChat] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(Boolean(selectedConversationId));
-  // On a phone, choosing a chat opens it (set while rendering instead of in an
-  // effect, so there is no extra render).
   const [chatShownFor, setChatShownFor] = useState(selectedConversationId);
   if (chatShownFor !== selectedConversationId) {
     setChatShownFor(selectedConversationId);
@@ -740,7 +736,7 @@ export default function MessagesUI({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesScrollRef = useRef<HTMLDivElement>(null);
 
-  // ── Unread counts per division ──────────────────────────────────────────
+  /** Unread count of each tab (muted chats not counted). */
   const divisionUnread = useMemo(() => {
     const map: Record<ConversationDivision, number> = {
       direct: 0, collaboration: 0, workspace_group: 0,
@@ -751,9 +747,7 @@ export default function MessagesUI({
     return map;
   }, [conversations]);
 
-  // ── Filtered + search applied ───────────────────────────────────────────
-  // A search looks through every chat in this division, not only the ones
-  // shown so far.
+  /** Chats shown in the list. A search looks through every chat of the tab (title, members, last message). */
   const visibleConversations = useMemo(() => {
     if (!search.trim()) return filteredConversations;
     const q = search.toLowerCase();
@@ -768,13 +762,6 @@ export default function MessagesUI({
     });
   }, [conversations, filteredConversations, activeDivision, search]);
 
-  // ── Auto-scroll on new messages / conversation change ───────────────────
-  // A new message, another chat or a reload scrolls to the newest message, as
-  // before. Two exceptions (audit RG-17):
-  //  - "Load older messages" adds messages at the top: keep the same distance
-  //    from the bottom, so what you were reading stays where it was.
-  //  - Someone typing only scrolls down if you are already near the bottom, so
-  //    reading older messages is not interrupted.
   const chatPanelOpen = Boolean(selectedConversation);
   const firstMessageId = messages[0]?.id || "";
   const lastMessageId = messages[messages.length - 1]?.id || "";
@@ -788,6 +775,7 @@ export default function MessagesUI({
   });
   const scrollFrameRef = useRef(0);
 
+  /** Remembers the distance from the bottom (so loading older messages does not jump). */
   const rememberScrollPosition = () => {
     const el = messagesScrollRef.current;
     if (el) {
@@ -795,6 +783,7 @@ export default function MessagesUI({
     }
   };
 
+  // Scrolling: new chat or new message -> bottom; older messages added -> keep the place.
   useLayoutEffect(() => {
     const el = messagesScrollRef.current;
     const memory = scrollMemoryRef.current;
@@ -834,7 +823,6 @@ export default function MessagesUI({
       return;
     }
 
-    // Scroll to bottom (most recent message)
     cancelAnimationFrame(scrollFrameRef.current);
     scrollFrameRef.current = requestAnimationFrame(() => {
       el.scrollTop = el.scrollHeight;
@@ -849,11 +837,11 @@ export default function MessagesUI({
   ]);
 
 
-// ── Build date-grouped message stream ───────────────────────────────────
 type StreamItem =
   | { kind: "separator"; key: string; label: string }
   | { kind: "msg"; key: string; msg: MessageRow };
 
+/** The messages with a date line before each new day. */
 const messageStream: StreamItem[] = useMemo(() => {
   if (!selectedConversation) return [];
 
@@ -894,13 +882,10 @@ const messageStream: StreamItem[] = useMemo(() => {
 
 
 
-  // ── Loading state ───────────────────────────────────────────────────────
  if (loading) {
-  // 9 Nov 2026: AcademicOrbit rename
   return <AppSkeleton activePage="messages" variant="messages" />;
 }
 
-  // ── Derived display data for selected chat header ───────────────────────
   const other = getOtherMember(selectedConversation, userId);
   const isDirect = selectedConversation?.conversation_type === "direct";
   const isCollab = selectedConversation?.conversation_type === "collaboration";
@@ -925,33 +910,25 @@ const messageStream: StreamItem[] = useMemo(() => {
   })();
 
   return (
-    // 10 Nov 2026: min-h-dvh where the browser knows it: the page is then
-    // exactly as tall as the window, so it cannot scroll the chat header
-    // under the top bar on a phone
+    // Page: chat list on the left, the open chat on the right (one at a time on phones)
     <main className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-background">
-      {/* 10 Nov 2026: on screens narrower than 1024 px the bottom bar is left
-          out while a chat is open (as in Messenger), so it no longer covers
-          the message box; the list of chats keeps it. */}
       <AppNav activePage="messages" hideBottomNav={mobileChatOpen} />
-      {/* Page title for screen readers; the design has no visible one (RG-32). */}
       <h1 className="sr-only">Messages</h1>
 
-      {/* 10 Nov 2026: height of the visible window (dvh) where the browser
-          knows it, so a phone's address bar does not hide the message box */}
       <div className="max-w-[1440px] mx-auto h-[calc(100vh-60px)] supports-[height:100dvh]:h-[calc(100dvh-60px)]">
         <div className="flex h-full overflow-hidden">
 
-          {/* ─────────────────── LEFT: conversation list ────────────────── */}
+          {/* Left column: chat list */}
           <div
             className={`${
               mobileChatOpen ? "hidden lg:flex" : "flex"
             } flex-col w-full lg:w-[340px] border-r border-border bg-card flex-shrink-0`}
           >
-            {/* Header */}
             <div className="px-4 pt-4 pb-3 border-b border-border flex-shrink-0">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-base font-extrabold text-foreground">Messages</h2>
                 {activeDivision === "direct" && connectedProfiles.length > 0 && (
+                  // New Chat button (Direct tab, when I have connections)
                   <button
                     onClick={() => setShowNewChat((c) => !c)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
@@ -966,7 +943,7 @@ const messageStream: StreamItem[] = useMemo(() => {
                 )}
               </div>
 
-              {/* Division tabs */}
+              {/* Tabs: Direct / Collaborations / Workspaces with unread counts */}
               <div className="flex gap-1 bg-muted rounded-xl p-1 mb-3">
                 {DIVISIONS.map((d) => (
                   <button
@@ -990,7 +967,7 @@ const messageStream: StreamItem[] = useMemo(() => {
                 ))}
               </div>
 
-              {/* Search */}
+              {/* Search box (this tab's chats) */}
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                 <input
@@ -1003,8 +980,8 @@ const messageStream: StreamItem[] = useMemo(() => {
                 />
               </div>
 
-              {/* New direct chat panel */}
               {activeDivision === "direct" && showNewChat && (
+                // Start a direct chat: pick a connected researcher, then Start (handleCreateDirectChat)
                 <div className="mt-3 p-3 bg-accent/60 rounded-xl border border-primary/15 space-y-2">
                   <p className="text-[11px] font-bold text-primary uppercase tracking-widest">
                     Start a direct chat
@@ -1019,7 +996,6 @@ const messageStream: StreamItem[] = useMemo(() => {
                       <option value="">— Select researcher —</option>
                       {connectedProfiles.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {/* 9 Nov 2026: AcademicOrbit rename */}
                           {p.full_name || p.email || "AcademicOrbit user"}
                           {p.department ? ` · ${p.department}` : ""}
                         </option>
@@ -1050,8 +1026,7 @@ const messageStream: StreamItem[] = useMemo(() => {
               )}
             </div>
 
-            {/* Conversation list */}
-            {/* 10 Nov 2026: room at the end (pb-20) so the last chat can scroll above the phone bottom bar */}
+            {/* Chat list of the current tab (10 at a time, Show more conversations) */}
             <div className="flex-1 overflow-y-auto pt-1 pb-20 lg:pb-1 [&::-webkit-scrollbar]:hidden">
               {visibleConversations.length === 0 ? (
                 <div className="px-6 py-16 text-center">
@@ -1075,14 +1050,13 @@ const messageStream: StreamItem[] = useMemo(() => {
                   const otherMember = getOtherMember(conv, userId);
                   const titleForList = isDirectConv ? getMemberName(otherMember) : conv.display_title;
                   return (
+                    // One chat in the list: photo, title, time, type, last message, unread count
                     <button
                       key={conv.id}
                       type="button"
                       aria-current={isActive ? "true" : undefined}
                       onClick={() => {
                         handleSelectConversation(conv.id);
-                        // On phones, tapping the chat that was open before
-                        // Back must open it again (the selection does not change).
                         setMobileChatOpen(true);
                       }}
                       className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors border-l-2 ${
@@ -1161,10 +1135,9 @@ const messageStream: StreamItem[] = useMemo(() => {
             </div>
           </div>
 
-          {/* ─────────────────── RIGHT: chat panel ──────────────────────── */}
+          {/* Right column: the open chat */}
           <div className={`${mobileChatOpen ? "flex" : "hidden lg:flex"} flex-1 flex-col min-w-0 bg-background`}>
             {!selectedConversation ? (
-              /* Empty state */
               <div className="flex-1 flex items-center justify-center p-10">
                 <div className="text-center max-w-sm">
                   <div className="w-20 h-20 mx-auto mb-5 rounded-full bg-accent flex items-center justify-center">
@@ -1178,15 +1151,11 @@ const messageStream: StreamItem[] = useMemo(() => {
               </div>
             ) : (
               <>
-                {/* Chat header */}
+                {/* Chat header: back (phones), photo, title, Open Post / Open Workspace, the ... menu */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-card border-b border-border flex-shrink-0">
-                  {/* Mobile back */}
                   <button
                     type="button"
                     onClick={() => {
-                      // The recording bar is about to be hidden: do not keep
-                      // the microphone on out of sight. What was recorded so
-                      // far stays ready in this chat.
                       if (voiceRecording) handleStopVoice?.();
                       else if (voiceStarting) handleCancelVoice?.();
                       setMobileChatOpen(false);
@@ -1250,8 +1219,8 @@ const messageStream: StreamItem[] = useMemo(() => {
                   </div>
                 </div>
 
-                {/* 14 Nov 2026: pinned messages of this chat */}
                 {handleTogglePin && (
+                  // Pinned messages bar
                   <PinnedBar
                     key={selectedConversation.id}
                     pinned={pinnedMessages.filter((m) => m.conversation_id === selectedConversation.id)}
@@ -1259,14 +1228,11 @@ const messageStream: StreamItem[] = useMemo(() => {
                   />
                 )}
 
-                {/* Messages area */}
+                {/* Message list: Load older messages, date lines, messages, typing dots */}
                 <div
                   ref={messagesScrollRef}
                   onScroll={rememberScrollPosition}
-                  // 14 Nov 2026: the message menus stay inside this area
                   data-message-scroll=""
-                  // 10 Nov 2026: room at the end (pb-20) so the newest message
-                  // scrolls clear of the assistant's round button above the message box
                   className="flex-1 overflow-y-auto px-4 pt-4 pb-20 space-y-4 [&::-webkit-scrollbar]:hidden"
                 >
                   {hasOlderMessages && messageStream.length > 0 && handleLoadOlderMessages && (
@@ -1317,10 +1283,10 @@ const messageStream: StreamItem[] = useMemo(() => {
                         userId
                       );
 
-                      // 14 Nov 2026: edit / delete / pin
                       const editing = editingMessageId === msg.id;
 
                       return (
+                        // One message: photo, bubble (or the edit box), file, time, Edited / Pinned marks
                         <div
                           key={item.key}
                           id={messageElementId(msg.id)}
@@ -1334,7 +1300,6 @@ const messageStream: StreamItem[] = useMemo(() => {
                             />
                           )}
 
-                          {/* 14 Nov 2026: wider while the message is edited */}
                           <div
                             className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"} ${
                               editing ? "w-full max-w-[85%] sm:max-w-md" : "max-w-[75%]"
@@ -1345,7 +1310,6 @@ const messageStream: StreamItem[] = useMemo(() => {
                                 {senderName}
                               </p>
                             )}
-                            {/* 14 Nov 2026: the editor takes the bubble's place while editing */}
                             {editing ? (
                               <MessageEditor
                                 initialText={msg.body || ""}
@@ -1370,7 +1334,6 @@ const messageStream: StreamItem[] = useMemo(() => {
                               </div>
                             )}
                             <p className="text-[10px] text-muted-foreground px-1 flex items-center gap-1">
-                              {/* 14 Nov 2026: pinned / edited marks */}
                               {msg.pinned_at && (
                                 <>
                                   <Pin className="w-3 h-3 text-amber-700" aria-hidden="true" />
@@ -1382,8 +1345,8 @@ const messageStream: StreamItem[] = useMemo(() => {
                             </p>
                           </div>
 
-                          {/* 14 Nov 2026: the "..." menu (not while sending or editing) */}
                           {hasMessageActions && !editing && isSavedMessage(msg) && (
+                            // The message's ... menu (MessageActions.tsx)
                             <MessageMenu
                               message={msg}
                               userId={userId}
@@ -1398,8 +1361,8 @@ const messageStream: StreamItem[] = useMemo(() => {
                     })
                   )}
 
-                  {/* Typing indicator */}
                   {typingUsers.length > 0 && (
+                    // Typing dots (from the typing broadcast in MessagesClient)
                     <div className="flex items-end gap-2.5">
                       <Avatar name={typingUsers[0].name} size="sm" />
                       <div className="flex flex-col gap-1 items-start">
@@ -1424,15 +1387,14 @@ const messageStream: StreamItem[] = useMemo(() => {
                   <div ref={messagesEndRef} />
                 </div>
 
-                {/* Input */}
+                {/* Message box: recording row, recorded voice, chosen file, then + / text / mic / send */}
                 <div className="px-4 py-3 bg-card border-t border-border flex-shrink-0">
                   <p role="status" className="sr-only">{composerStatus}</p>
 
-                  {/* What will be sent with the message */}
                   {voiceRecording && (
+                    // While recording: timer, Stop, Cancel
                     <div className={`${CLEAR_OF_ASSISTANT} mb-2 flex items-center gap-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-800`}>
                       <span className="h-2.5 w-2.5 flex-shrink-0 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
-                      {/* A timer is not read out on every tick; it can be read on demand. */}
                       <span role="timer" className="flex-1 font-semibold">
                         Recording {formatDuration(voiceSeconds)} / {formatDuration(MAX_VOICE_SECONDS)}
                       </span>
@@ -1458,6 +1420,7 @@ const messageStream: StreamItem[] = useMemo(() => {
                   )}
 
                   {voiceNote && !voiceRecording && (
+                    // Recorded voice message, ready to send (listen or remove)
                     <div className={`${CLEAR_OF_ASSISTANT} mb-2 flex items-center gap-3 rounded-xl border border-border bg-muted/60 px-3 py-2`}>
                       <Mic className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden="true" />
                       <audio
@@ -1480,9 +1443,9 @@ const messageStream: StreamItem[] = useMemo(() => {
                   )}
 
                   {pendingFile && (
+                    // Chosen file (photo preview or name), ready to send
                     <div className={`${CLEAR_OF_ASSISTANT} mb-2 flex items-center gap-3 rounded-xl border border-border bg-muted/60 px-3 py-2`}>
                       {pendingFile.kind === "image" && pendingFile.previewUrl ? (
-                        // A local preview of the chosen picture.
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={pendingFile.previewUrl}
@@ -1517,10 +1480,10 @@ const messageStream: StreamItem[] = useMemo(() => {
                       aria-hidden="true"
                       onChange={(event) => {
                         handlePickAttachment?.(event.target.files?.[0] || null);
-                        // Choosing the same file again must work too.
                         event.target.value = "";
                       }}
                     />
+                    {/* + button: choose a file (handlePickAttachment) */}
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -1532,6 +1495,7 @@ const messageStream: StreamItem[] = useMemo(() => {
                     </button>
 
                     <div className="flex-1 relative">
+                      {/* Message text: Enter sends, Shift+Enter makes a new line; typing sends the typing signal */}
                       <textarea
                         ref={textareaRef}
                         aria-label="Message"
@@ -1548,6 +1512,7 @@ const messageStream: StreamItem[] = useMemo(() => {
                         className="w-full max-h-32 resize-none px-4 py-2.5 text-sm bg-muted rounded-2xl border border-transparent focus:border-primary focus:bg-white focus:outline-none transition-all pr-10 leading-relaxed"
                         style={{ minHeight: "44px" }}
                       />
+                      {/* Microphone button: start a voice message (max 2 minutes) */}
                       <button
                         ref={micButtonRef}
                         type="button"
@@ -1560,11 +1525,11 @@ const messageStream: StreamItem[] = useMemo(() => {
                       </button>
                     </div>
 
+                    {/* Send button (handleSendMessage) */}
                     <button
                       ref={sendButtonRef}
                       onClick={() => {
                         handleSendMessage();
-                        // The button turns off while sending; keep typing where you were.
                         textareaRef.current?.focus();
                       }}
                       disabled={!canSend}

@@ -1,11 +1,13 @@
+// Route /workspace/handover?workspaceId=... (the Runbook's handover summary).
+
 import { Suspense } from "react";
 import HandoverClient from "./HandoverClient";
 import { privatePage } from "@/lib/site";
 
-// 7 Dec 2026: Research Runbook: a workspace's handover summary, on one page
-// to read, print or save as PDF (/workspace/handover?workspaceId=…).
+/** Tab title; hidden from search engines. */
 export const metadata = privatePage("Handover summary");
 
+/** Shows HandoverClient (inside Suspense because it reads ?workspaceId= from the address). */
 export default function HandoverPage() {
   return (
     <Suspense

@@ -1,12 +1,7 @@
 "use client";
 
-/*
- * 7 Dec 2026: Research Runbook: "Add to workspace" on a Discover result.
- * It opens a short list of the member's workspaces under the result; picking
- * one keeps the paper in that workspace's seed papers (Workspace > Runbook),
- * where the team can add a note on why it matters. The same paper is kept
- * once per workspace.
- */
+// Discover: "Add to workspace" button on every paper. Saves the paper as a seed paper of one of the
+// member's workspaces (the Research Runbook's reading list, table workspace_seed_papers).
 
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
@@ -18,30 +13,33 @@ import { logDev } from "@/lib/log";
 import { RUNBOOK_LIMITS, RUNBOOK_MISSING_MESSAGE, doiFrom, isRunbookMissing, webLink } from "@/lib/runbook";
 import type { Paper } from "@/lib/scholar/types";
 
+/** A workspace the member can add the paper to. */
 type WorkspaceChoice = { id: string; title: string };
 
-/** Up to ten names, then "et al.". */
+/** Up to ten author names, then "et al.". */
 function authorList(paper: Paper) {
   const names = paper.authors.map((author) => author.name).filter(Boolean);
   const text = names.slice(0, 10).join(", ") + (names.length > 10 ? ", et al." : "");
   return text.slice(0, 1000) || null;
 }
 
+/** paper = the result shown in PaperCard (app/discover/UI.tsx). */
 export default function AddToWorkspace({ paper }: { paper: Paper }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [choices, setChoices] = useState<WorkspaceChoice[]>([]);
   const [savingId, setSavingId] = useState("");
-  // Workspaces this paper was added to on this visit.
   const [addedTo, setAddedTo] = useState<string[]>([]);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
 
+  /** Closes the workspace list. */
   const close = () => {
     setOpen(false);
     toggleRef.current?.focus();
   };
 
+  /** Opens the list and loads the member's workspaces (first time only). */
   const toggle = async () => {
     if (open) {
       setOpen(false);
@@ -63,6 +61,10 @@ export default function AddToWorkspace({ paper }: { paper: Paper }) {
     setChoices((data || []) as WorkspaceChoice[]);
   };
 
+  /**
+   * Runs when a workspace is chosen: inserts the paper (OpenAlex id, DOI, title, authors, year,
+   * venue, link) into workspace_seed_papers. The same paper can be added once per workspace.
+   */
   const add = async (workspace: WorkspaceChoice) => {
     if (savingId) return;
     setSavingId(workspace.id);

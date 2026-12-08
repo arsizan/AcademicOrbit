@@ -1,17 +1,12 @@
 "use client";
 
+// Error page shown when any page crashes (Next.js error boundary). Never shows the raw error.
+
 import { useEffect } from "react";
 import { reportError } from "@/lib/errorReport";
 import Link from "next/link";
 
-/**
- * Route-level error boundary. Catches render and data errors in any page below
- * app/ and replaces the crash with something a user can act on.
- *
- * The raw error is deliberately not shown: messages thrown by Postgres carry
- * table, column and constraint names. Users get the digest, which is enough to
- * match against server logs.
- */
+/** Shown by Next.js instead of a crashed page. error = what was thrown, reset = Next.js's "try again". */
 export default function Error({
   error,
   reset,
@@ -19,13 +14,14 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Sends the error to our error log (lib/errorReport) once when the page appears.
   useEffect(() => {
-    // Into the error log admins see in /admin (Phase 5).
     reportError(error, { digest: error.digest });
     console.error("Unhandled application error:", error);
   }, [error]);
 
   return (
+    // Error message with "Try again" and "Go to feed"
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-sm">
         <h1 className="text-2xl font-bold text-foreground">

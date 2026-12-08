@@ -1,5 +1,8 @@
 'use client'
 
+// Sign up page (/auth/signup): name, email, password, 18+ and Terms boxes, bot check.
+// After sign-up the member goes to /onboarding to fill in the profile.
+
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
@@ -9,45 +12,45 @@ import { friendlyAuthError } from '@/lib/feedback'
 import { CAPTCHA_ENABLED, CAPTCHA_MISSING_MESSAGE } from '@/lib/captcha'
 import { MINIMUM_AGE, TERMS_VERSION } from '@/lib/legal'
 import TurnstileWidget from '@/components/TurnstileWidget'
-// 16 Nov 2026: new design
 import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK } from '@/components/auth/AuthShell'
 import PasswordInput from '@/components/auth/PasswordInput'
 
+/** The sign-up form. */
 export default function SignUpPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [department, setDepartment] = useState('')
   const [skills, setSkills] = useState('')
-  // Consent (Phase 5): both boxes are required. The version and the age
-  // confirmation are stored with the account (public.user_consents).
   const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [termsAccepted, setTermsAccepted] = useState(false)
-  // Which box the message is about, so it is marked and announced with it.
   const [consentProblem, setConsentProblem] = useState<'' | 'age' | 'terms'>('')
   const ageRef = useRef<HTMLInputElement>(null)
   const termsRef = useRef<HTMLInputElement>(null)
-  // The bot check: a token works once, so each attempt asks for a new one.
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaReset, setCaptchaReset] = useState(0)
 
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
-  // Success messages are shown in green, problems in red.
   const [messageIsError, setMessageIsError] = useState(true)
 
+  /** Shows text as a red message under the form. Called by handleSignUp. */
   const showError = (text: string) => {
     setMessageIsError(true)
     setMessage(text)
   }
 
+  /** Shows text as a green message. Called by handleSignUp. */
   const showSuccess = (text: string) => {
     setMessageIsError(false)
     setMessage(text)
   }
 
-  // A real form: Enter submits and password managers can save the new
-  // password (RG-32).
+  /**
+   * Runs when the form is sent (onSubmit). Uses the fields in state: checks name, email, password rule,
+   * the 18+ box and the Terms box and the Turnstile token, then supabase.auth.signUp() with the
+   * full name and the accepted terms_version; then opens /onboarding.
+   */
   const handleSignUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (loading) return
@@ -77,7 +80,6 @@ export default function SignUpPage() {
     }
 
     if (!ageConfirmed) {
-      // 9 Nov 2026: AcademicOrbit rename
       showError(`AcademicOrbit accounts are for people aged ${MINIMUM_AGE} or older. Tick the box to confirm your age.`)
       setConsentProblem('age')
       ageRef.current?.focus()
@@ -99,9 +101,6 @@ export default function SignUpPage() {
     setLoading(true)
 
     try {
-      // The profile row is created in the database by the on_auth_user_created
-      // trigger, from this metadata. Doing it here instead fails once email
-      // confirmation is on, because there is no session yet (audit RG-12).
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -127,18 +126,13 @@ export default function SignUpPage() {
         return
       }
 
-      // With "Confirm email" on, Supabase returns no session until the link is clicked.
       if (!data.session) {
         showSuccess('Account created. Check your email for the confirmation link, then log in.')
         return
       }
 
-      // Signed in straight away (email confirmation is off).
-      // 3 Dec 2026: straight to the profile setup, then the Feed (was the profile)
       showSuccess('Signup successful. Let us set up your profile...')
 
-      // A full page load (see the login page): the app's router may still
-      // remember these pages as "redirects to login" from before.
       setTimeout(() => {
         window.location.replace('/onboarding?next=/feed')
       }, 800)
@@ -151,13 +145,13 @@ export default function SignUpPage() {
     }
   }
 
-  // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
   return (
     <AuthShell
       wide
       title="Join AcademicOrbit"
       intro="Create your AcademicOrbit profile. It is free for students, faculty and alumni."
     >
+      {/* Sign-up form: name, email, password, age + terms boxes, bot check */}
       <form onSubmit={handleSignUp} noValidate>
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

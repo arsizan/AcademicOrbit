@@ -1,31 +1,12 @@
-/**
- * Decides what the user actually asked before anything expensive happens.
- *
- * Without this step every message triggers a literature search — "hello" included
- * — which is slow, wastes OpenAlex credits, and produces a nonsense answer built
- * out of whatever 40 papers happened to match a greeting.
- *
- * So one cheap call routes the message first. Only `research` goes on to search.
- * The other three are answered right here, in the same call that classified them,
- * so an ordinary reply costs one round trip instead of three.
- * (2 Dec 2026: except `product_help`, which now gets its own answer written from
- * the platform guide in lib/ai/platformHelp.ts; the reply here is its backup.)
- *
- * It also rewrites the question into search keywords. `toOpenAlexQuery()` in the
- * OpenAlex adapter is a regex and stays as the last line of defence, but a model
- * reading "papers about detecting sick rice plants from photos" can produce
- * "rice leaf disease detection deep learning", which no regex will.
- */
+// AI assistant, step 1: decides what kind of question it is before anything expensive happens.
+// research -> paper search + cited answer; product_help -> help about AcademicOrbit (lib/ai/platformHelp.ts);
+// general_knowledge / chit_chat / too_vague -> answered at once. Small talk needs no model at all.
 
 import { generateStructured } from "./provider";
 import { AiError } from "./errors";
 import { SAFETY_RULES, redactSecrets, type HistoryTurn } from "./safety";
 
-// 9 Nov 2026: AcademicOrbit rename
-// 2 Dec 2026: the router now knows the platform's pages, sends every question
-// about AcademicOrbit (and every request for private or internal information)
-// to the help step (lib/ai/platformHelp.ts), carries the safety rules, and
-// reads a short follow-up together with the turns before it.
+/** The router's instructions (with the site's pages and the safety rules). */
 const SYSTEM = `You are the router in front of AcademicOrbit's assistant.
 AcademicOrbit is a free academic collaboration platform for university students,
 faculty, researchers and alumni. Members publish research posts (papers, preprints,
@@ -87,6 +68,7 @@ Then:
 
 ${SAFETY_RULES}`;
 
+/** Shape of the router's answer: intent, search query, reply, related questions. */
 const TOOL = {
   name: "route_question",
   description:
@@ -113,14 +95,12 @@ const TOOL = {
       reply: {
         type: "string",
         description:
-          // 2 Dec 2026: for product_help only a backup
           "The answer, for general_knowledge, chit_chat and too_vague; a short backup answer for product_help. Empty string for research.",
       },
       related_queries: {
         type: "array",
         items: { type: "string" },
         description:
-          // 2 Dec 2026: only for research and general_knowledge
           "2-4 short follow-up topic phrases someone could search the literature for. Empty for product_help, chit_chat and too_vague.",
       },
     },
@@ -128,6 +108,7 @@ const TOOL = {
   },
 } as const;
 
+/** The five kinds of question. */
 export type Intent =
   | "research"
   | "product_help"
@@ -135,17 +116,16 @@ export type Intent =
   | "chit_chat"
   | "too_vague";
 
+/** The router's result. degraded = the router failed and a safe guess was used. */
 export type RoutedQuestion = {
   intent: Intent;
-  /** Keywords to search with. Falls back to the raw question. */
   searchQuery: string;
-  /** Filled for everything except `research`. */
   reply: string;
   relatedQueries: string[];
-  /** True when routing failed and we defaulted to searching. */
   degraded: boolean;
 };
 
+/** Allowed intents (anything else counts as research). */
 const VALID: Intent[] = [
   "research",
   "product_help",
@@ -154,6 +134,7 @@ const VALID: Intent[] = [
   "too_vague",
 ];
 
+/** The router's raw reply. */
 type RawRoute = {
   intent?: unknown;
   search_query?: unknown;
@@ -161,24 +142,15 @@ type RawRoute = {
   related_queries?: unknown;
 };
 
-/**
- * Small talk that does not need a model.
- *
- * The free tier allows a fixed number of requests a day, and routing spends one
- * of them on every message. "hi" and "thanks" are the cheapest possible things
- * to recognise and the least deserving of a paid call, so they never make one.
- * Anything this does not match exactly still goes to the model — the point is to
- * stop wasting quota, not to hand-write a classifier.
- */
+/** "hi", "thanks", "salam"...: answered without a model call. */
 const SMALL_TALK =
   /^(hi|hey+|hello+|yo|salam|assalamu?\s?alaikum|good\s(morning|afternoon|evening|night)|how\s(are|r)\s(you|u)|thanks?|thank\s(you|u)|ty|tnx|ok|okay|k|bye|goodbye|see\syou|nice|cool|great)[\s!.?]*$/i;
 
-// 2 Dec 2026: a reply that fits what was said ("thanks" used to get "Hello."),
-// and the assistant now says it also helps with using AcademicOrbit.
+/** The standard reply to a greeting. */
 const SMALL_TALK_REPLY =
-  // 9 Nov 2026: AcademicOrbit rename
   "Hello! I can answer research questions with real papers, and help you find your way around AcademicOrbit: posting, requests, messages, workspaces or your profile. What would you like to do?";
 
+/** A reply that fits what was said (thanks, bye, salam, hello). */
 function smallTalkReply(message: string): string {
   const text = message.trim().toLowerCase();
   if (/^(thanks?|thank\s(you|u)|ty|tnx)\b/.test(text)) return "You're welcome! Ask any time.";
@@ -188,13 +160,11 @@ function smallTalkReply(message: string): string {
   return SMALL_TALK_REPLY;
 }
 
-/**
- * 2 Dec 2026: only used when routing failed. A question that is plainly about
- * using the site goes to the help step rather than to a literature search.
- */
+/** Words that show a question is about using the site. */
 const PLATFORM_WORDS =
   /\b(academicorbit|this (site|website|platform|app)|my (profile|account|post|posts|workspace|password|requests?|messages?)|workspaces?|feed|inbox|notifications?|mentorship|connection requests?|paper access|full paper|public page|orcid|log ?in|sign ?up|log ?out|password|delete (my )?account|upload|attach(ment)?)\b|kivabe|kothay|কিভাবে|কোথায়|প্রোফাইল|পাসওয়ার্ড|মেসেজ|পোস্ট/i;
 
+/** True for a question about using the site (used only when the router failed). */
 export function looksLikePlatformQuestion(question: string): boolean {
   return PLATFORM_WORDS.test(question);
 }
@@ -213,9 +183,12 @@ function routerMessage(question: string, history: HistoryTurn[]): string {
   return parts.join("\n");
 }
 
+/**
+ * Routes one question. question / history come from app/api/assistant/route.ts. Uses the fast model
+ * (GEMINI_FAST_MODEL); on any failure: help if it looks like a site question, else research.
+ */
 export async function classifyQuestion(
   question: string,
-  // 2 Dec 2026: the turns before a follow-up (empty otherwise)
   history: HistoryTurn[] = [],
 ): Promise<RoutedQuestion> {
   if (SMALL_TALK.test(question.trim())) {
@@ -231,18 +204,14 @@ export async function classifyQuestion(
   try {
     const raw = await generateStructured<RawRoute>({
       system: SYSTEM,
-      userMessage: routerMessage(question, history), // 2 Dec 2026
+      userMessage: routerMessage(question, history),
       tool: TOOL as unknown as {
         name: string;
         description: string;
         input_schema: Record<string, unknown>;
       },
-      // Routing is a short answer. A small budget keeps it fast and stops a
-      // thinking model from spending the whole allowance deliberating.
       maxTokens: 1200,
       timeoutMs: 9000,
-      // Optional: a smaller, faster model just for this step. Unset means the
-      // same model as everything else, which is the safe default.
       model: process.env.GEMINI_FAST_MODEL || undefined,
     });
 
@@ -256,7 +225,6 @@ export async function classifyQuestion(
         ? raw.search_query.trim()
         : question;
 
-    // 2 Dec 2026: nothing credential-shaped or private reaches the browser
     const reply = typeof raw.reply === "string" ? redactSecrets(raw.reply.trim()) : "";
 
     const relatedQueries = Array.isArray(raw.related_queries)
@@ -267,9 +235,6 @@ export async function classifyQuestion(
           .slice(0, 4)
       : [];
 
-    // A non-research intent with no reply is useless — searching is the better
-    // failure than an empty panel. (2 Dec 2026: product_help has its own
-    // writer, so its reply is only a backup and may be empty.)
     if (intent !== "research" && intent !== "product_help" && !reply) {
       return {
         intent: "research",
@@ -282,14 +247,11 @@ export async function classifyQuestion(
 
     return { intent, searchQuery, reply, relatedQueries, degraded: false };
   } catch (error) {
-    // Routing is an optimisation, not a gate. If it fails, fall back to what the
-    // assistant did before it existed: treat everything as a research question.
     console.error(
       "ASSISTANT ROUTING FAILED:",
       error instanceof AiError ? `${error.status} ${error.message}` : error,
     );
 
-    // 2 Dec 2026: a question about the site itself still goes to the help step.
     return {
       intent: looksLikePlatformQuestion(question) ? "product_help" : "research",
       searchQuery: question,

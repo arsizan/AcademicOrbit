@@ -1,5 +1,7 @@
 "use client";
 
+// Profile > Posts tab: the member's own posts, newest first, as the same cards as the Feed.
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,16 +14,10 @@ import type { Post } from "@/lib/posts/types";
 import PostList from "@/components/posts/PostList";
 import { Avatar } from "@/components/posts/PostParts";
 
-/*
- * 3 Dec 2026: the "Posts" tab of the profile: everything the person posted,
- * newest first, as the same cards as on the Feed (comments, saves, files,
- * preview pictures, the post menu). A new post is written in the Feed's
- * pop-up editor.
- */
-
-// The newest posts; more than enough for one profile page.
+/** At most this many posts are shown. */
 const PROFILE_POST_LIMIT = 50;
 
+/** userId / fullName / profilePicUrl come from ProfileUI (the signed-in member). */
 export default function ProfilePosts({
   userId,
   fullName,
@@ -35,11 +31,13 @@ export default function ProfilePosts({
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  // Only the newest load may change the list.
   const requestRef = useRef(0);
-  // How many posts are on screen (a failed reload keeps them).
   const shownRef = useRef(0);
 
+  /**
+   * Loads the member's posts (contents where user_id = userId), newest first.
+   * Also used as refresh after a post action (usePostActions).
+   */
   const fetchPosts = useCallback(async () => {
     if (!userId) return;
     const requestId = ++requestRef.current;
@@ -61,7 +59,6 @@ export default function ProfilePosts({
     const rows = (data || []) as PostRow[];
     const hydrated = rows.length > 0 ? await hydratePosts(rows, userId) : [];
     if (requestId !== requestRef.current) return;
-    // Files or texts could not be loaded: keep what is shown.
     if (!hydrated) {
       if (shownRef.current === 0) setFailed(true);
       return;
@@ -73,6 +70,7 @@ export default function ProfilePosts({
 
   const postActions = usePostActions({ userId, fullName, posts, refresh: fetchPosts });
 
+  // On open: load the posts.
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -87,7 +85,6 @@ export default function ProfilePosts({
 
   return (
     <div className="space-y-4">
-      {/* Write a post (opens the Feed's pop-up editor) */}
       <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
         <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="card" />
         <Link
@@ -123,6 +120,7 @@ export default function ProfilePosts({
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orbit-soft text-orbit-ink">
             <PenSquare className="h-5 w-5" aria-hidden="true" />
           </span>
+          {/* Empty state: no posts yet */}
           <h2 className="mt-4 font-serif text-xl font-semibold text-foreground">No posts yet</h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Share a paper, a dataset, slides or a question. Everything you post shows here, newest first.

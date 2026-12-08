@@ -1,17 +1,13 @@
 "use client";
 
+// Cloudflare Turnstile bot check on sign-up, login and "forgot password". Gives the form a token ("" while
+// there is none). A token works once and expires after 5 minutes. Shows nothing when
+// NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set. The secret key is only in Supabase (it checks the token).
+
 import { useEffect, useRef, useState } from "react";
 import { CAPTCHA_ENABLED, TURNSTILE_SCRIPT_URL, TURNSTILE_SITE_KEY } from "@/lib/captcha";
 
-/*
- * Cloudflare Turnstile, the bot check on sign-up, login and "forgot password"
- * (Phase 5). Renders nothing when NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set.
- *
- * It hands the form a token (or "" while there is none). A token works once
- * and expires after 5 minutes: Turnstile renews an expired one by itself, and
- * the form changes `resetKey` after every attempt to get a fresh one.
- */
-
+/** The Turnstile functions the page uses. */
 type TurnstileApi = {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;
   reset: (widgetId: string) => void;
@@ -24,8 +20,10 @@ declare global {
   }
 }
 
+/** The Turnstile script is loaded only once per page. */
 let scriptLoading: Promise<TurnstileApi> | null = null;
 
+/** Loads Cloudflare's Turnstile script. */
 function loadTurnstile(): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   if (scriptLoading) return scriptLoading;
@@ -45,7 +43,6 @@ function loadTurnstile(): Promise<TurnstileApi> {
     document.head.appendChild(script);
   });
 
-  // After a failure the next attempt loads the script again.
   scriptLoading = loading.catch((error) => {
     scriptLoading = null;
     throw error;
@@ -53,14 +50,17 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return scriptLoading;
 }
 
+/**
+ * action = login / signup / recover; onToken gives the token to the form; resetKey changes after
+ * each try (a new token is needed).
+ */
 type TurnstileWidgetProps = {
-  /** Shown in Cloudflare's statistics for the widget. */
   action: "login" | "signup" | "recover";
   onToken: (token: string) => void;
-  /** Change it after each sign-in attempt: tokens work once. */
   resetKey: number;
 };
 
+/** Used by the login, sign-up and forgot-password pages. */
 export default function TurnstileWidget({ action, onToken, resetKey }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetRef = useRef<string | null>(null);
@@ -68,10 +68,13 @@ export default function TurnstileWidget({ action, onToken, resetKey }: Turnstile
   const [problem, setProblem] = useState("");
   const [attempt, setAttempt] = useState(0);
 
+  // Keeps the newest onToken.
   useEffect(() => {
     onTokenRef.current = onToken;
   });
 
+  // Draws the check (light theme, compact on narrow screens) and passes each new token to the form;
+  // an expired or failed token becomes "".
   useEffect(() => {
     if (!CAPTCHA_ENABLED) return;
     const container = containerRef.current;
@@ -86,7 +89,6 @@ export default function TurnstileWidget({ action, onToken, resetKey }: Turnstile
           action,
           theme: "light",
           language: "en",
-          // Narrow phones get the small version (150 px instead of 300 px).
           size: container.clientWidth < 300 ? "compact" : "flexible",
           "response-field": false,
           callback: (token: string) => {
@@ -117,14 +119,12 @@ export default function TurnstileWidget({ action, onToken, resetKey }: Turnstile
         try {
           window.turnstile.remove(id);
         } catch {
-          // Already gone.
         }
       }
     };
   }, [action, attempt]);
 
-  // A token works once: after each attempt the form asks for a new one. The
-  // old token is dropped first; the new one arrives through the callback.
+  // After each try: drops the old token and asks for a new one.
   useEffect(() => {
     if (!resetKey) return;
     onTokenRef.current("");
@@ -133,7 +133,6 @@ export default function TurnstileWidget({ action, onToken, resetKey }: Turnstile
       try {
         window.turnstile.reset(id);
       } catch {
-        // The next render makes a new widget anyway.
       }
     }
   }, [resetKey]);

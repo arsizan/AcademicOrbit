@@ -1,13 +1,15 @@
 "use client";
 
+// Topic page (draws only): the topic name and the post list (the Feed's PostList).
+
 import AppNav from "@/components/AppNav";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import PostList from "@/components/posts/PostList";
 import type { PostActions } from "@/lib/posts/usePostActions";
 import type { Post } from "@/lib/posts/types";
 import { ArrowLeft, FileQuestion, Hash, TrendingUp } from "lucide-react";
 
+/** Props from TopicClient: posts, the member, post actions and navigation handlers. */
 type TopicUIProps = {
   loading: boolean;
   topic: string;
@@ -15,14 +17,13 @@ type TopicUIProps = {
   fullName: string;
   profilePicUrl: string;
   posts: Post[];
-  /** Comment, save, request, copy link, hide and report (lib/posts/usePostActions). */
   postActions: PostActions;
   handleGoBack: () => void;
   handleGoToResearcher: (profileId: string) => void;
   handleGoToRecommendations: (postId: string) => void;
 };
 
-// The post cards are the Feed's (components/posts/PostList.tsx, audit RG-24).
+/** Draws the topic page from the props it gets from TopicClient. */
 export default function TopicUI({
   loading,
   topic,
@@ -36,7 +37,6 @@ export default function TopicUI({
   handleGoToRecommendations,
 }: TopicUIProps) {
   if (loading) {
-    // 9 Nov 2026: AcademicOrbit rename
     return <AppSkeleton activePage="feed" variant="feed" />;
   }
 
@@ -45,7 +45,6 @@ export default function TopicUI({
       <AppNav activePage="feed" />
 
       <div className="max-w-3xl mx-auto px-4 lg:px-6 py-6 pb-24 lg:pb-6 space-y-4">
-        {/* Back */}
         <button
           type="button"
           onClick={handleGoBack}
@@ -54,10 +53,9 @@ export default function TopicUI({
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to feed
         </button>
 
-        {/* Topic header */}
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-4">
-            <div /* 2 Dec 2026: new design */ className="w-12 h-12 rounded-2xl bg-ink flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-ink flex items-center justify-center flex-shrink-0">
               <Hash className="w-6 h-6 text-white" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -65,6 +63,7 @@ export default function TopicUI({
                 <TrendingUp className="w-4 h-4 text-primary" aria-hidden="true" />
                 <p className="text-[11px] font-bold text-primary uppercase tracking-widest">Trending Topic</p>
               </div>
+              {/* Topic title */}
               <h1 className="text-2xl font-extrabold text-foreground truncate">
                 {topic || "Untitled topic"}
               </h1>
@@ -75,7 +74,6 @@ export default function TopicUI({
           </div>
         </div>
 
-        {/* Posts */}
         {!topic ? (
           <div className="bg-card rounded-2xl border border-border shadow-sm p-12 text-center">
             <FileQuestion className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" aria-hidden="true" />

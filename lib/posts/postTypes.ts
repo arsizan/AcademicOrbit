@@ -1,27 +1,20 @@
-/*
- * 16 Nov 2026: what a post can be. One list for the composer, the badge on a
- * post and the public pages. The eight original types keep their values, so
- * older posts are unchanged; the others follow what ResearchGate and Academia
- * let researchers share (preprints, conference papers, theses, posters,
- * methods, negative results, teaching material, ...) plus opportunities and
- * events for students and alumni.
- *
- * `category` is the post's content_category. "research_paper" types get the
- * abstract, the DOI and the full-paper options in the composer.
- */
+// What a post can be: one list for the post editor, the badge on a post and the public pages, in four
+// groups (papers and writing; data, code and methods; talks and teaching; community).
 
+/** Colour group of a type (paper, output, talk, community). */
 export type PostTypeTone = "paper" | "output" | "talk" | "community";
 
+/** One post type: value, label, group, colour, category and a hint for the editor. */
 export type PostTypeInfo = {
   value: string;
   label: string;
   group: string;
   tone: PostTypeTone;
   category: string;
-  /** One line under the type picker. */
   hint: string;
 };
 
+/** The four groups of the type menu. */
 export const POST_TYPE_GROUPS = [
   "Papers and writing",
   "Data, code and methods",
@@ -29,11 +22,16 @@ export const POST_TYPE_GROUPS = [
   "Community",
 ] as const;
 
+/** Group: papers and writing. */
 const PAPERS = POST_TYPE_GROUPS[0];
+/** Group: data, code and methods. */
 const OUTPUTS = POST_TYPE_GROUPS[1];
+/** Group: talks and teaching. */
 const TALKS = POST_TYPE_GROUPS[2];
+/** Group: community. */
 const COMMUNITY = POST_TYPE_GROUPS[3];
 
+/** Every post type (value saved in contents.post_type). */
 export const POST_TYPES: PostTypeInfo[] = [
   { value: "preprint", label: "Preprint", group: PAPERS, tone: "paper", category: "research_paper", hint: "A complete manuscript shared before peer review." },
   { value: "published_paper", label: "Published Paper", group: PAPERS, tone: "paper", category: "research_paper", hint: "A peer-reviewed journal article that is already out." },
@@ -61,11 +59,13 @@ export const POST_TYPES: PostTypeInfo[] = [
   { value: "announcement", label: "Announcement", group: COMMUNITY, tone: "community", category: "announcement", hint: "News for your department, lab or batch." },
 ];
 
+/** A post without a known type counts as a Research Note. */
 export const DEFAULT_POST_TYPE = "research_note";
 
+/** Post types by value. */
 const BY_VALUE = new Map(POST_TYPES.map((type) => [type.value, type]));
 
-/** The type's details; unknown or missing values count as a research note. */
+/** The type's details; unknown or missing values count as a Research Note. */
 export function postTypeInfo(value: string | null | undefined): PostTypeInfo {
   return BY_VALUE.get(value || DEFAULT_POST_TYPE) ?? BY_VALUE.get(DEFAULT_POST_TYPE)!;
 }

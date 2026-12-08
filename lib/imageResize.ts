@@ -1,31 +1,21 @@
-/*
- * Smaller profile pictures and cover photos (Phase 5).
- *
- * Before upload, the picture is scaled down to what the page shows (with room
- * for sharp screens) and saved again as WebP, or JPEG where the browser cannot
- * write WebP. A 4 MB phone photo becomes a few hundred KB, so profiles, the
- * feed and the nav load faster. Saving it again also drops the hidden photo
- * data phones add, such as the GPS location where it was taken.
- *
- * GIFs and animated PNG or WebP pictures are left as they are (only their
- * first frame would survive), and so are pictures too big to open safely on a
- * phone. Anything that goes wrong here returns the original file, so an upload
- * never fails because of it.
- */
+// Makes profile photos and covers smaller before upload: scaled down and saved again as WebP (or JPEG).
+// A 4 MB phone photo becomes a few hundred KB, and the hidden photo data (like the GPS location) is dropped.
 
-/** Longest side, in pixels. */
+/** Longest side of a profile photo (px). */
 export const AVATAR_MAX_SIDE = 512;
+/** Longest side of a cover photo (px). */
 export const COVER_MAX_SIDE = 1600;
 
-/** Pictures larger than this are not opened in the browser at all. */
+/** Pictures larger than this are not opened in the browser (uploaded as they are). */
 export const MAX_SHRINKABLE_BYTES = 25 * 1024 * 1024;
 
-/** Nor pictures with more pixels than this (about 160 MB of memory to open). */
+/** Nor pictures with more pixels than this (too much memory). */
 export const MAX_SHRINKABLE_PIXELS = 40_000_000;
 
+/** Types that are made smaller: JPEG, PNG, WebP (GIFs stay as they are). */
 const SHRINKABLE = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-/** True for an animated PNG ("acTL") or WebP ("ANIM"), found near the start of the file. */
+/** True for an animated PNG or WebP (kept as it is). */
 async function isAnimated(file: File): Promise<boolean> {
   if (file.type !== "image/png" && file.type !== "image/webp") return false;
   const head = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
@@ -37,7 +27,7 @@ async function isAnimated(file: File): Promise<boolean> {
   return false;
 }
 
-/** Width x height from the picture's header, without decoding all of it. */
+/** Width x height from the picture's header, without opening all of it. */
 async function pixelCount(file: File): Promise<number> {
   const url = URL.createObjectURL(file);
   try {
@@ -53,18 +43,18 @@ async function pixelCount(file: File): Promise<number> {
   }
 }
 
+/** The canvas as a file of the given type and quality. */
 function toBlob(canvas: HTMLCanvasElement, type: string, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
+/** Opens the picture, turned the right way up. */
 async function decode(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; done: () => void }> {
   if (typeof createImageBitmap === "function") {
     try {
-      // Turned the right way up, as phones store it.
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       return { source: bitmap, width: bitmap.width, height: bitmap.height, done: () => bitmap.close() };
     } catch {
-      // Older browsers: fall back to an <img>.
     }
   }
 
@@ -80,6 +70,10 @@ async function decode(file: File): Promise<{ source: CanvasImageSource; width: n
   }
 }
 
+/**
+ * The smaller picture, or the original when it cannot be made smaller. file = the chosen picture;
+ * maxSide = AVATAR_MAX_SIDE or COVER_MAX_SIDE. Called by ProfileClient.uploadFile.
+ */
 export async function shrinkImage(file: File, maxSide: number, quality = 0.85): Promise<File> {
   if (typeof document === "undefined" || !SHRINKABLE.has(file.type) || file.size > MAX_SHRINKABLE_BYTES) {
     return file;
@@ -108,7 +102,6 @@ export async function shrinkImage(file: File, maxSide: number, quality = 0.85): 
       let blob = await toBlob(canvas, type, quality);
 
       if (!blob || blob.type !== "image/webp") {
-        // No WebP writer (older Safari): JPEG, on white where the picture was see-through.
         type = "image/jpeg";
         context.globalCompositeOperation = "destination-over";
         context.fillStyle = "#ffffff";
@@ -118,8 +111,6 @@ export async function shrinkImage(file: File, maxSide: number, quality = 0.85): 
 
       if (!blob || blob.type !== type) return file;
 
-      // A small picture that was not scaled: keep the original if saving it
-      // again made it bigger, except a JPEG, which may hold a GPS location.
       if (scale === 1 && blob.size >= file.size && file.type !== "image/jpeg") return file;
 
       const base = file.name.replace(/\.[^.]*$/, "") || "image";

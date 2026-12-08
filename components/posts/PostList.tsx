@@ -1,5 +1,10 @@
 "use client";
 
+// Post cards (used by the Feed, the profile's Posts tab and the Topic page): author row, post menu,
+// type badge, title, co-authors, abstract, text, topics, preview pictures, files, the action bar
+// (save, discuss, collaborate, full paper, profile, share), the request forms, comments and the report form.
+// What the buttons do lives in lib/posts/usePostActions.ts (passed in as `actions`).
+
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
   Bookmark,
@@ -13,16 +18,13 @@ import {
   Send,
   Users,
   X,
-  // 16 Nov 2026: new design (icon-only actions under a post)
   Compass,
   FileLock2,
-  // 3 Dec 2026: who can read a post
   FileText,
   Globe,
   Handshake,
   Share2,
   UserRound,
-  // 3 Dec 2026: preview pictures (owner menu)
   Images,
   Loader2,
 } from "lucide-react";
@@ -30,15 +32,12 @@ import FileViewerModal, { type ViewerFile } from "@/components/FileViewerModal";
 import ProfileHoverCard from "@/components/ProfileHoverCard";
 import type { PostActions } from "@/lib/posts/usePostActions";
 import type { Attachment, Post } from "@/lib/posts/types";
-// 3 Dec 2026: which files preview pictures can be made from
 import { attachmentPreviewSources } from "@/lib/posts/savePreviews";
 import {
   AttachmentPreview,
   Avatar,
-  // 3 Dec 2026: "Show more" texts and co-authors without an account
   ClampedText,
   NoAccountName,
-  // 3 Dec 2026: preview pictures made from the files
   PostPreviews,
   previewToViewerFile,
   TypeBadge,
@@ -47,23 +46,23 @@ import {
   getAuthorName,
 } from "./PostParts";
 
+/**
+ * Props from the page that shows the posts (FeedUI, ProfilePosts, TopicUI): posts, the member,
+ * post actions and navigation handlers.
+ */
 type PostListProps = {
   posts: Post[];
   userId: string;
   fullName: string;
   profilePicUrl: string;
   actions: PostActions;
-  /** Post opened from a link (?post=), highlighted. */
   linkedPostId?: string | null;
-  /** Tag of the topic page, highlighted among a post's tags. */
   activeTag?: string;
   onGoToResearcher: (profileId: string) => void;
   onGoToRecommendations: (postId: string) => void;
 };
 
-// 16 Nov 2026: one icon-only action under a post. `label` is what the button
-// does (read by screen readers, shown on hover); the number next to the icon
-// is announced with it ("Discuss, 3 comments").
+/** One icon button in a post's action bar (label for screen readers, count next to the icon). */
 function IconAction({
   label,
   count = 0,
@@ -105,10 +104,7 @@ function IconAction({
   );
 }
 
-/**
- * Post cards with their menus, comments, request forms, file viewer and the
- * report form. Shared by the Feed and Topic pages (audit RG-24).
- */
+/** Draws every post with renderPost(), plus the file viewer and the report form. */
 export default function PostList({
   posts,
   userId,
@@ -142,7 +138,6 @@ export default function PostList({
     handleCopyPostLink,
     handleHidePost,
     handleReportPost,
-    // 3 Dec 2026
     makingPreviewsPostId,
     handleMakePreviews,
     handleRemovePreviews,
@@ -152,12 +147,12 @@ export default function PostList({
   const [viewerIndex, setViewerIndex] = useState(0);
   const [openPostMenuId, setOpenPostMenuId] = useState<string | null>(null);
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
-  // 3 Dec 2026: long texts fold inside ClampedText ("Show more")
 
   const [reportingPost, setReportingPost] = useState<Post | null>(null);
   const [reportReason, setReportReason] = useState("spam");
   const [reportDetails, setReportDetails] = useState("");
 
+  /** Opens a post's files in the viewer (FileViewerModal). attachmentId = the clicked file. */
   const openFileViewer = (attachments: Attachment[], attachmentId: string) => {
     const files = attachments.filter((att) => Boolean(att.file_url)).map(attachmentToViewerFile);
     const index = files.findIndex((file) => file.id === attachmentId);
@@ -166,7 +161,7 @@ export default function PostList({
     setViewerIndex(index);
   };
 
-  // 3 Dec 2026: the preview pictures open large in the same viewer.
+  /** Opens a post's preview pictures large in the viewer. index = the clicked picture. */
   const openPreviewViewer = (post: Post, index: number) => {
     const files = (post.previews || []).slice(0, 4).map((preview, i) => previewToViewerFile(preview, post.attachments, i));
     if (files.length === 0) return;
@@ -174,24 +169,22 @@ export default function PostList({
     setViewerIndex(Math.min(index, files.length - 1));
   };
 
-  // Opened with the keyboard: move focus into the menu once it is shown.
   const focusFirstMenuItemRef = useRef(false);
-  // The "Post options" button of the open menu. Focus goes back to it after
-  // a menu action, so keyboard users do not land at the top of the page.
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
+  /** Puts keyboard focus back on the post's ... button. */
   const focusMenuButton = () => {
     const trigger = menuTriggerRef.current;
     if (trigger?.isConnected) trigger.focus();
   };
 
+  /** Closes the report form. */
   const closeReportForm = () => {
     setReportingPost(null);
     focusMenuButton();
   };
 
-  // Arrow keys, Home and End move between the menu items; Escape closes the
-  // menu and puts focus back on its button (RG-32).
+  /** Keyboard in the post menu: arrows / Home / End move, Escape closes. */
   const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -222,7 +215,7 @@ export default function PostList({
     }
   };
 
-  // Close the post menu on any click elsewhere, or with Escape.
+  // While a post menu is open: a click elsewhere or Escape closes it.
   useEffect(() => {
     if (!openPostMenuId) return;
     const close = () => setOpenPostMenuId(null);
@@ -237,7 +230,7 @@ export default function PostList({
     };
   }, [openPostMenuId]);
 
-  // Escape closes the report form.
+  // While the report form is open: Escape closes it.
   useEffect(() => {
     if (!reportingPost) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -250,9 +243,11 @@ export default function PostList({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [reportingPost]);
 
+  /** Shows / hides a post's comments. postId comes from the Discuss button. */
   const toggleComments = (postId: string) =>
     setExpandedComments((p) => ({ ...p, [postId]: !p[postId] }));
 
+  /** Draws one post card. post comes from the posts list (props). */
   const renderPost = (post: Post) => {
     const isLinked = linkedPostId === post.id;
     const isOwnPost = post.user_id === userId;
@@ -263,16 +258,11 @@ export default function PostList({
     const commentsOpen = !!expandedComments[post.id];
     const menuOpen = openPostMenuId === post.id;
     const commentInputId = `comment-input-${post.id}`;
-    // 3 Dec 2026: preview pictures, and whether the author can make or remove them
     const previews = post.previews || [];
     const makingPreviews = makingPreviewsPostId === post.id;
     const canMakePreviews = isOwnPost && previews.length === 0 && attachmentPreviewSources(post.attachments).length > 0;
     const canRemovePreviews = isOwnPost && previews.length > 0;
 
-    // 16 Nov 2026: new design. A post is a flat white sheet: who and when,
-    // the kind of post as a small label, the title in the serif, the text, and
-    // one row of icon-only actions (no words, like other social apps; each
-    // button says what it does to screen readers and on hover).
     const postText = !isAbstractOnly ? post.content || "" : "";
     const paperOnRequest =
       !isOwnPost && post.content_category === "research_paper" && post.full_paper_access_mode === "request_required";
@@ -284,16 +274,13 @@ export default function PostList({
         key={post.id}
         id={`post-${post.id}`}
         aria-label={post.title || "Untitled post"}
-        // 3 Dec 2026: a larger card with more room (wider Feed column)
         className={`bg-card rounded-2xl border shadow-[0_1px_2px_rgba(15,26,51,0.05)] transition-colors ${
           isLinked ? "border-primary/50 ring-2 ring-primary/15" : "border-border"
         }`}
       >
-        {/* Header */}
+        {/* Card header: author photo, name, department, time and the ... menu */}
         <div className="px-4 pt-4 sm:px-6 sm:pt-5 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            {/* A mouse shortcut: the name button next to it opens the same
-                profile, so keyboards and screen readers get one stop, not two. */}
             <button
               type="button"
               onClick={() => post.user_id && onGoToResearcher(post.user_id)}
@@ -325,7 +312,6 @@ export default function PostList({
                   {authorName}
                 </button>
               </ProfileHoverCard>
-              {/* 3 Dec 2026: who can read it, as an icon (like Facebook's globe) */}
               <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-muted-foreground">
                 <span className="truncate">
                   {authorDept ? `${authorDept} · ` : ""}
@@ -350,13 +336,11 @@ export default function PostList({
             </div>
           </div>
 
-          {/* Post menu */}
           <div className="relative flex-shrink-0">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                // detail is 0 when Enter or Space "clicked" the button.
                 focusFirstMenuItemRef.current = e.detail === 0 && !menuOpen;
                 menuTriggerRef.current = e.currentTarget;
                 setOpenPostMenuId((cur) => (cur === post.id ? null : post.id));
@@ -369,6 +353,7 @@ export default function PostList({
               <MoreHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
             </button>
             {menuOpen && (
+              // Post menu: copy link, similar research, preview pictures, hide, report
               <div
                 role="menu"
                 aria-label="Post options"
@@ -399,8 +384,6 @@ export default function PostList({
                 >
                   <Compass className="w-4 h-4 text-muted-foreground" aria-hidden="true" /> Similar research
                 </button>
-                {/* 3 Dec 2026: the author makes preview pictures for an older
-                    post, or takes them off */}
                 {(canMakePreviews || canRemovePreviews) && (
                   <button
                     type="button"
@@ -448,7 +431,7 @@ export default function PostList({
           </div>
         </div>
 
-        {/* Kind of post, title, co-authors, text */}
+        {/* Card body: type badge, DOI, title, co-authors, abstract, text, topics, previews, files */}
         <div className="px-4 pb-4 pt-4 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <TypeBadge postType={post.post_type} />
@@ -461,9 +444,6 @@ export default function PostList({
             {post.title || "Untitled post"}
           </h2>
 
-          {/* 3 Dec 2026: co-authors with an account open a profile card (on
-              hover or keyboard focus) and their profile (on a click); the
-              others say they have no account */}
           {post.authors.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[14px] text-muted-foreground">
               <Users className="mr-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
@@ -502,8 +482,7 @@ export default function PostList({
           )}
 
           {post.abstract && (
-            // 3 Dec 2026: the abstract on a paper-coloured panel, first two
-            // lines and "Show more"
+            // Abstract (2 lines + Show more)
             <div className="mt-4 rounded-r-xl border-l-[3px] border-orbit bg-background px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Abstract</p>
               <ClampedText
@@ -515,7 +494,7 @@ export default function PostList({
           )}
 
           {postText && (
-            // 3 Dec 2026: the same "Show more" as the abstract, after six lines
+            // Post text (6 lines + Show more)
             <div className="mt-3.5">
               <ClampedText
                 text={postText}
@@ -525,9 +504,8 @@ export default function PostList({
             </div>
           )}
 
-          {/* Tags open the topic page */}
           {tags.length > 0 && (
-            // 3 Dec 2026: plain clickable words again (no round boxes)
+            // Topics (#tags, open the Topic page)
             <div className="mt-3.5 flex flex-wrap gap-x-3 gap-y-1">
               {tags.map((tag) => {
                 const isActive = Boolean(activeTag) && tag.toLowerCase() === activeTag.toLowerCase();
@@ -550,7 +528,6 @@ export default function PostList({
             </div>
           )}
 
-          {/* 3 Dec 2026: preview pictures made from the files */}
           {makingPreviews ? (
             <p role="status" className="mt-5 flex items-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-6 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -564,8 +541,8 @@ export default function PostList({
             />
           )}
 
-          {/* Attachments */}
           {post.attachments.length > 0 && (
+            // Attached files
             <div className="mt-5 space-y-2.5">
               {post.attachments.map((att) => (
                 <AttachmentPreview
@@ -578,7 +555,7 @@ export default function PostList({
           )}
         </div>
 
-        {/* Actions: icons only. The number next to an icon is the count. */}
+        {/* Action bar: save, discuss, collaborate, full paper, profile, share */}
         <div className="flex items-center gap-1 border-t border-border px-2 py-1.5 sm:px-4">
           <IconAction
             label={post.is_saved ? "Remove from saved" : "Save post"}
@@ -680,8 +657,8 @@ export default function PostList({
           </IconAction>
         </div>
 
-        {/* Collaboration request drawer */}
         {openRequestPostId === post.id && (
+          // Collaboration request form
           <div className="mx-4 mb-3 mt-1 p-4 rounded-xl border border-primary/20 bg-accent/60 space-y-2 sm:mx-5">
             <label htmlFor={`collab-message-${post.id}`} className="block text-xs font-bold text-foreground">
               Send a collaboration message
@@ -715,8 +692,8 @@ export default function PostList({
           </div>
         )}
 
-        {/* Paper access drawer */}
         {openPaperAccessPostId === post.id && (
+          // Full paper access request form
           <div className="mx-4 mb-3 mt-1 p-4 rounded-xl border border-amber-200 bg-orbit-soft space-y-2 sm:mx-5">
             <label
               htmlFor={`paper-access-reason-${post.id}`}
@@ -744,7 +721,6 @@ export default function PostList({
                 type="button"
                 onClick={() => handleRequestFullPaperAccess(post)}
                 disabled={paperAccessRequestingPostId === post.id}
-                // 16 Nov 2026: darker amber (white text reads at 5.8:1)
                 className="px-4 py-1.5 text-xs font-bold rounded-lg bg-orbit-ink text-white hover:opacity-90 transition-opacity disabled:opacity-40 flex items-center gap-1.5"
               >
                 <Send className="w-3 h-3" aria-hidden="true" />
@@ -754,8 +730,8 @@ export default function PostList({
           </div>
         )}
 
-        {/* Comments */}
         {commentsOpen && (
+          // Comments and the comment box
           <div className="border-t border-border bg-muted/40 rounded-b-2xl">
             <div className="px-4 py-4 space-y-3 sm:px-5">
               {post.comments.length === 0 ? (
@@ -778,7 +754,6 @@ export default function PostList({
                 })
               )}
 
-              {/* Comment input */}
               <div className="flex items-center gap-3 pt-1">
                 <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="sm" />
                 <div className="flex-1 flex items-center gap-2">
@@ -832,7 +807,6 @@ export default function PostList({
         }}
       />
 
-      {/* Report form */}
       {reportingPost && (
         <>
           <div
@@ -840,6 +814,7 @@ export default function PostList({
             onClick={closeReportForm}
             aria-hidden="true"
           />
+          {/* Report post form */}
           <div className="fixed inset-0 m-0 z-50 flex items-center justify-center p-4 pointer-events-none">
             <div
               role="dialog"
@@ -867,7 +842,6 @@ export default function PostList({
                   <div className="relative">
                     <select
                       id="report-reason"
-                      // Focus moves into the dialog when it opens.
                       autoFocus
                       value={reportReason}
                       onChange={(e) => setReportReason(e.target.value)}

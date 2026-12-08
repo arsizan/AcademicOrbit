@@ -1,10 +1,15 @@
 "use client";
 
+// Grey placeholder shapes shown while a page loads its data (feed, profile, workspace, messages,
+// requests, network or a general page), under the real top bar.
+
 import type { ComponentProps } from "react";
 import AppNav from "@/components/AppNav";
 
+/** Which page is loading (for the top bar). */
 type ActivePage = ComponentProps<typeof AppNav>["activePage"];
 
+/** Which page shape to show. */
 type SkeletonVariant =
   | "feed"
   | "profile"
@@ -14,13 +19,14 @@ type SkeletonVariant =
   | "network"
   | "generic";
 
-// 9 Nov 2026: AcademicOrbit rename
+/** activePage for the top bar, variant = the page shape. */
 type AppSkeletonProps = {
   activePage: ActivePage;
   variant?: SkeletonVariant;
   title?: string;
 };
 
+/** A grey pulsing box. */
 function SkeletonBox({
   className = "",
 }: {
@@ -29,6 +35,7 @@ function SkeletonBox({
   return <div className={`animate-pulse rounded-xl bg-slate-200/80 ${className}`} />;
 }
 
+/** A grey pulsing circle (photo). */
 function SkeletonCircle({
   className = "",
 }: {
@@ -37,10 +44,11 @@ function SkeletonCircle({
   return <div className={`animate-pulse rounded-full bg-slate-200/80 ${className}`} />;
 }
 
+/** Page header shape. */
 function PageHeaderSkeleton() {
   return (
     <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-      <div /* 2 Dec 2026: new design */ className="night-sky p-6 sm:p-8">
+      <div className="night-sky p-6 sm:p-8">
         <SkeletonBox className="h-6 w-40 bg-white/25" />
         <SkeletonBox className="mt-5 h-10 w-72 bg-white/25" />
         <SkeletonBox className="mt-4 h-4 w-full max-w-xl bg-white/20" />
@@ -50,6 +58,7 @@ function PageHeaderSkeleton() {
   );
 }
 
+/** Feed shape: left column, post box and posts. */
 function FeedSkeleton() {
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-12 gap-6 px-4 py-6">
@@ -119,6 +128,7 @@ function FeedSkeleton() {
   );
 }
 
+/** Grid of people cards (Network). */
 function CardsGridSkeleton() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
@@ -165,6 +175,7 @@ function CardsGridSkeleton() {
   );
 }
 
+/** Requests list shape. */
 function RequestsSkeleton() {
   return (
     <section className="mx-auto max-w-[800px] px-4 py-6 pb-24 lg:px-6 lg:pb-6">
@@ -217,6 +228,7 @@ function RequestsSkeleton() {
   );
 }
 
+/** Messages shape: chat list and chat. */
 function MessagesSkeleton() {
   return (
     <div className="mx-auto max-w-[1440px]" style={{ height: "calc(100vh - 64px)" }}>
@@ -269,6 +281,7 @@ function MessagesSkeleton() {
   );
 }
 
+/** Workspace shape. */
 function WorkspaceSkeleton() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
@@ -306,11 +319,12 @@ function WorkspaceSkeleton() {
   );
 }
 
+/** Profile shape: cover, photo and cards. */
 function ProfileSkeleton() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
       <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-        <div /* 2 Dec 2026: new design */ className="h-40 bg-ink" />
+        <div className="h-40 bg-ink" />
 
         <div className="-mt-12 px-6 pb-6">
           <SkeletonCircle className="h-24 w-24 ring-4 ring-white" />
@@ -339,6 +353,7 @@ function ProfileSkeleton() {
   );
 }
 
+/** Shape for other pages. */
 function GenericSkeleton() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
@@ -352,7 +367,7 @@ function GenericSkeleton() {
   );
 }
 
-// 9 Nov 2026: AcademicOrbit rename
+/** Shows the top bar and the chosen shape. Used by the pages while loading is true. */
 export default function AppSkeleton({
   activePage,
   variant = "generic",
@@ -361,7 +376,6 @@ export default function AppSkeleton({
     <main className="min-h-screen bg-slate-50" aria-busy="true">
       <AppNav activePage={activePage} />
 
-      {/* The grey shapes mean nothing to a screen reader; this does (RG-32). */}
       <p role="status" className="sr-only">
         Loading…
       </p>

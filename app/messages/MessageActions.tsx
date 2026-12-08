@@ -1,28 +1,23 @@
 "use client";
 
-/*
- * 14 Nov 2026: message actions in Messages.
- *   - MessageMenu: the "..." button next to a message: Edit (own message,
- *     first 5 minutes), Pin / Unpin, Delete for me, Delete for everyone (own).
- *   - MessageEditor: the text box that replaces a message while it is edited.
- *   - PinnedBar: the pinned messages of the chat, under the chat header.
- * The rules are checked again by the database
- * (supabase/migrations/20261114000000_message_actions.sql).
- */
+// Messages: actions on one message. The ... menu (edit, pin / unpin, delete for me, delete for everyone),
+// the edit box and the pinned-messages bar. What the actions do is in MessagesClient.tsx (handleEditMessage,
+// handleTogglePin, handleDeleteMessage); the database checks every rule again.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, MoreHorizontal, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import { notify } from "@/lib/feedback";
 import type { MessageRow } from "./UI";
 
+/** A message can be edited for 5 minutes after it is sent. */
 export const EDIT_WINDOW_MS = 5 * 60 * 1000;
 
-/** A message that is still being sent has no actions yet. */
+/** A message that is still being sent (temporary id) has no actions yet. */
 export function isSavedMessage(message: MessageRow) {
   return !message.id.startsWith("temp-");
 }
 
-/** Own text message sent less than 5 minutes ago. */
+/** True for my own text message sent less than 5 minutes ago. Used by the menu and by handleEditMessage. */
 export function canEditMessage(message: MessageRow, userId: string, now = Date.now()) {
   if (!userId || message.sender_id !== userId || !message.body || !message.created_at || !isSavedMessage(message)) {
     return false;
@@ -31,9 +26,10 @@ export function canEditMessage(message: MessageRow, userId: string, now = Date.n
   return Number.isFinite(sent) && now - sent < EDIT_WINDOW_MS;
 }
 
-/** The element id of a message in the chat (the pinned bar jumps to it). */
+/** Element id of a message in the chat (the pinned bar scrolls to it). */
 export const messageElementId = (messageId: string) => `message-${messageId}`;
 
+/** Props from MessagesUI: the message, the member and the 4 actions. */
 type MessageMenuProps = {
   message: MessageRow;
   userId: string;
@@ -43,9 +39,15 @@ type MessageMenuProps = {
   onDeleteForEveryone: () => void;
 };
 
+/** Space between the ... button and its menu (px). */
 const MENU_GAP = 4;
+/** The menu keeps this distance from the chat's edges (px). */
 const EDGE = 4;
 
+/**
+ * The ... menu next to a message. message / userId come from the message list in MessagesUI;
+ * onEdit, onTogglePin, onDeleteForMe, onDeleteForEveryone come from MessagesClient through MessagesUI.
+ */
 export function MessageMenu({
   message,
   userId,
@@ -55,14 +57,12 @@ export function MessageMenu({
   onDeleteForEveryone,
 }: MessageMenuProps) {
   const [open, setOpen] = useState(false);
-  // Worked out when the menu opens, so "Edit" goes away after 5 minutes.
   const [canEdit, setCanEdit] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const mine = message.sender_id === userId;
 
-  // Place the menu inside the chat area (never cut off at its edges): above
-  // the button when there is room, otherwise below it.
+  // Places the menu inside the chat area: above the button when there is room, otherwise below it.
   useLayoutEffect(() => {
     const button = buttonRef.current;
     const menu = menuRef.current;
@@ -87,7 +87,7 @@ export function MessageMenu({
     menu.style.top = above ? `${b.top - h.top - height - MENU_GAP}px` : `${b.bottom - h.top + MENU_GAP}px`;
   }, [open, mine, canEdit]);
 
-  // Escape or a press outside closes the menu.
+  // While open: focus goes to the first item; Escape or a press outside closes it.
   useEffect(() => {
     if (!open) return;
     menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -109,7 +109,7 @@ export function MessageMenu({
     };
   }, [open]);
 
-  // Up / Down / Home / End move between the menu items.
+  /** Up / Down / Home / End move between the menu items. */
   const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
     if (items.length === 0) return;
@@ -120,7 +120,6 @@ export function MessageMenu({
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = items.length - 1;
     else if (event.key === "Tab") {
-      // Leave the menu: Tab goes on from the "..." button.
       setOpen(false);
       buttonRef.current?.focus();
     }
@@ -129,11 +128,13 @@ export function MessageMenu({
     items[next].focus();
   };
 
+  /** Opens / closes the menu (Edit is shown only while canEditMessage is true). */
   const toggle = () => {
     if (!open) setCanEdit(canEditMessage(message, userId));
     setOpen((value) => !value);
   };
 
+  /** Closes the menu, then runs the chosen action. */
   const choose = (action: () => void) => () => {
     setOpen(false);
     action();
@@ -144,6 +145,7 @@ export function MessageMenu({
 
   return (
     <div className="relative flex-shrink-0 self-center">
+      {/* The ... button of a message */}
       <button
         ref={buttonRef}
         type="button"
@@ -151,8 +153,6 @@ export function MessageMenu({
         aria-label="Message options"
         aria-haspopup="menu"
         aria-expanded={open}
-        // Always shown on touch screens; with a mouse it shows when the
-        // message is pointed at (or the button has keyboard focus).
         className={`rounded-lg p-1.5 text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 ${
           open
             ? "bg-muted text-foreground"
@@ -163,6 +163,7 @@ export function MessageMenu({
       </button>
 
       {open && (
+        // The menu: Edit (own text, first 5 minutes), Pin / Unpin, Delete for me, Delete for everyone (own only)
         <div
           ref={menuRef}
           role="menu"
@@ -197,6 +198,7 @@ export function MessageMenu({
   );
 }
 
+/** Props from MessagesUI: the old text, saving state, save and cancel. */
 type MessageEditorProps = {
   initialText: string;
   saving: boolean;
@@ -204,15 +206,18 @@ type MessageEditorProps = {
   onCancel: () => void;
 };
 
+/**
+ * Edit box that replaces a message bubble while editing. onSave goes to MessagesUI.saveEdit ->
+ * MessagesClient.handleEditMessage (database function edit_message).
+ */
 export function MessageEditor({ initialText, saving, onSave, onCancel }: MessageEditorProps) {
   const [text, setText] = useState(initialText);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const canSave = Boolean(text.trim()) && text.trim() !== initialText.trim() && !saving;
-  // Grows with the text, up to 8 lines (then it scrolls).
   const rows = Math.min(8, Math.max(2, text.split("\n").length + Math.floor(text.length / 45)));
 
-  // Start with the cursor after the text.
+  // Starts with the cursor after the text.
   useEffect(() => {
     const box = textRef.current;
     if (!box) return;
@@ -220,14 +225,14 @@ export function MessageEditor({ initialText, saving, onSave, onCancel }: Message
     box.setSelectionRange(box.value.length, box.value.length);
   }, []);
 
-  // Keep the whole editor in view (clear of the assistant's round button,
-  // scroll-mb-24) when it opens and while it grows.
+  // Keeps the whole edit box in view when it opens and while it grows.
   useEffect(() => {
     boxRef.current?.scrollIntoView({ block: "nearest" });
   }, [rows]);
 
   return (
     <div ref={boxRef} className="w-full scroll-mt-4 scroll-mb-24 rounded-2xl border border-primary/40 bg-card p-2 shadow-sm">
+      {/* Edit box: Enter saves, Shift+Enter makes a new line, Escape cancels (max 4000 characters) */}
       <textarea
         ref={textRef}
         aria-label="Edit message"
@@ -268,13 +273,16 @@ export function MessageEditor({ initialText, saving, onSave, onCancel }: Message
   );
 }
 
+/** Props from MessagesUI: the chat's pinned messages and unpin. */
 type PinnedBarProps = {
-  /** Oldest pin first. */
   pinned: MessageRow[];
   onUnpin: (message: MessageRow) => void;
 };
 
-/** One pinned message at a time (newest first); a tap jumps to it and shows the next one. */
+/**
+ * Bar above the chat with one pinned message at a time (newest first, up to 20). A tap scrolls to it
+ * and shows the next one; the pin button unpins (handleTogglePin).
+ */
 export function PinnedBar({ pinned, onUnpin }: PinnedBarProps) {
   const [step, setStep] = useState(0);
   if (pinned.length === 0) return null;
@@ -283,12 +291,12 @@ export function PinnedBar({ pinned, onUnpin }: PinnedBarProps) {
   const shown = pinned[pinned.length - 1 - position];
   const text = shown.body || shown.attachment_name || "Attachment";
 
+  /** Scrolls to the shown pinned message and highlights it (says so if it is older than the loaded ones). */
   const jump = () => {
     const target = document.getElementById(messageElementId(shown.id));
     if (target) {
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       target.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-      // A short yellow glow shows which message it is.
       target.animate?.(
         [{ backgroundColor: "rgba(251, 191, 36, 0.3)" }, { backgroundColor: "rgba(251, 191, 36, 0)" }],
         { duration: 1600, easing: "ease-out" },

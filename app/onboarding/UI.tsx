@@ -1,4 +1,7 @@
 "use client";
+// Profile setup form (draws only). All values and handlers come from OnboardingClient.tsx as props.
+
+/** Props that OnboardingClient passes in: field values, their setters, saving state, handleSave. */
 type OnboardingUIProps = {
   loading: boolean;
   saving: boolean;
@@ -42,13 +45,13 @@ type OnboardingUIProps = {
   handleSave: () => void;
 };
 
+/** Label of one form field (with a red * when required). Used inside OnboardingUI. */
 function FieldLabel({
   children,
   htmlFor,
   required = false,
 }: {
   children: string;
-  /** id of the field this label names (RG-32). */
   htmlFor: string;
   required?: boolean;
 }) {
@@ -60,6 +63,10 @@ function FieldLabel({
   );
 }
 
+/**
+ * The form: basic academic information, research profile, mentorship settings.
+ * Students see batch/session; alumni see graduation year, position and institution.
+ */
 export default function OnboardingUI({
   loading,
   saving,
@@ -109,17 +116,16 @@ export default function OnboardingUI({
 
   return (
     <main className="min-h-screen bg-gray-100 px-4 py-8">
+      {/* Header: title and the completeness bar */}
       <section className="mx-auto max-w-5xl">
         <div className="mb-6 rounded-3xl bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-950">
-                {/* 9 Nov 2026: AcademicOrbit rename */}
                 Complete your AcademicOrbit profile
               </h1>
 
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-                {/* 9 Nov 2026: AcademicOrbit rename */}
                 This information helps AcademicOrbit suggest better researchers,
                 alumni, mentors, collaborators, papers, and workspaces for you.
               </p>
@@ -147,6 +153,7 @@ export default function OnboardingUI({
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
+          {/* Form fields */}
           <section className="space-y-6 lg:col-span-2">
             <div className="rounded-3xl bg-white p-6 shadow-sm">
               <h2 className="text-xl font-bold text-gray-950">
@@ -348,6 +355,7 @@ export default function OnboardingUI({
             </div>
           </section>
 
+          {/* Mentorship settings (mentor / mentee) */}
           <section aria-label="Mentorship settings" className="space-y-6">
             <div className="rounded-3xl bg-white p-6 shadow-sm">
               <h2 className="text-xl font-bold text-gray-950">

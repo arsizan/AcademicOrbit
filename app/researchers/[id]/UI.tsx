@@ -1,9 +1,12 @@
 "use client";
 
-// 10 Nov 2026: left column that stops scrolling after its last card
+// One researcher's profile (draws only): cover, photo, name, buttons, about / expertise / interests
+// and recent research posts. All data and handlers come from ResearcherDetailClient.tsx.
+
 import { useCallback } from "react";
 import AppNav from "@/components/AppNav";
 
+/** The profile fields shown. */
 export type ResearcherProfile = {
   id: string;
   email: string | null;
@@ -16,16 +19,17 @@ export type ResearcherProfile = {
   cover_photo_url: string | null;
 };
 
+/** One of the person's posts in the list. */
 export type ResearchPost = {
   id: string;
   title: string | null;
-  /** Full text, or null when this reader may only see the abstract. */
   content: string | null;
   abstract: string | null;
   post_type: string | null;
   created_at: string | null;
 };
 
+/** Decides the Connect button (none / pending / connected / self). */
 export type ConnectionStatus =
   | "self"
   | "connected"
@@ -33,6 +37,7 @@ export type ConnectionStatus =
   | "received"
   | "none";
 
+/** Props from ResearcherDetailClient. */
 type ResearcherDetailUIProps = {
   loading: boolean;
   currentUserId: string;
@@ -47,6 +52,7 @@ type ResearcherDetailUIProps = {
   handleGoToFeed: () => void;
 };
 
+/** "a, b" -> ["a","b"] for the pills. */
 function splitTags(value: string | null) {
   if (!value) return [];
 
@@ -56,6 +62,7 @@ function splitTags(value: string | null) {
     .filter(Boolean);
 }
 
+/** Date of a post. */
 function formatTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
 
@@ -86,13 +93,12 @@ function formatTime(dateString: string | null) {
   }
 }
 
-// 10 Nov 2026: on large screens the left column (About, Expertise, Research
-// Interests) scrolls with the page until its last card is in view, then stays
-// there while the posts keep scrolling (like Facebook's profile page). A
-// column shorter than the window stays just under the top bar instead.
-const STICKY_TOP_PX = 76; // the 60 px top bar + 16 px
-const STICKY_BOTTOM_PX = 24; // kept free under the last card
+/** Distance of the sticky left column from the top (under the top bar). */
+const STICKY_TOP_PX = 76;
+/** Space under the sticky left column. */
+const STICKY_BOTTOM_PX = 24;
 
+/** Draws the page from the props it gets from ResearcherDetailClient. */
 export default function ResearcherDetailUI({
   loading,
   currentUserId,
@@ -105,8 +111,7 @@ export default function ResearcherDetailUI({
   handleGoToProfile,
   handleGoToFeed,
 }: ResearcherDetailUIProps) {
-  // 10 Nov 2026: where the left column stops (worked out again when its
-  // cards or the window change size)
+  /** Keeps the left column in view while the posts scroll (like a Facebook profile). */
   const stickyColumnRef = useCallback((column: HTMLElement | null) => {
     if (!column) return;
     const place = () => {
@@ -170,12 +175,11 @@ export default function ResearcherDetailUI({
     <main className="min-h-screen bg-gray-100">
       <AppNav activePage="researchers" />
 
+      {/* Cover, photo, name and buttons */}
       <section className="mx-auto max-w-6xl px-4 py-8">
         <div className="overflow-hidden rounded-3xl bg-white shadow-sm">
-          <div /* 2 Dec 2026: new design */ className="relative h-64 bg-ink bg-[url(/images/default-cover.svg)] bg-cover bg-center">
+          <div className="relative h-64 bg-ink bg-[url(/images/default-cover.svg)] bg-cover bg-center">
             {profile.cover_photo_url && (
-              // Cover photo from Supabase Storage: a plain <img> so it does not use
-              // Vercel's image-optimization quota.
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={profile.cover_photo_url}
@@ -190,13 +194,8 @@ export default function ResearcherDetailUI({
           <div className="px-6 pb-8">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-                {/* 10 Nov 2026: photo drawn above the cover (relative z-10).
-                    The cover is a positioned element, so it was painted over
-                    the top half of the photo. shrink-0 keeps it square. */}
-                <div /* 2 Dec 2026: new design */ className="relative z-10 -mt-20 h-36 w-36 shrink-0 overflow-hidden rounded-3xl border-4 border-white bg-accent shadow-lg">
+                <div className="relative z-10 -mt-20 h-36 w-36 shrink-0 overflow-hidden rounded-3xl border-4 border-white bg-accent shadow-lg">
                   {profile.profile_pic_url ? (
-                    // Avatar from Supabase Storage: a plain <img> so it does not use
-                    // Vercel's image-optimization quota.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={profile.profile_pic_url}
@@ -213,7 +212,6 @@ export default function ResearcherDetailUI({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-3xl font-bold text-gray-950">
-                      {/* 9 Nov 2026: AcademicOrbit rename */}
                       {profile.full_name || "AcademicOrbit User"}
                     </h1>
 
@@ -287,7 +285,7 @@ export default function ResearcherDetailUI({
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          {/* 10 Nov 2026: sticky left column (lg:sticky lg:self-start; its top comes from stickyColumnRef) */}
+          {/* Left column: about, expertise, interests */}
           <section
             ref={stickyColumnRef}
             aria-label="About this researcher"
@@ -347,6 +345,7 @@ export default function ResearcherDetailUI({
             </div>
           </section>
 
+          {/* Recent research posts */}
           <section className="lg:col-span-2">
             <div className="rounded-3xl bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between border-b border-gray-100 pb-4">

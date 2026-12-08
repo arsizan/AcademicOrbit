@@ -1,5 +1,10 @@
 "use client";
 
+// Requests page (/requests): every request the member received or sent, in one list:
+// collaboration requests (research_requests), connection / mentorship requests (profile_requests)
+// and full-paper access requests (paper_access_requests). Accept / decline and open the chat.
+// Drawn by ./UI.tsx (RequestsUI).
+
 import { useEffect, useEffectEvent, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
@@ -13,7 +18,7 @@ import RequestsUI, {
 import { logDev } from "@/lib/log";
 import { friendlyError, notify } from "@/lib/feedback";
 
-// Rows as loaded below.
+/** A collaboration request row as loaded from research_requests. */
 type ResearchRequestRow = {
   id: string;
   content_id: string | null;
@@ -26,8 +31,10 @@ type ResearchRequestRow = {
   updated_at: string | null;
 };
 
+/** A connection / mentorship request row (profile_requests). */
 type ProfileRequestRow = Omit<ResearchRequestRow, "content_id">;
 
+/** A full-paper access request row (paper_access_requests). */
 type PaperAccessRequestRow = {
   id: string;
   content_id: string;
@@ -41,6 +48,7 @@ type PaperAccessRequestRow = {
   rejected_at: string | null;
 };
 
+/** Sorts requests newest first. Called by loadRequests. */
 function sortByNewest(requests: UnifiedRequestView[]) {
   return [...requests].sort((a, b) => {
     const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
@@ -50,13 +58,14 @@ function sortByNewest(requests: UnifiedRequestView[]) {
   });
 }
 
+/** Name to show for a profile (full name, else email name). Passed to RequestsUI. */
 function getProfileName(profile: Profile | null | undefined) {
   return (
-    // 9 Nov 2026: AcademicOrbit rename
     profile?.full_name || profile?.email?.split("@")[0] || "AcademicOrbit User"
   );
 }
 
+/** Loads the requests and passes them with the handlers to RequestsUI. Rendered by app/requests/page.tsx. */
 export default function RequestsClient() {
   const router = useRouter();
 
@@ -74,6 +83,10 @@ export default function RequestsClient() {
   >([]);
   const [sentRequests, setSentRequests] = useState<UnifiedRequestView[]>([]);
 
+/**
+ * Checks sign-in, loads received and sent rows of the three request tables, the other people's
+ * profiles and the posts they are about, and turns them into one list (UnifiedRequestView).
+ */
 const loadRequests = async () => {
   try {
     const authUser = await getCurrentUserSafe();
@@ -373,17 +386,21 @@ const loadRequests = async () => {
   }
 };
 
+  /** Starts loadRequests() once when the page opens. */
   const loadRequestsOnMount = useEffectEvent(() => {
     loadRequests();
   });
 
+  // On open: load the requests.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an async load: its state changes come after its first await, which this rule does not follow
     loadRequestsOnMount();
   }, []);
 
-  // The chat of a collaboration request; the database finds or creates it
-  // and adds both people, in one step (audit RG-20).
+  /**
+   * Gets the chat of a collaboration request: the database function open_research_conversation()
+   * finds or creates it and adds both people. request comes from the clicked RequestCard.
+   */
   const ensureResearchConversation = async (request: UnifiedRequestView) => {
     if (request.kind !== "research") return null;
 
@@ -400,8 +417,11 @@ const loadRequests = async () => {
     return String(data);
   };
 
-  // The answer, what follows from it (a chat or a connection) and the notice
-  // to the sender are saved together by the database (audit RG-20).
+  /**
+   * Runs on Accept / Decline in a RequestCard. request = that card, nextStatus = the answer.
+   * Calls respond_to_research_request / respond_to_profile_request / respond_to_paper_access_request:
+   * the database saves the answer, opens the chat or connection and notifies the sender together.
+   */
   const handleUpdateStatus = async (
     request: UnifiedRequestView,
     nextStatus: RequestStatus,
@@ -436,13 +456,13 @@ const loadRequests = async () => {
     await loadRequests();
 
     if (typeof window !== "undefined") {
-      // 9 Nov 2026: AcademicOrbit rename
       window.dispatchEvent(new Event("academicorbit:refresh-nav-counts"));
     }
 
     setUpdatingId(null);
   };
 
+  /** Runs on "Open chat" of an accepted collaboration request: opens /messages?conversation=<id>. */
   const handleOpenMessages = async (request: UnifiedRequestView) => {
     if (request.kind !== "research") return;
 

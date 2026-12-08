@@ -1,10 +1,11 @@
 "use client";
 
-// 7 Dec 2026: useId, useState (the suggestion list), Link (the result tabs)
+// Discover page (draws only): search box with suggestions, result tabs and paper cards.
+// All data and handlers come from DiscoverClient.tsx.
+
 import { useId, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import AppNav from "@/components/AppNav";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import {
   Search,
@@ -17,37 +18,33 @@ import {
   Sparkles,
   AlertCircle,
   BookOpen,
-  // 7 Dec 2026: recent searches in the suggestion list
   Clock,
 } from "lucide-react";
 import type { Paper, SearchResult } from "@/lib/scholar/types";
-// 7 Dec 2026: the result tabs and the label on each result
 import { DISCOVER_CATEGORIES, paperKindLabel, type DiscoverCategory } from "@/lib/scholar/categories";
-// 7 Dec 2026: Research Runbook: keep a result with a workspace's seed papers
 import AddToWorkspace from "./AddToWorkspace";
 
-/** 7 Dec 2026: one line of the list under the search box. */
+/** One line of the suggestion list (a recent search or a suggestion). */
 export type Suggestion = { text: string; kind: "recent" | "suggestion" };
 
+/** Props from DiscoverClient. */
 type DiscoverUIProps = {
   checkingAuth: boolean;
   query: string;
   searching: boolean;
   result: SearchResult | null;
   errorMessage: string;
-  // 7 Dec 2026: setQuery was replaced by onQueryInput (it also asks for suggestions)
   handleSubmit: () => void;
   handleExampleSearch: (term: string) => void;
-  // 7 Dec 2026: suggestions while typing, and the result tabs
   suggestions: Suggestion[];
   onQueryInput: (text: string) => void;
   onPickSuggestion: (text: string) => void;
-  /** The search the shown results are for (the address), "" before any. */
   activeQuery: string;
   category: DiscoverCategory;
   categoryHref: (category: DiscoverCategory) => string;
 };
 
+/** Example searches shown before the first search. */
 const EXAMPLE_SEARCHES = [
   "federated learning for medical imaging",
   "rice leaf disease detection CNN",
@@ -55,6 +52,7 @@ const EXAMPLE_SEARCHES = [
   "Bangla natural language processing",
 ];
 
+/** First three author names, then "+N more". */
 function formatAuthors(authors: Paper["authors"]) {
   if (authors.length === 0) return "Unknown authors";
   const names = authors.slice(0, 3).map((a) => a.name);
@@ -62,11 +60,13 @@ function formatAuthors(authors: Paper["authors"]) {
   return names.join(", ");
 }
 
+/** 1234 -> "1.2k". */
 function compactNumber(value: number) {
   if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
   return String(value);
 }
 
+/** A small number label on a paper card (citations, h-index...). */
 function MetricChip({
   icon: Icon,
   label,
@@ -90,12 +90,15 @@ function MetricChip({
   );
 }
 
+/**
+ * One paper: title, authors, venue, year, kind, citation numbers, links and Add to workspace.
+ * paper comes from the search result list in DiscoverUI.
+ */
 function PaperCard({ paper }: { paper: Paper }) {
   const journal = paper.journal;
 
   return (
     <article className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40">
-      {/* 7 Dec 2026: what kind of work it is (Journal article, Conference paper, ...) */}
       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         {paperKindLabel(paper.type, paper.venueType ?? null)}
       </p>
@@ -225,19 +228,13 @@ function PaperCard({ paper }: { paper: Paper }) {
           </a>
         )}
 
-        {/* 7 Dec 2026: Research Runbook */}
         <AddToWorkspace paper={paper} />
       </div>
     </article>
   );
 }
 
-/*
- * 7 Dec 2026: suggestions while typing, like Google's. The list opens under
- * the box; Up and Down move through it, Enter searches the highlighted line
- * (or what was typed), Escape closes it. A click on a line searches it.
- * Recent searches have a clock; the part not typed yet is in bold.
- */
+/** A suggestion with the part not typed yet in bold. */
 function SuggestionText({ text, typed }: { text: string; typed: string }) {
   const start = typed.trim().toLowerCase();
   if (start && text.toLowerCase().startsWith(start)) {
@@ -251,6 +248,10 @@ function SuggestionText({ text, typed }: { text: string; typed: string }) {
   return <span>{text}</span>;
 }
 
+/**
+ * The search box and its suggestion list (keyboard: Up / Down / Enter / Escape).
+ * query, suggestions and the handlers come from DiscoverClient through DiscoverUI.
+ */
 function SearchBox({
   query,
   searching,
@@ -272,12 +273,14 @@ function SearchBox({
   const showList = open && suggestions.length > 0;
   const activeIndex = active < suggestions.length ? active : -1;
 
+  /** Searches the picked suggestion. */
   const pick = (text: string) => {
     setOpen(false);
     setActive(-1);
     onPickSuggestion(text);
   };
 
+  /** Up / Down move through the list, Enter searches, Escape closes it. */
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (suggestions.length === 0) return;
@@ -304,7 +307,6 @@ function SearchBox({
   return (
     <form
       role="search"
-      // Named, so it is told apart from the search in the top bar.
       aria-label="Research literature"
       className="mt-6 flex flex-col gap-2 sm:flex-row"
       onSubmit={(event) => {
@@ -361,7 +363,6 @@ function SearchBox({
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === activeIndex}
-              // Before the box loses focus, so the click is not lost.
               onMouseDown={(event) => {
                 event.preventDefault();
                 pick(item.text);
@@ -396,7 +397,7 @@ function SearchBox({
   );
 }
 
-/* 7 Dec 2026: the result tabs under the box, like Google's (All first). */
+/** Result tabs (All, Journal articles, Conference papers, Books, ...). categoryHref = discoverHref. */
 function CategoryTabs({
   category,
   categoryHref,
@@ -433,6 +434,7 @@ function CategoryTabs({
   );
 }
 
+/** Draws the page from the props it gets from DiscoverClient. */
 export default function DiscoverUI({
   checkingAuth,
   query,
@@ -441,7 +443,6 @@ export default function DiscoverUI({
   errorMessage,
   handleSubmit,
   handleExampleSearch,
-  // 7 Dec 2026
   suggestions,
   onQueryInput,
   onPickSuggestion,
@@ -450,7 +451,6 @@ export default function DiscoverUI({
   categoryHref,
 }: DiscoverUIProps) {
   if (checkingAuth) {
-    // 9 Nov 2026: AcademicOrbit rename
     return <AppSkeleton activePage="search" variant="generic" />;
   }
 
@@ -463,6 +463,7 @@ export default function DiscoverUI({
       <AppNav activePage="search" />
 
       <div className="mx-auto max-w-4xl px-4 py-8">
+        {/* Header and search box */}
         <header>
           <h1 className="text-2xl font-bold text-foreground">Discover research</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -471,7 +472,6 @@ export default function DiscoverUI({
           </p>
         </header>
 
-        {/* 7 Dec 2026: the box with suggestions while typing */}
         <SearchBox
           query={query}
           searching={searching}
@@ -481,7 +481,6 @@ export default function DiscoverUI({
           handleSubmit={handleSubmit}
         />
 
-        {/* 7 Dec 2026: the result tabs, once something was searched */}
         {activeQuery && <CategoryTabs category={category} categoryHref={categoryHref} />}
 
         {errorMessage && (
@@ -492,6 +491,7 @@ export default function DiscoverUI({
         )}
 
         {!result && !searching && !errorMessage && (
+          // Before searching: example searches
           <section className="mt-10">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Try one of these
@@ -518,8 +518,8 @@ export default function DiscoverUI({
         )}
 
         {result && !searching && (
+          // Search results
           <section className="mt-8" aria-labelledby="discover-results-heading">
-            {/* 7 Dec 2026: a heading for the results (the papers' titles are h3) */}
             <h2 id="discover-results-heading" className="sr-only">
               Results
             </h2>

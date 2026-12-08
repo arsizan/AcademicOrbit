@@ -1,19 +1,21 @@
 "use client";
 
+// What a reader can do on a post card: comment, save, ask to collaborate, ask for the full paper, copy
+// the link, hide, report, and (author) make / remove preview pictures. Shared by the Feed, Profile and
+// Topic pages; PostList's buttons call these.
+
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { createNotification } from "@/lib/notifications";
 import { confirmAction, friendlyError, notify, showCopyDialog } from "@/lib/feedback";
 import { logDev } from "@/lib/log";
 import type { Post } from "./types";
-// 3 Dec 2026: preview pictures for a post made before they existed
 import { attachmentPreviewSources, makeAndSavePreviews, type PreviewSource } from "./savePreviews";
 import { PUBLIC_BUCKET_NAME } from "./loadPosts";
 
-/*
- * What a reader can do with a post card (comment, save, ask to collaborate,
- * ask for the full paper, copy the link, hide, report), shared by the Feed and
- * Topic pages (audit RG-24). `refresh` reloads that page's posts.
+/**
+ * userId / fullName = the reader; posts = the page's posts; refresh = reloads that page's posts.
+ * Returns the form state and every handler.
  */
 export function usePostActions({
   userId,
@@ -43,9 +45,12 @@ export function usePostActions({
     string | null
   >(null);
 
-  // 3 Dec 2026: the post whose preview pictures are being made.
   const [makingPreviewsPostId, setMakingPreviewsPostId] = useState<string | null>(null);
 
+  /**
+   * Comment sent: inserts into comments and notifies the post's author (not for one's own post).
+   * contentId = the post.
+   */
   const handleCreateComment = async (contentId: string) => {
     const commentText = commentDrafts[contentId]?.trim();
 
@@ -96,6 +101,7 @@ export function usePostActions({
     }
   };
 
+  /** Save / Unsave: adds or removes a saved_posts row. */
   const handleToggleSave = async (post: Post) => {
     if (!userId) {
       notify("Log in to save posts.", "error");
@@ -135,6 +141,10 @@ export function usePostActions({
     setSavingPostId(null);
   };
 
+  /**
+   * Collaboration form's "Send Request": inserts a research_requests row (collaboration, pending) to the
+   * author and notifies them. One request per post.
+   */
   const handleSendCollaborationRequest = async (post: Post) => {
     if (!userId) {
       notify("Log in to request collaboration.", "error");
@@ -204,6 +214,7 @@ export function usePostActions({
     });
   };
 
+  /** Full paper form's "Request Access": inserts a paper_access_requests row (pending) and notifies the author. */
   const handleRequestFullPaperAccess = async (post: Post) => {
     if (!userId) {
       notify("Log in to request paper access.", "error");
@@ -277,6 +288,7 @@ export function usePostActions({
     });
   };
 
+  /** "Copy link to this post": copies <site>/feed?post=<id> (or shows it in a copy box). */
   const handleCopyPostLink = async (post: Post) => {
     const link = `${window.location.origin}/feed?post=${post.id}`;
 
@@ -288,6 +300,7 @@ export function usePostActions({
     }
   };
 
+  /** "Hide" (after a confirm box): inserts a hidden_posts row; the post disappears for this reader only. */
   const handleHidePost = async (post: Post) => {
     if (!userId) {
       notify("Log in to hide posts.", "error");
@@ -323,10 +336,9 @@ export function usePostActions({
     notify("Post hidden from your feed.", "success");
   };
 
-  /*
-   * 3 Dec 2026: the author makes preview pictures for a post that has none
-   * (posts made before previews existed, or when making them failed). Only
-   * the post's public files are read, in the author's browser.
+  /**
+   * Author's "Make preview pictures" for a post that has none: reads its public files in the author's
+   * browser and saves the pictures (makeAndSavePreviews).
    */
   const handleMakePreviews = async (post: Post) => {
     if (!userId || post.user_id !== userId || makingPreviewsPostId) return;
@@ -367,10 +379,9 @@ export function usePostActions({
     }
   };
 
-  /*
-   * 3 Dec 2026: the author takes the preview pictures off a post (when the
-   * pictures found in a file are not the right ones). The post and its files
-   * stay as they are.
+  /**
+   * Author's "Remove preview pictures" (after a confirm box): deletes the paper_extracted_images rows
+   * and their pictures. The post and its files stay.
    */
   const handleRemovePreviews = async (post: Post) => {
     if (!userId || post.user_id !== userId || makingPreviewsPostId) return;
@@ -410,6 +421,7 @@ export function usePostActions({
     }
   };
 
+  /** Report form sent: inserts a post_reports row (reason, details) for the admins. */
   const handleReportPost = async (post: Post, reason: string, details: string) => {
     if (!userId) {
       notify("Log in to report posts.", "error");
@@ -440,7 +452,6 @@ export function usePostActions({
       return;
     }
 
-    // 9 Nov 2026: AcademicOrbit rename
     notify("Report submitted. Thank you for helping keep AcademicOrbit safe.", "success");
   };
 
@@ -466,11 +477,11 @@ export function usePostActions({
     handleCopyPostLink,
     handleHidePost,
     handleReportPost,
-    // 3 Dec 2026
     makingPreviewsPostId,
     handleMakePreviews,
     handleRemovePreviews,
   };
 }
 
+/** Everything usePostActions returns (passed to PostList as actions). */
 export type PostActions = ReturnType<typeof usePostActions>;

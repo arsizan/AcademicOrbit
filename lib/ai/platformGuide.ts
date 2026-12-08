@@ -1,38 +1,23 @@
-/*
- * 2 Dec 2026: everything the assistant knows about AcademicOrbit itself.
- *
- * The help answers (lib/ai/platformHelp.ts) are written from this guide and
- * nothing else, so it has to be right: every page, button name and limit here
- * was checked against the app on 2 Dec 2026. When a page or a button changes,
- * change it here too; tests/e2e/assistant.spec.mjs checks the names that matter
- * most still appear in the app's code.
- *
- * Only facts any member can see on the site belong here. Never add keys,
- * server or database details, table names, internal code paths or anything
- * about a particular member: whatever is in this text can end up in an answer.
- *
- * The numbers come from the same constants the app uses (post types, upload
- * limits, password rule, minimum age), so they cannot drift apart.
- *
- * 3 Dec 2026: updated for Settings, the Menu on every page, the pop-up post
- * editor, the profile reminder, preview pictures, the profile's tabs, plain
- * topic tags and co-author cards.
- */
+// Everything the AI assistant knows about AcademicOrbit itself: pages, buttons, limits and rules.
+// Help answers (lib/ai/platformHelp.ts) are written only from this guide, so keep it true: when a page
+// or button changes, change it here too. Only public product facts, never data or settings.
 
 import { POST_TYPES, POST_TYPE_GROUPS } from "../posts/postTypes";
 import { MAX_CHAT_FILE_BYTES, MAX_FILE_BYTES, MAX_IMAGE_BYTES } from "../uploadRules";
 import { PASSWORD_HINT } from "../passwordPolicy";
 import { CONTACT_EMAIL, MINIMUM_AGE, OPERATOR_DETAILS, OPERATOR_NAME } from "../legal";
 
+/** Bytes as "25 MB". */
 const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
 
-/** How a member reaches a person for things the app cannot do. */
+/** How a member reaches a person for things the app cannot do (the contact email). */
 export function contactLine(): string {
   return CONTACT_EMAIL
     ? `email ${CONTACT_EMAIL}`
     : "use the contact address on the Privacy Policy page (/privacy)";
 }
 
+/** The post types with their hints, for the guide. */
 function postTypeList(): string {
   return POST_TYPE_GROUPS.map((group) => {
     const types = POST_TYPES.filter((type) => type.group === group)
@@ -42,11 +27,10 @@ function postTypeList(): string {
   }).join("\n");
 }
 
-// ─── Links the assistant may offer ─────────────────────────────────────────
-// The model picks keys from this list; the server turns them into links. A
-// model never writes a link itself, so it cannot send anyone elsewhere. The
-// panel shows them as "Go to <label>".
-
+/**
+ * The only links the assistant may offer. The model picks a key; the server makes the link, so a model
+ * never writes a link itself.
+ */
 export const HELP_LINKS = {
   feed: { href: "/feed", label: "Feed" },
   discover: { href: "/discover", label: "Discover" },
@@ -58,7 +42,6 @@ export const HELP_LINKS = {
   notifications: { href: "/notifications", label: "Notifications" },
   profile: { href: "/profile", label: "your profile" },
   profile_setup: { href: "/onboarding?next=/profile", label: "profile setup" },
-  // 3 Dec 2026
   settings: { href: "/settings", label: "Settings" },
   workspaces: { href: "/workspace", label: "Workspaces" },
   mentorship: { href: "/mentorship", label: "Mentorship" },
@@ -68,11 +51,12 @@ export const HELP_LINKS = {
   terms: { href: "/terms", label: "Terms of Service" },
 } as const;
 
+/** A key of HELP_LINKS. */
 export type HelpLinkKey = keyof typeof HELP_LINKS;
+/** All keys of HELP_LINKS. */
 export const HELP_LINK_KEYS = Object.keys(HELP_LINKS) as HelpLinkKey[];
 
-// ─── The page the member is on ─────────────────────────────────────────────
-
+/** Names of the site's pages, by path. */
 const PAGES: { match: RegExp; name: string }[] = [
   { match: /^\/feed$/, name: "the Feed" },
   { match: /^\/discover$/, name: "Discover (literature search)" },
@@ -86,10 +70,8 @@ const PAGES: { match: RegExp; name: string }[] = [
   { match: /^\/profile$/, name: "their own profile page" },
   { match: /^\/profile\/orcid$/, name: "the ORCID verification page" },
   { match: /^\/onboarding$/, name: "Profile setup" },
-  // 3 Dec 2026
   { match: /^\/settings$/, name: "Settings" },
   { match: /^\/workspace$/, name: "Workspaces" },
-  // 7 Dec 2026: Research Runbook
   { match: /^\/workspace\/handover$/, name: "a workspace's handover summary" },
   { match: /^\/mentorship$/, name: "the Mentorship page" },
   { match: /^\/recommendations$/, name: "Collaborator suggestions" },
@@ -100,10 +82,7 @@ const PAGES: { match: RegExp; name: string }[] = [
   { match: /^\/terms$/, name: "the Terms of Service" },
 ];
 
-/**
- * The page's name for the prompt, from the path the panel sent ("/messages"),
- * or null. Only the pages above are named; ids and anything else are dropped.
- */
+/** The page's name for the prompt, from the path the panel sent ("/messages"), or null. */
 export function describePage(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const path = raw.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
@@ -111,21 +90,17 @@ export function describePage(raw: unknown): string | null {
   return PAGES.find((page) => page.match.test(path))?.name ?? null;
 }
 
-/** A short key for the page, for the answer cache ("messages", "researchers"). */
+/** A short key of the page for the answer cache ("messages"). */
 export function pageKey(raw: unknown): string {
   if (typeof raw !== "string") return "none";
   const first = raw.split(/[?#]/)[0].split("/")[1] || "";
   return /^[a-z-]{1,20}$/.test(first) ? first : "none";
 }
 
-// ─── The guide ─────────────────────────────────────────────────────────────
-
-// 7 Dec 2026: Discover's suggestions and result tabs added below.
-// 7 Dec 2026: the workspace's Research Runbook (brief, seed papers, experiment
-// log, Share as post, handover summary) and Discover's "Add to workspace".
-// 3 Dec 2026: updated below: the screen layout and the Menu, the Feed's pop-up
-// editor and reminder, the profile's tabs, Settings, preview pictures, reading
-// posts (Show more, #tags, co-authors), editing the profile and the account.
+/**
+ * The guide text: what the site is, every page and its buttons, limits and rules, and what the
+ * assistant cannot do.
+ */
 export function platformGuide(): string {
   return `ACADEMICORBIT MEMBER GUIDE (checked against the app, 3 December 2026)
 

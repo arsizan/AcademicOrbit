@@ -1,11 +1,7 @@
-/**
- * One error type for every LLM provider.
- *
- * It lives in its own file so that `provider.ts` can import the adapters and the
- * adapters can import the error without a cycle. The route only ever sees this
- * type, so swapping providers never changes error handling upstream.
- */
+// One error type and the request shapes for every AI provider (Gemini, Claude). The API route only
+// ever sees AiError, so changing provider changes nothing above.
 
+/** An AI error with an HTTP status for the route (e.g. 429 out of quota, 500 no key, 502 bad reply). */
 export class AiError extends Error {
   readonly status: number;
 
@@ -17,9 +13,8 @@ export class AiError extends Error {
 }
 
 /**
- * What to write in the server log about a provider's error reply. Error
- * bodies can repeat the user's question, so in production only the error code
- * is kept (audit RG-28); in development the start of the body helps debugging.
+ * What to write in the server log about a provider's error reply: in production only the error code
+ * (the body can repeat the user's question).
  */
 export function providerErrorForLog(body: string): string {
   if (process.env.NODE_ENV !== "production") return body.slice(0, 500);
@@ -35,42 +30,26 @@ export function providerErrorForLog(body: string): string {
   }
 }
 
-/** The shape every adapter accepts. Modelled on a tool/function declaration. */
+/** The answer's shape (name, description, JSON schema) every adapter accepts. */
 export type ToolSpec = {
   name: string;
   description: string;
   input_schema: Record<string, unknown>;
 };
 
+/** One request: system prompt, user message, tool, limits, model, temperature. */
 export type GenerateArgs = {
   system: string;
   userMessage: string;
   tool: ToolSpec;
   maxTokens?: number;
   timeoutMs?: number;
-  /**
-   * Override the provider's default model for this one call. Used by the cheap
-   * routing step, which does not need the model that writes the answers.
-   */
   model?: string;
-  /**
-   * 2 Dec 2026: how freely the model words its reply. Unset keeps each
-   * adapter's default (0.2 for Gemini). The platform help answers use a little
-   * more, so they read like a person and not a manual.
-   */
   temperature?: number;
 };
 
+/** The same, plus the field to stream (partialField) and onPartial for the text so far. */
 export type GenerateStreamArgs = GenerateArgs & {
-  /**
-   * Name of the top-level string property in the tool schema whose value should
-   * be reported as it arrives — "answer", here.
-   */
   partialField: string;
-  /**
-   * Called with the WHOLE value so far, not the newest fragment. Cumulative
-   * snapshots cost a few hundred extra bytes on a 5-sentence answer and remove
-   * every partial-escape and split-token edge case from the client.
-   */
   onPartial: (textSoFar: string) => void;
 };

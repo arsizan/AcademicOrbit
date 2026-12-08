@@ -1,29 +1,27 @@
 "use client";
 
+// "Complete your profile" reminder on the Feed: completeness % and the missing fields, with a link to
+// finish. The x hides it until the browser tab is closed (sessionStorage).
+
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { UserRoundPen, X } from "lucide-react";
 
-/*
- * 3 Dec 2026: the reminder to complete the profile, on the Feed. On wide
- * screens it pops up at the top of the right column, where it covers
- * nothing; on phones and tablets it is a card above the post box. The X
- * closes it until the browser tab is closed (a new visit shows it again while
- * the profile is incomplete). Before, an incomplete profile was sent to the
- * setup form on every visit.
- */
-
+/** Browser storage key that remembers the reminder was closed (this tab only). */
 const CLOSED_KEY = "academicorbit.profile-reminder.closed";
 
-// Whether it was closed in this tab, shared by every copy on the page.
+/** Closed in this tab (shared by both copies on the page). */
 let closedInMemory = false;
+/** Copies of the reminder to tell when it is closed. */
 const listeners = new Set<() => void>();
+/** Lets React know when the reminder is closed. */
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
   return () => {
     listeners.delete(onChange);
   };
 }
+/** True when the reminder was closed in this tab. */
 function isClosed() {
   if (closedInMemory) return true;
   try {
@@ -32,17 +30,22 @@ function isClosed() {
     return false;
   }
 }
+/** On the server it is never closed. */
 const notClosedOnServer = () => false;
+/** x button: hides every copy until the tab is closed. */
 function closeReminder() {
   closedInMemory = true;
   try {
     window.sessionStorage.setItem(CLOSED_KEY, "1");
   } catch {
-    // Storage is off: it stays closed until the page is reloaded.
   }
   listeners.forEach((onChange) => onChange());
 }
 
+/**
+ * score / missing come from lib/profileCompletion (FeedClient). Hidden at 100% or when closed.
+ * The link goes to /profile (only the photo is missing) or the setup form /onboarding.
+ */
 export default function ProfileReminder({
   score,
   missing,
@@ -50,20 +53,19 @@ export default function ProfileReminder({
 }: {
   score: number;
   missing: string[];
-  /** Where it shows (the Feed has one copy for phones, one for wide screens). */
   className?: string;
 }) {
   const closed = useSyncExternalStore(subscribe, isClosed, notClosedOnServer);
 
   if (closed || score >= 100 || missing.length === 0) return null;
 
-  // The photo is added on the profile page; everything else in the setup form.
   const onlyPhoto = missing.length === 1 && missing[0] === "Profile photo";
   const href = onlyPhoto ? "/profile" : "/onboarding?next=/feed";
   const shown = missing.slice(0, 3).join(", ");
   const more = missing.length - 3;
 
   return (
+    // The reminder card
     <aside
       aria-label="Complete your profile"
       className={`relative rounded-2xl border border-border bg-card p-4 shadow-sm delay-300 duration-500 animate-in fade-in fill-mode-backwards slide-in-from-bottom-3 motion-reduce:animate-none lg:shadow-lg lg:shadow-slate-900/[0.06] lg:slide-in-from-right-4 ${className}`}
@@ -90,6 +92,7 @@ export default function ProfileReminder({
       </div>
 
       <div className="mt-3.5 flex items-center gap-3">
+        {/* Completeness bar */}
         <div
           role="progressbar"
           aria-label="Profile completeness"

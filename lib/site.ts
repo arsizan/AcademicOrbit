@@ -1,29 +1,20 @@
+// Site name, address and page metadata.
+
 import type { Metadata } from "next";
 
-/*
- * Site name, address and page metadata (audit RG-34).
- *
- * 9 Nov 2026: AcademicOrbit rename.
- * The public address is https://www.academicorbit.com (www is the main address;
- * academicorbit.com and the old vercel.app address redirect to it). Set
- * NEXT_PUBLIC_SITE_URL only to use another address. Links in search results and
- * link previews are built from it.
- */
+/** The site's name. */
 export const SITE_NAME = "AcademicOrbit";
 
+/** Public address: https://www.academicorbit.com (or NEXT_PUBLIC_SITE_URL), without a trailing /. */
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.academicorbit.com"
 ).replace(/\/+$/, "");
 
-// 12 Nov 2026: SEO. The main search phrase first ("research collaboration
-// platform") and who it is for, in under 160 characters (what Google shows).
+/** Description for search engines and link previews (under 160 characters). */
 export const SITE_DESCRIPTION =
   "Free research collaboration platform for students, faculty and alumni. Publish research, find collaborators and mentors, and search 250M published works.";
 
-/**
- * Metadata for a page behind the login: it gets a title, but search engines
- * are asked not to list it (they would only see the login redirect).
- */
+/** Metadata for a page behind the login: a title, and search engines are asked not to list it. */
 export function privatePage(title: string, description?: string): Metadata {
   return {
     title,

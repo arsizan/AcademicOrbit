@@ -1,16 +1,22 @@
 "use client";
 
+// Workspace > Meetings: "Local Meeting Recording" box under an open meeting. Records the screen / tab
+// with the browser (MediaRecorder), downloads the video to this computer and saves only its details
+// (name, length, who recorded) in workspace_recordings. The video itself is never uploaded.
+
 import { useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Video, Square, AlertCircle, Download, Circle } from "lucide-react";
 import { logDev } from "@/lib/log";
 import { notify } from "@/lib/feedback";
 
+/** The open meeting (id and title). */
 type Meeting = {
   id: string;
   title: string;
 };
 
+/** Props from WorkspaceUI (Meetings tab): workspace, meeting, member and onSaved. */
 type LocalRecorderProps = {
   workspaceId: string;
   meeting: Meeting;
@@ -18,6 +24,7 @@ type LocalRecorderProps = {
   onSaved: () => void;
 };
 
+/** First video format this browser can record (WebM VP9 / VP8 / plain WebM). */
 function getSupportedMimeType() {
   const options = [
     "video/webm;codecs=vp9,opus",
@@ -35,6 +42,7 @@ function getSupportedMimeType() {
   return "";
 }
 
+/** Saves the recorded video to this computer as fileName. */
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -46,6 +54,10 @@ function downloadBlob(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * workspaceId / meeting / userId come from WorkspaceUI; onSaved = WorkspaceClient's
+ * handleReloadCurrentWorkspace (reloads the Recordings list).
+ */
 export default function LocalRecorder({
   workspaceId,
   meeting,
@@ -61,6 +73,10 @@ export default function LocalRecorder({
   const chunksRef = useRef<Blob[]>([]);
   const startedAtRef = useRef<number>(0);
 
+  /**
+   * Runs on "Start Recording": asks which screen / tab to record (getDisplayMedia), records it, and
+   * when it stops downloads AcademicOrbit_<meeting>_<time>.webm and inserts its details into workspace_recordings.
+   */
   const handleStartRecording = async () => {
     if (!navigator.mediaDevices?.getDisplayMedia) {
       notify("Screen/tab recording is not supported in this browser.", "info");
@@ -97,7 +113,6 @@ export default function LocalRecorder({
         const safeTitle = meeting.title
           .replace(/[^\w\-]+/g, "_")
           .slice(0, 50);
-        // 9 Nov 2026: AcademicOrbit rename
         const fileName = `AcademicOrbit_${safeTitle}_${Date.now()}.webm`;
 
         downloadBlob(blob, fileName);
@@ -149,6 +164,7 @@ export default function LocalRecorder({
     }
   };
 
+  /** Runs on "Stop Recording" (stopping the screen share in the browser also stops it). */
   const handleStopRecording = () => {
     if (recorderRef.current?.state === "recording") {
       recorderRef.current.stop();
@@ -194,7 +210,6 @@ export default function LocalRecorder({
           )}
         </div>
 
-        {/* Live indicator */}
         {recording && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 border border-red-100">
             <span className="relative flex h-2.5 w-2.5">
@@ -207,7 +222,6 @@ export default function LocalRecorder({
           </div>
         )}
 
-        {/* Last downloaded file */}
         {lastFileName && !recording && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
             <Download className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
@@ -218,11 +232,9 @@ export default function LocalRecorder({
           </div>
         )}
 
-        {/* Permanent note */}
         <div className="flex items-start gap-2 mt-3 text-[11px] text-amber-700 leading-relaxed">
           <AlertCircle className="w-3 h-3 flex-shrink-0 mt-0.5" />
           <p>
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             Recording is browser-local (MediaRecorder). The .webm video is downloaded to your machine; only metadata (file name, duration, who recorded, meeting reference) is saved on AcademicOrbit.
           </p>
         </div>

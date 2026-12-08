@@ -1,5 +1,9 @@
 "use client";
 
+// Admin console (/admin): numbers at a glance, reported posts (dismiss / remove), the error log and
+// the audit log. All data comes from admin-only database functions; someone who is not in the
+// admins table gets nothing back.
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,14 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { confirmAction, friendlyError, notify } from "@/lib/feedback";
 import { logDev } from "@/lib/log";
 
-/*
- * Admin console: numbers at a glance, the moderation queue (reported posts),
- * the error log (Phase 5) and the audit log. Everything here comes from
- * admin-only database functions;
- * a person who is not in public.admins gets nothing back, whatever this page
- * does. Admins are added in the SQL editor (see supabase/README.md).
- */
-
+/** Counts from admin_overview(): members, posts, open reports... */
 type Overview = {
   users: number;
   new_users_7d: number;
@@ -29,6 +26,7 @@ type Overview = {
   admins: number;
 };
 
+/** A reported post in the moderation queue (admin_report_queue). */
 type ReportedPost = {
   content_id: string;
   post_title: string | null;
@@ -46,6 +44,7 @@ type ReportedPost = {
   resolution_note: string | null;
 };
 
+/** One audit-log line (who did what, when). */
 type AuditEntry = {
   id: number;
   occurred_at: string;
@@ -57,6 +56,7 @@ type AuditEntry = {
   details: Record<string, unknown> | null;
 };
 
+/** One error-log group (admin_error_reports). */
 type ErrorReport = {
   id: number;
   source: "browser" | "server";
@@ -70,15 +70,18 @@ type ErrorReport = {
   first_seen: string;
   last_seen: string;
   resolved_at: string | null;
-  /** How many errors are open in all (the list itself stops at 50). */
   open_count: number | string;
 };
 
+/** Which reports are listed: pending or closed. */
 type QueueTab = "pending" | "resolved";
 
+/** Reported posts per page. */
 const QUEUE_PAGE = 20;
+/** Audit-log lines per page. */
 const AUDIT_PAGE = 30;
 
+/** Readable names of the audit-log actions. */
 const ACTION_LABELS: Record<string, string> = {
   "admin.added": "Admin added",
   "admin.removed": "Admin removed",
@@ -94,6 +97,7 @@ const ACTION_LABELS: Record<string, string> = {
   "error.fixed": "Error marked as fixed",
 };
 
+/** Date and time for the admin lists. */
 function formatDate(value: string | null) {
   if (!value) return "";
   try {
@@ -109,6 +113,7 @@ function formatDate(value: string | null) {
   }
 }
 
+/** Short text from an audit entry's details (post title, reason...). */
 function describeDetails(entry: AuditEntry) {
   const details = entry.details || {};
   const parts: string[] = [];
@@ -121,6 +126,7 @@ function describeDetails(entry: AuditEntry) {
   return parts.join(" · ");
 }
 
+/** The admin console. Rendered by app/admin/page.tsx. */
 export default function AdminClient() {
   const router = useRouter();
 
@@ -147,6 +153,7 @@ export default function AdminClient() {
   const [busyErrorIds, setBusyErrorIds] = useState<Set<number>>(() => new Set());
   const errorsHeadingRef = useRef<HTMLHeadingElement>(null);
 
+  /** Loads the counts (admin_overview()). */
   const loadOverview = useCallback(async () => {
     const { data, error } = await supabase.rpc("admin_overview");
     if (error) {
@@ -156,6 +163,7 @@ export default function AdminClient() {
     setOverview(data as Overview);
   }, []);
 
+  /** Loads reported posts. tab = pending / closed, offset = paging (from switchQueueTab or Load more). */
   const loadQueue = useCallback(async (tab: QueueTab, offset: number) => {
     setLoadingQueue(true);
     try {
@@ -180,6 +188,7 @@ export default function AdminClient() {
     }
   }, []);
 
+  /** Loads the audit log; before = id to page from (Load more). */
   const loadAudit = useCallback(async (before: number | null) => {
     setLoadingAudit(true);
     try {
@@ -203,6 +212,7 @@ export default function AdminClient() {
     }
   }, []);
 
+  /** Loads the error log; includeFixed = also show errors marked fixed. */
   const loadErrors = useCallback(async (includeFixed: boolean) => {
     setLoadingErrors(true);
     try {
@@ -230,6 +240,7 @@ export default function AdminClient() {
     }
   }, []);
 
+  // On open: checks sign-in and is_admin(); admins get all four sections loaded.
   useEffect(() => {
     let cancelled = false;
 
@@ -265,6 +276,7 @@ export default function AdminClient() {
     };
   }, [router, loadOverview, loadQueue, loadErrors, loadAudit]);
 
+  /** Switches the reports list between pending and closed. */
   const switchQueueTab = (tab: QueueTab) => {
     if (tab === queueTab) return;
     setQueueTab(tab);
@@ -272,16 +284,19 @@ export default function AdminClient() {
     void loadQueue(tab, 0);
   };
 
+  /** Reloads counts, queue and audit log after a dismiss / remove. */
   const refreshAfterAction = async () => {
     await Promise.all([loadOverview(), loadQueue(queueTab, 0), loadAudit(null)]);
   };
 
+  /** Shows or hides errors already marked fixed. */
   const toggleFixedErrors = () => {
     const next = !showFixedErrors;
     setShowFixedErrors(next);
     void loadErrors(next);
   };
 
+  /** Marks one error row as busy while its button works. */
   const setErrorBusy = (id: number, busy: boolean) =>
     setBusyErrorIds((current) => {
       const next = new Set(current);
@@ -290,6 +305,7 @@ export default function AdminClient() {
       return next;
     });
 
+  /** Runs on "Mark fixed" of an error group: admin_resolve_error(). */
   const handleFixError = async (report: ErrorReport) => {
     if (busyErrorIds.has(report.id)) return;
     setErrorBusy(report.id, true);
@@ -304,13 +320,13 @@ export default function AdminClient() {
 
       notify("Marked as fixed. If it happens again, it comes back to the list.", "success");
       await Promise.all([loadErrors(showFixedErrors), loadAudit(null)]);
-      // The item is gone from the list: keep the keyboard in this section.
       errorsHeadingRef.current?.focus();
     } finally {
       setErrorBusy(report.id, false);
     }
   };
 
+  /** Runs on "Dismiss": the post stays, its open reports are closed (admin_dismiss_reports()). */
   const handleDismiss = async (post: ReportedPost) => {
     const confirmed = await confirmAction({
       title: "Dismiss these reports?",
@@ -339,6 +355,10 @@ export default function AdminClient() {
     }
   };
 
+  /**
+   * Runs on "Remove post": needs a reason (the author sees it); admin_remove_post() hides the post,
+   * removes its files and notifies the author.
+   */
   const handleRemove = async (post: ReportedPost) => {
     const reason = reasons[post.content_id]?.trim() || "";
     if (!reason) {
@@ -367,7 +387,6 @@ export default function AdminClient() {
         return;
       }
 
-      // The database cannot delete stored files; do it here.
       const files = ((data as { files?: { bucket: string; path: string }[] } | null)?.files || []);
       const byBucket = new Map<string, string[]>();
       files.forEach((file) => byBucket.set(file.bucket, [...(byBucket.get(file.bucket) || []), file.path]));
@@ -417,7 +436,6 @@ export default function AdminClient() {
           <ShieldCheck className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
           <h1 className="mt-4 text-2xl font-extrabold text-foreground">Admins only</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             This page is for AcademicOrbit moderators. If you should have access, ask the project owner.
           </p>
           <Link href="/feed" className="mt-6 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90">
@@ -457,6 +475,7 @@ export default function AdminClient() {
         </header>
 
         {stats.length > 0 && (
+          // Overview numbers
           <section aria-labelledby="admin-stats" className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <h2 id="admin-stats" className="sr-only">Overview</h2>
             {stats.map((stat) => (
@@ -470,6 +489,7 @@ export default function AdminClient() {
           </section>
         )}
 
+        {/* Reported posts (moderation queue) */}
         <section aria-labelledby="admin-queue" className="rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="admin-queue" className="text-lg font-bold text-foreground">Reported posts</h2>
@@ -598,6 +618,7 @@ export default function AdminClient() {
           )}
         </section>
 
+        {/* Error log */}
         <section aria-labelledby="admin-errors" className="rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
@@ -688,6 +709,7 @@ export default function AdminClient() {
           )}
         </section>
 
+        {/* Audit log */}
         <section aria-labelledby="admin-audit" className="rounded-2xl border border-border bg-card p-5">
           <h2 id="admin-audit" className="text-lg font-bold text-foreground">Audit log</h2>
           <p className="mt-1 text-xs text-muted-foreground">

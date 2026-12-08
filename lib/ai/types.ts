@@ -1,15 +1,9 @@
-/**
- * Shapes the assistant returns to the browser.
- *
- * The answer is deliberately NOT a blob of prose. It is a small object the UI
- * renders as separate blocks — the written answer, the papers it cites, the
- * 9 Nov 2026: AcademicOrbit rename.
- * AcademicOrbit members working on the topic — so the result reads as organised
- * findings rather than a chat transcript.
- */
+// AI assistant: shapes of the answer sent to the browser. The answer is blocks (text, papers, members,
+// links, follow-ups), not one blob of chat text.
 
 import type { Paper } from "@/lib/scholar/types";
 
+/** An AcademicOrbit member working on the topic, with why they match. */
 export type MemberMatch = {
   id: string;
   fullName: string;
@@ -17,52 +11,32 @@ export type MemberMatch = {
   userRole: string | null;
   academicLevel: string | null;
   profilePicUrl: string | null;
-  /** Why this person surfaced — shown under their name, never invented. */
   reason: string;
-  /** How many of their posted papers matched the topic. */
   matchingPostCount: number;
   mentorshipAvailable: boolean;
 };
 
-/**
- * 2 Dec 2026: a page of AcademicOrbit offered under a help answer. Always one
- * of the fixed links in lib/ai/platformGuide.ts (HELP_LINKS), never a link a
- * model wrote.
- */
+/** A page of the site offered under a help answer (always from HELP_LINKS). */
 export type HelpLink = { href: string; label: string };
 
-/** What kind of question the user asked, so the UI can render the right block. */
+/** What kind of answer it is (decides how it is drawn). */
 export type AnswerKind =
   | "research"
   | "product_help"
-  /** Answered from the model's own knowledge, with no paper behind it. The UI
-   *  must say so — an unsourced answer that looks sourced is the worst outcome
-   *  a research tool can produce. */
   | "general_knowledge"
   | "chit_chat"
   | "unclear";
 
+/** One complete answer. */
 export type AssistantAnswer = {
   kind: AnswerKind;
-  /** 3-5 sentences. Contains [1] [2] markers that index into `papers`. */
   answer: string;
-  /** Only papers the model actually cited, in citation order. */
   papers: Paper[];
-  /**
-   * True while the answer is still being written and `papers` are therefore the
-   * raw search results, not the cited subset. The UI titles the block
-   * differently so it never claims a paper was cited before anything cited it.
-   */
   papersPending?: boolean;
-  /** Members working on this topic, ranked. Empty when nobody matches. */
   members: MemberMatch[];
-  /** Follow-up searches the user can click. */
   relatedQueries: string[];
-  /** 2 Dec 2026: pages to open next, for answers about using AcademicOrbit. */
   links?: HelpLink[];
-  /** Total works matching in OpenAlex, for the "see all" link. */
   totalFound: number;
-  /** The query actually searched, which may differ from what the user typed. */
   searchedFor: string;
   diagnostics: {
     tookMs: number;
@@ -70,25 +44,20 @@ export type AssistantAnswer = {
   };
 };
 
+/** One question and its answer in the panel. */
 export type AssistantTurn = {
   id: string;
   question: string;
   status: "pending" | "done" | "error";
   answer: AssistantAnswer | null;
   errorMessage: string | null;
-  /** What the server is doing right now, while status is "pending". */
   stage?: AssistantStage;
 };
 
+/** routing, searching or writing (shown while waiting). */
 export type AssistantStage = "routing" | "searching" | "writing";
 
-/**
- * One line of the NDJSON the assistant route streams back.
- *
- * Newline-delimited JSON rather than server-sent events: every event here is a
- * whole JSON object, the client reads it with a plain fetch reader, and there is
- * no event-name or retry semantics to honour. SSE would be ceremony.
- */
+/** One line of the answer stream from /api/assistant (JSON per line). */
 export type AssistantEvent =
   | { type: "status"; stage: AssistantStage }
   | {
@@ -98,9 +67,6 @@ export type AssistantEvent =
       searchedFor: string;
     }
   | { type: "members"; members: MemberMatch[] }
-  /** The answer text SO FAR — cumulative, so the client just assigns it. */
-  // 2 Dec 2026: `kind` when no papers came first (a help answer), so the
-  // client knows what it is showing.
   | { type: "answer_progress"; text: string; kind?: AnswerKind }
   | { type: "done"; answer: AssistantAnswer }
   | { type: "error"; message: string };

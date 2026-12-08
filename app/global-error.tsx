@@ -1,13 +1,11 @@
 "use client";
 
+// Last-resort error page, used when the root layout itself crashes. Has its own <html> and <body>.
+
 import { useEffect } from "react";
 import { reportError } from "@/lib/errorReport";
 
-/**
- * Last-resort boundary: catches errors thrown by the root layout itself, where
- * app/error.tsx cannot run. It replaces the whole document, so it must render
- * its own <html> and <body> and cannot rely on globals.css tokens being applied.
- */
+/** Shown by Next.js when app/layout.tsx fails. error = what was thrown, reset = try again. */
 export default function GlobalError({
   error,
   reset,
@@ -15,8 +13,8 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Sends the error to our error log once.
   useEffect(() => {
-    // Into the error log admins see in /admin (Phase 5).
     reportError(error, { digest: error.digest });
     console.error("Fatal application error:", error);
   }, [error]);
@@ -33,8 +31,6 @@ export default function GlobalError({
           padding: "16px",
           background: "#eef1f8",
           color: "#0f172a",
-          // 3 Dec 2026: a serif, like the app's Newsreader (this page has no
-          // app fonts: it replaces the whole layout)
           fontFamily: "Georgia, 'Times New Roman', serif",
         }}
       >
@@ -49,7 +45,6 @@ export default function GlobalError({
           }}
         >
           <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700 }}>
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             AcademicOrbit could not start
           </h1>
 
@@ -72,7 +67,6 @@ export default function GlobalError({
                 padding: "12px 16px",
                 borderRadius: "12px",
                 background: "#f1f5f9",
-                // 3 Dec 2026: one font (was monospace)
                 fontSize: "0.75rem",
                 color: "#64748b",
               }}

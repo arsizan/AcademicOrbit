@@ -1,7 +1,11 @@
 "use client";
 
+// Global search page (draws only): search box, smart suggestions, researcher and post results.
+// All data and handlers come from SearchClient.tsx.
+
 import AppNav from "@/components/AppNav";
 
+/** A researcher in the results. */
 export type ProfileSearchResult = {
   id: string;
   full_name: string | null;
@@ -24,11 +28,13 @@ export type ProfileSearchResult = {
   profile_completion_score: number | null;
 };
 
+/** A suggested researcher with the reason. */
 export type SuggestedResearcher = ProfileSearchResult & {
   suggestion_score: number;
   suggestion_reason: string;
 };
 
+/** A post in the results. */
 export type ContentSearchResult = {
   id: string;
   user_id: string | null;
@@ -42,6 +48,7 @@ export type ContentSearchResult = {
   owner: ProfileSearchResult | null;
 };
 
+/** Props from SearchClient: query, results, suggestions and handlers. */
 type SearchUIProps = {
   loading: boolean;
   query: string;
@@ -55,20 +62,22 @@ type SearchUIProps = {
   handleOpenPost: (postId: string) => void;
 };
 
+/** Name to show for a profile (full name, else email name). */
 function displayName(profile: ProfileSearchResult | null | undefined) {
   return (
     profile?.full_name ||
     profile?.email?.split("@")[0] ||
-    // 9 Nov 2026: AcademicOrbit rename
     "AcademicOrbit User"
   );
 }
 
+/** "user_role" style value as words. */
 function formatLabel(value: string | null | undefined) {
   if (!value) return "Unknown";
   return value.replaceAll("_", " ");
 }
 
+/** Date of a post. */
 function formatTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
 
@@ -84,6 +93,7 @@ function formatTime(dateString: string | null) {
   }
 }
 
+/** Photo or first letter of a researcher. */
 function ProfileAvatar({
   profile,
   size = "md",
@@ -96,11 +106,9 @@ function ProfileAvatar({
 
   return (
     <div
-      /* 2 Dec 2026: new design */ className={`${sizeClass} shrink-0 overflow-hidden rounded-2xl bg-accent`}
+      className={`${sizeClass} shrink-0 overflow-hidden rounded-2xl bg-accent`}
     >
       {profile.profile_pic_url ? (
-        // Avatar from Supabase Storage: a plain <img> so it does not use
-        // Vercel's image-optimization quota.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={profile.profile_pic_url}
@@ -118,6 +126,7 @@ function ProfileAvatar({
   );
 }
 
+/** One researcher result. onOpen = handleOpenProfile from SearchClient. */
 function ProfileCard({
   profile,
   onOpen,
@@ -195,6 +204,7 @@ function ProfileCard({
   );
 }
 
+/** One suggested researcher. onOpen = handleOpenProfile from SearchClient. */
 function SuggestionCard({
   profile,
   onOpen,
@@ -229,6 +239,7 @@ function SuggestionCard({
   );
 }
 
+/** One post result. onOpen = handleOpenPost from SearchClient. */
 function ContentCard({
   content,
   onOpen,
@@ -287,6 +298,7 @@ function ContentCard({
   );
 }
 
+/** Draws the page from the props it gets from SearchClient. */
 export default function SearchUI({
   loading,
   query,
@@ -305,6 +317,7 @@ export default function SearchUI({
     <main className="min-h-screen bg-gray-100">
       <AppNav activePage="researchers" />
 
+      {/* Search box */}
       <section className="mx-auto max-w-7xl px-4 py-8">
         <div className="rounded-3xl bg-white p-6 shadow-sm">
           <h1 className="text-3xl font-bold text-gray-950">Global Search</h1>
@@ -316,7 +329,6 @@ export default function SearchUI({
 
           <div className="mt-6 flex flex-col gap-3 md:flex-row">
             <input
-              // 9 Nov 2026: AcademicOrbit rename
               aria-label="Search AcademicOrbit"
               enterKeyHint="search"
               value={query}
@@ -358,6 +370,7 @@ export default function SearchUI({
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
+          {/* Smart suggestions */}
           <section aria-label="Smart suggestions" className="space-y-4 lg:col-span-4">
             <div className="rounded-3xl bg-white p-5 shadow-sm">
               <h2 className="text-xl font-bold text-gray-950">
@@ -387,6 +400,7 @@ export default function SearchUI({
             )}
           </section>
 
+          {/* Results: researchers and posts */}
           <section className="space-y-6 lg:col-span-8">
             {loading ? (
               <div className="rounded-3xl bg-white p-12 text-center shadow-sm">

@@ -1,7 +1,11 @@
 "use client";
 
+// Full-screen file viewer for a post's files and preview pictures: pictures (with zoom), PDFs (in a
+// frame), other files as a download. Previous / next between the post's files. Used by PostList.
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
+/** A file to show: link, name, type, size. */
 export type ViewerFile = {
   id: string;
   url: string;
@@ -12,6 +16,7 @@ export type ViewerFile = {
   file_size: number | null;
 };
 
+/** Props from PostList: open, the files, which one, close and change. */
 type FileViewerModalProps = {
   open: boolean;
   files: ViewerFile[];
@@ -20,6 +25,7 @@ type FileViewerModalProps = {
   onChangeIndex: (index: number) => void;
 };
 
+/** File size as KB / MB. */
 function formatFileSize(bytes: number | null) {
   if (!bytes || bytes <= 0) return "Unknown size";
 
@@ -28,6 +34,7 @@ function formatFileSize(bytes: number | null) {
   return `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/** True for a picture. */
 function isImageFile(file: ViewerFile) {
   return (
     file.attachment_type === "image" ||
@@ -36,6 +43,7 @@ function isImageFile(file: ViewerFile) {
   );
 }
 
+/** True for a PDF. */
 function isPdfFile(file: ViewerFile) {
   return (
     file.attachment_type === "pdf" ||
@@ -44,6 +52,10 @@ function isPdfFile(file: ViewerFile) {
   );
 }
 
+/**
+ * files / currentIndex come from PostList (openFileViewer / openPreviewViewer); onClose and
+ * onChangeIndex change PostList's state.
+ */
 export default function FileViewerModal({
   open,
   files,
@@ -59,7 +71,6 @@ export default function FileViewerModal({
   const canGoPrevious = currentIndex > 0;
   const canGoNext = currentIndex < files.length - 1;
 
-  // Each file opens at 100%.
   const viewKey = `${open ? "open" : "closed"}:${currentIndex}`;
   const [zoomFor, setZoomFor] = useState(viewKey);
   if (zoomFor !== viewKey) {
@@ -67,6 +78,7 @@ export default function FileViewerModal({
     setZoom(1);
   }
 
+  // Keyboard: Escape closes, Left / Right show the previous / next file.
   useEffect(() => {
     if (!open) return;
 
@@ -96,8 +108,7 @@ export default function FileViewerModal({
     onChangeIndex,
   ]);
 
-  // Focus moves into the viewer when it opens, and back to whatever opened
-  // it when it closes (RG-32).
+  // Focus moves into the viewer when it opens, and back to what opened it when it closes.
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -107,6 +118,7 @@ export default function FileViewerModal({
     };
   }, [open]);
 
+  /** Title of the viewer (the file name). */
   const viewerTitle = useMemo(() => {
     if (!file) return "File viewer";
     return file.name || "Research file";
@@ -118,6 +130,7 @@ export default function FileViewerModal({
   const pdfFile = isPdfFile(file);
 
   return (
+    // The viewer
     <div
       role="dialog"
       aria-modal="true"
@@ -125,11 +138,11 @@ export default function FileViewerModal({
       className="fixed inset-0 m-0 z-[100] bg-black/90 text-white"
     >
       <div className="flex h-full flex-col">
+        {/* Top bar: name, size, zoom, download / open, close */}
         <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div className="min-w-0">
             <p className="truncate font-semibold">{viewerTitle}</p>
             <p className="text-xs text-white/60">
-              {/* 3 Dec 2026: preview pictures have no size to show */}
               {file.file_size ? `${formatFileSize(file.file_size)} · ` : ""}
               {currentIndex + 1} of {files.length}
             </p>
@@ -185,6 +198,7 @@ export default function FileViewerModal({
 
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
           {canGoPrevious && (
+            // Previous file (also the Left arrow key)
             <button
               type="button"
               onClick={() => onChangeIndex(currentIndex - 1)}
@@ -196,6 +210,7 @@ export default function FileViewerModal({
           )}
 
           {canGoNext && (
+            // Next file (also the Right arrow key)
             <button
               type="button"
               onClick={() => onChangeIndex(currentIndex + 1)}
@@ -207,8 +222,7 @@ export default function FileViewerModal({
           )}
 
           {imageFile ? (
-            // An uploaded file shown at full size from Supabase Storage (often a
-            // short-lived signed link); next/image cannot resize or cache those.
+            // Picture (zoom with + / -)
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={file.url}
@@ -219,12 +233,14 @@ export default function FileViewerModal({
               }}
             />
           ) : pdfFile ? (
+            // PDF in a frame
             <iframe
               src={file.url}
               title={file.name}
               className="h-full min-h-[75vh] w-full max-w-6xl rounded-xl bg-white"
             />
           ) : (
+            // Other files: no preview, download or open in a new tab
             <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center text-gray-950">
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-3xl">
                 📎

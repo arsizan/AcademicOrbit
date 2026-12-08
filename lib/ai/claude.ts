@@ -1,16 +1,5 @@
-/**
- * Anthropic Claude adapter — the alternative provider.
- *
- * Not the default: the Anthropic Console requires a prepaid credit balance
- * before it will issue a working key, and this project runs on a free tier. Kept
- * because the Messages API's forced tool call is the strongest structured-output
- * guarantee available, so this is the file to switch back to the moment there is
- * a budget. Set AI_PROVIDER=anthropic and it takes over with no other change.
- *
- * Deliberately plain `fetch` against the Messages API rather than the SDK: this
- * feature adds no npm dependency, and the request is small enough that the SDK
- * would only hide it.
- */
+// Anthropic Claude adapter: the second AI provider (not the default; set AI_PROVIDER=anthropic and
+// ANTHROPIC_API_KEY on the server). The key is read only on the server, never in the browser.
 
 import {
   AiError,
@@ -19,18 +8,19 @@ import {
   type GenerateStreamArgs,
 } from "./errors";
 
+/** Anthropic Messages API address. */
 const API_URL = "https://api.anthropic.com/v1/messages";
+/** API version header. */
 const API_VERSION = "2023-06-01";
+/** Model name (ANTHROPIC_MODEL, default claude-haiku-4-5). */
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5";
 
+/** One block of Claude's reply. */
 type ContentBlock = { type: string; name?: string; input?: unknown };
 
 /**
- * Ask Claude to fill in a tool's schema and return that object.
- *
- * Forcing a tool call is how we guarantee valid JSON. Asking for "JSON in your
- * reply" and parsing the text works most of the time, which is worse than
- * something that either works or fails loudly.
+ * Asks Claude to fill in the tool's schema (a forced tool call) and returns that object, so the reply is
+ * always valid JSON. Called through lib/ai/provider.ts.
  */
 export async function generateStructured<T>({
   system,
@@ -39,7 +29,7 @@ export async function generateStructured<T>({
   maxTokens = 1400,
   timeoutMs = 30000,
   model,
-  temperature, // 2 Dec 2026
+  temperature,
 }: GenerateArgs): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
@@ -62,7 +52,6 @@ export async function generateStructured<T>({
       body: JSON.stringify({
         model: model || MODEL,
         max_tokens: maxTokens,
-        // 2 Dec 2026: only when the call asks for one (the API default otherwise)
         ...(temperature === undefined ? {} : { temperature }),
         system,
         tools: [tool],
@@ -72,9 +61,6 @@ export async function generateStructured<T>({
     });
 
     if (!response.ok) {
-      // Read the body for the server log, but never hand it to the client:
-      // provider errors can echo prompt content, so production logs keep only
-      // the error code.
       const detail = await response.text();
       console.error("CLAUDE API ERROR:", response.status, providerErrorForLog(detail));
       throw new AiError(`Claude returned ${response.status}`, response.status);
@@ -103,15 +89,7 @@ export async function generateStructured<T>({
   }
 }
 
-/**
- * Streaming shim.
- *
- * The Messages API does support streaming, but this provider is the fallback for
- * when there is Anthropic credit, not the one in use — so rather than carry a
- * second untested SSE parser, this satisfies the interface by reporting the
- * finished text once. The UI shows it arriving in one piece instead of word by
- * word; nothing breaks.
- */
+/** Same answer, reported once at the end (this provider does not stream). */
 export async function generateStructuredStream<T>({
   partialField,
   onPartial,

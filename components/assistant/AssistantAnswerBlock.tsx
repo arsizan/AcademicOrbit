@@ -1,5 +1,9 @@
 "use client";
 
+// One answer of the AI assistant, as blocks: the answer text (with [1], [2] buttons that jump to the cited
+// paper), helpful links, the papers, AcademicOrbit members working on it, and follow-up questions.
+// Nothing the AI writes is used as HTML.
+
 import { Fragment, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
@@ -15,23 +19,18 @@ import {
 } from "lucide-react";
 import type { AssistantAnswer } from "@/lib/ai/types";
 
-/*
- * 2 Dec 2026: answers that are not research answers (help with using
- * AcademicOrbit, small talk, general knowledge) can have **bold** names,
- * numbered steps and "- " lists. They are turned into React elements here;
- * nothing the model writes is ever treated as HTML.
- */
+/** A paragraph, a numbered list or a bullet list. */
 type TextBlock =
   | { type: "p"; lines: string[] }
   | { type: "ol"; start: number; items: string[] }
   | { type: "ul"; items: string[] };
 
+/** Splits a help / small-talk answer into paragraphs and lists. */
 function toBlocks(text: string): TextBlock[] {
   const blocks: TextBlock[] = [];
   let last: TextBlock | undefined;
 
   for (const raw of text.split(/\r?\n/)) {
-    // A heading the model was asked not to write is shown as a plain line.
     const line = raw.trim().replace(/^#{1,6}\s+/, "");
     if (!line) {
       last = undefined;
@@ -57,7 +56,7 @@ function toBlocks(text: string): TextBlock[] {
   return blocks;
 }
 
-/** **bold** pieces as <strong>, the rest as text. */
+/** **bold** parts as <strong>, the rest as plain text. */
 function inline(text: string) {
   return text.split(/(\*\*[^*\n]+\*\*)/g).map((piece, index) =>
     /^\*\*[^*\n]+\*\*$/.test(piece) ? (
@@ -70,6 +69,7 @@ function inline(text: string) {
   );
 }
 
+/** Draws a non-research answer (help, small talk, general knowledge) with lists and bold. */
 function RichText({ text }: { text: string }) {
   return (
     <div className="flex flex-col gap-2.5">
@@ -109,18 +109,12 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-// Only paths inside AcademicOrbit ("/workspace"), never another site. The
-// server only sends fixed links; this also covers an answer restored from the
-// browser's session storage.
+/** Only links inside AcademicOrbit ("/workspace"), never another site. */
 const IN_APP_PATH = /^\/(?!\/)[\w\-/?=&.]*$/;
 
 /**
- * One answer, rendered as separate blocks rather than a paragraph of chat.
- *
- * The citation markers in the text are real controls: clicking [2] scrolls to
- * that paper and flashes it. That link between claim and evidence is the point
- * of the whole feature — it is what makes this different from a list of results
- * sitting underneath an unrelated summary.
+ * answer comes from ResearchAssistant (streamed from /api/assistant); onFollowUp asks a follow-up
+ * question; onNavigate closes the panel on phones.
  */
 export default function AssistantAnswerBlock({
   answer,
@@ -129,13 +123,13 @@ export default function AssistantAnswerBlock({
 }: {
   answer: AssistantAnswer;
   onFollowUp: (query: string) => void;
-  /** 2 Dec 2026: called when one of the answer's page buttons is used. */
   onNavigate?: () => void;
 }) {
   const links = (answer.links ?? []).filter((link) => IN_APP_PATH.test(link.href));
 
   const paperRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
+  /** [n] clicked: scrolls to that paper and flashes it. */
   const jumpToPaper = useCallback((paperId: string) => {
     const node = paperRefs.current[paperId];
     if (!node) return;
@@ -150,7 +144,7 @@ export default function AssistantAnswerBlock({
     );
   }, []);
 
-  /** Split the answer on [n] markers and turn each one into a real button. */
+  /** Turns every [n] in a research answer into a button for paper n. */
   const renderAnswerText = (text: string) => {
     const pieces = text.split(/(\[\d+\])/g);
 
@@ -178,18 +172,12 @@ export default function AssistantAnswerBlock({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* ── The written answer ─────────────────────────────────────────── */}
-      {/* Empty while the papers are already on screen and the text has not
-          started. A heading over nothing looks broken; nothing looks like
-          waiting, which is what it is. */}
       {answer.answer.trim().length > 0 && (
+        // The answer text
         <div>
-          {/* Small talk gets no label — a heading over "You're welcome!" reads
-            like a form, not a reply. */}
           {answer.kind !== "chit_chat" && (
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
-              {/* 9 Nov 2026: AcademicOrbit rename */}
               {answer.kind === "product_help"
                 ? "About AcademicOrbit"
                 : answer.kind === "general_knowledge"
@@ -199,8 +187,6 @@ export default function AssistantAnswerBlock({
                     : "Answer"}
             </p>
           )}
-          {/* 2 Dec 2026: research answers keep their citation buttons; the
-              others get steps, lists and bold names */}
           {answer.kind === "research" ? (
             <p className="mt-2 text-[14.5px] leading-6 text-foreground">
               {renderAnswerText(answer.answer)}
@@ -217,8 +203,8 @@ export default function AssistantAnswerBlock({
         </div>
       )}
 
-      {/* ── 2 Dec 2026: pages the help answer points to ────────────────── */}
       {links.length > 0 && (
+        // Links to pages of the site
         <div className="-mt-1 flex flex-wrap gap-1.5">
           {links.map((link) => (
             <Link
@@ -234,8 +220,8 @@ export default function AssistantAnswerBlock({
         </div>
       )}
 
-      {/* ── Papers the answer actually leans on ────────────────────────── */}
       {answer.papers.length > 0 && (
+        // Papers found / cited (title, authors, year, journal, citations, PDF, DOI)
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {answer.papersPending ? "Papers found" : "Papers cited"}
@@ -347,12 +333,11 @@ export default function AssistantAnswerBlock({
         </div>
       )}
 
-      {/* ── The block no other research tool can show ──────────────────── */}
       {answer.members.length > 0 && (
+        // AcademicOrbit members working on this (open their profile)
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             <Users className="h-3 w-3 text-primary" aria-hidden="true" />
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             On AcademicOrbit
           </p>
 
@@ -402,11 +387,10 @@ export default function AssistantAnswerBlock({
         </div>
       )}
 
-      {/* ── Where to go next ───────────────────────────────────────────── */}
       {answer.relatedQueries.length > 0 && (
+        // Follow-up questions
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {/* 2 Dec 2026: help answers suggest questions, not searches */}
             {answer.kind === "product_help" ? "You might also ask" : "Explore next"}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -425,6 +409,7 @@ export default function AssistantAnswerBlock({
       )}
 
       {answer.totalFound > answer.papers.length && (
+        // See all matching works in Discover
         <Link
           href={`/discover?q=${encodeURIComponent(answer.searchedFor)}`}
           className="text-xs font-semibold text-primary hover:underline"

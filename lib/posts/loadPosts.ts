@@ -1,3 +1,7 @@
+// Loads posts with everything a post card shows: author, files, comments, co-authors, save and request
+// counts, preview pictures and the reader's own saves and requests. Shared by the Feed, Profile and
+// Topic pages.
+
 import { supabase } from "@/lib/supabase";
 import { fetchPostCounts } from "@/lib/postCounts";
 import { logDev } from "@/lib/log";
@@ -8,23 +12,18 @@ import type {
   PaperAccessRequestStatus,
   PlatformAuthor,
   Post,
-  PostPreview, // 3 Dec 2026
+  PostPreview,
   Profile,
 } from "./types";
 
-/*
- * Loading posts with everything a post card shows: files, comments, co-authors,
- * save and request counts, and the reader's own saves and requests. Shared by
- * the Feed and Topic pages (audit RG-24).
- */
-
+/** Storage bucket of public post files and preview pictures. */
 export const PUBLIC_BUCKET_NAME = "content-files";
+/** Storage bucket of restricted full papers (opened only with a signed link). */
 export const RESTRICTED_BUCKET_NAME = "restricted-papers";
 
 /**
- * Columns of a post any signed-in reader may load. The full text is not one of
- * them: it comes from readable_post_texts(), which only returns it to readers
- * allowed to see it (audit RG-07).
+ * Post columns any signed-in reader may load. The full text is not one of them: it comes from
+ * readable_post_texts(), which returns it only to readers allowed to see it.
  */
 export const POST_COLUMNS =
   "id, title, abstract, content_category, visibility_mode, full_paper_access_mode, allow_full_paper_request, doi, keywords, publication_status, publisher_name, publication_date, post_type, created_at, user_id, profiles:profiles(full_name, email, department, profile_pic_url)";
@@ -49,15 +48,20 @@ export type PostRow = {
   profiles: Profile | Profile[] | null;
 };
 
+/** A profile joined into a row (one object or a list of one). */
 type EmbeddedProfile<T> = T | T[] | null | undefined;
 
+/** The joined profile (or null). */
 function firstOf<T>(value: EmbeddedProfile<T>): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
 }
 
+/** A comments row with its author's profile. */
 type CommentRow = Omit<Comment, "profiles"> & { profiles?: EmbeddedProfile<Profile> };
+/** A content_authors row (co-author) with the profile. */
 type AuthorRow = Omit<ContentAuthor, "profile"> & { profiles?: EmbeddedProfile<PlatformAuthor> };
+/** A paper_access_requests row. */
 type PaperAccessRow = {
   id: string;
   content_id: string;
@@ -67,8 +71,8 @@ type PaperAccessRow = {
 };
 
 /**
- * Full texts the signed-in user may read, by post id. null when they could not
- * be loaded, so callers can keep what is on screen instead of blanking it.
+ * Full texts the signed-in reader may read, by post id (database function readable_post_texts).
+ * null when they could not be loaded, so the page keeps what it shows.
  */
 export async function fetchReadableTexts(
   contentIds: string[],
@@ -93,7 +97,7 @@ export async function fetchReadableTexts(
   return texts;
 }
 
-/** Drops the posts this user chose to hide. */
+/** Drops the posts this reader chose to hide (hidden_posts). */
 export async function withoutHiddenPosts(rows: PostRow[], activeUserId?: string) {
   if (!activeUserId || rows.length === 0) return rows;
 
@@ -118,8 +122,8 @@ export async function withoutHiddenPosts(rows: PostRow[], activeUserId?: string)
 }
 
 /**
- * Builds post cards for these rows. Returns null when the files could not be
- * loaded, so the page keeps what it is showing instead of posts without files.
+ * Builds post cards for the rows (rows come from the page's posts query; activeUserId = the reader).
+ * Returns null when the files could not be loaded, so the page keeps what it is showing.
  */
 export async function hydratePosts(
   rows: PostRow[],
@@ -134,6 +138,7 @@ export async function hydratePosts(
     contentOwnerMap[item.id] = item.user_id;
   });
 
+  // 1. The posts' files (content_attachments).
   const { data: attachments, error: attachmentError } = await supabase
     .from("content_attachments")
     .select("*")
@@ -145,8 +150,7 @@ export async function hydratePosts(
     return null;
   }
 
-  // Row level security returns only the viewer's own saves and requests, which
-  // is all the "saved" / "requested" flags need. Totals come from fetchPostCounts.
+  // 2. At once: comments, saves, collaboration requests, totals, full paper requests, co-authors, texts, previews.
   const [
     commentResult,
     savedResult,
@@ -155,7 +159,7 @@ export async function hydratePosts(
     paperAccessResult,
     authorResult,
     texts,
-    previewResult, // 3 Dec 2026: preview pictures
+    previewResult,
   ] = await Promise.all([
     supabase
       .from("comments")
@@ -186,7 +190,6 @@ export async function hydratePosts(
       .in("content_id", contentIds)
       .order("author_order", { ascending: true }),
     fetchReadableTexts(contentIds),
-    // 3 Dec 2026: preview pictures made from the posts' files.
     supabase
       .from("paper_extracted_images")
       .select("id, content_id, attachment_id, image_url, page_number, image_order")
@@ -194,12 +197,10 @@ export async function hydratePosts(
       .order("image_order", { ascending: true }),
   ]);
 
-  // 3 Dec 2026: the previews are optional: when they cannot be loaded the
-  // posts are shown without them.
   if (previewResult.error) logDev("FETCH PREVIEWS ERROR:", previewResult.error);
   const previewMap: Record<string, PostPreview[]> = {};
+  // Only preview pictures stored in our own content-files bucket are shown.
   ((previewResult.data || []) as (PostPreview & { content_id: string })[]).forEach((preview) => {
-    // Only pictures stored in the site's public post files are shown.
     if (!/^https?:\/\/[^\s"']+\/storage\/v1\/object\/public\/content-files\/uploads\//.test(preview.image_url)) return;
     (previewMap[preview.content_id] ||= []).push({
       id: preview.id,
@@ -210,8 +211,6 @@ export async function hydratePosts(
     });
   });
 
-  // Texts could not be loaded: like a failed attachment load, the caller keeps
-  // the posts already on screen rather than showing them without their text.
   if (!texts) return null;
 
   if (commentResult.error) logDev("FETCH COMMENTS ERROR:", commentResult.error);
@@ -221,6 +220,7 @@ export async function hydratePosts(
   if (authorResult.error) logDev("FETCH CONTENT AUTHORS ERROR:", authorResult.error);
 
   const paperAccessStatusMap: Record<string, PaperAccessRequestStatus> = {};
+  // 3. Posts whose full paper I may open (my approved paper_access_requests).
   const approvedAccessSet = new Set<string>();
 
   ((paperAccessResult.data || []) as PaperAccessRow[]).forEach((request) => {
@@ -233,9 +233,8 @@ export async function hydratePosts(
     }
   });
 
-  // Restricted files get short-lived signed links, only for the owner and
-  // approved readers (storage rules check the same), in one call per bucket.
   const safeAttachments = (attachments || []) as Attachment[];
+  // 4. Restricted full papers I may open (my own, or approved) get signed links for 1 hour; public files their public link.
   const signedPathsByBucket: Record<string, string[]> = {};
 
   for (const attachment of safeAttachments) {
@@ -342,6 +341,7 @@ export async function hydratePosts(
     },
   );
 
+  // 5. One post card object per row.
   return rows.map((item) => ({
     id: item.id,
     user_id: item.user_id,
@@ -361,7 +361,7 @@ export async function hydratePosts(
     created_at: item.created_at,
     profiles: firstOf(item.profiles),
     attachments: attachmentMap[item.id] || [],
-    previews: previewMap[item.id] || [], // 3 Dec 2026
+    previews: previewMap[item.id] || [],
     authors: authorMap[item.id] || [],
     comments: commentMap[item.id] || [],
     save_count: counts.saves[item.id] || 0,

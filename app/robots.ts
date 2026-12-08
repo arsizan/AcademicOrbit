@@ -1,11 +1,9 @@
+// SEO: /robots.txt — lets search engines crawl the site, except /api/. Points them to the sitemap.
+
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
-/*
- * /robots.txt (audit RG-34). Pages behind the login are not blocked here on
- * purpose: they carry a "noindex" tag instead, and a crawler can only see that
- * tag if it is allowed to fetch the page.
- */
+/** Next.js calls this to build /robots.txt. */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {

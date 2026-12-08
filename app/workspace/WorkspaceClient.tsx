@@ -1,5 +1,10 @@
 "use client";
 
+// Workspace page (/workspace?workspaceId=...&tab=runbook): data and actions. Loads my workspaces and,
+// for the open one, its tasks, files, milestones, meetings, recordings, updates and team. Creates
+// workspaces, adds / removes members, adds tasks, milestones, files, meetings (Jitsi) and updates.
+// Drawn by ./UI.tsx (WorkspaceUI).
+
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -21,19 +26,22 @@ import WorkspaceUI, {
 import { logDev } from "@/lib/log";
 import { confirmAction, friendlyError, notify } from "@/lib/feedback";
 import { newId } from "@/lib/ids";
-// 7 Dec 2026: Research Runbook
 import type { ResearchBrief } from "@/lib/runbook";
 
-// Workspace files go to a private bucket, readable only by workspace members
-// through short-lived signed links (audit RG-05). Path: {workspaceId}/{userId}/{file}.
-// Files uploaded before this change stay in the public content-files bucket
-// under workspace/..., and keep the public link stored with them.
+/**
+ * Storage bucket of workspace files: private, members read them through signed links.
+ * Path: <workspace id>/<my id>/<time>-<n>-<name>.
+ */
 const WORKSPACE_FILES_BUCKET = "workspace-files";
+/** Old files (path workspace/...) are in the public content-files bucket and keep their saved link. */
 const LEGACY_PUBLIC_PREFIX = "workspace/";
+/** A signed file link works for 1 hour. */
 const SIGNED_URL_SECONDS = 60 * 60;
 
+/** Profile columns read for members and collaborators. */
 const PROFILE_FIELDS = "id, email, full_name, department, profile_pic_url, skills, interests";
 
+/** Adds signed links to the files (files come from a workspace_files query). */
 async function withSignedUrls(files: WorkspaceFile[]) {
   const privatePaths = files
     .map((file) => file.storage_path)
@@ -41,7 +49,6 @@ async function withSignedUrls(files: WorkspaceFile[]) {
 
   if (privatePaths.length === 0) return files;
 
-  // One request signs every file (audit RG-31).
   const { data, error } = await supabase.storage
     .from(WORKSPACE_FILES_BUCKET)
     .createSignedUrls(privatePaths, SIGNED_URL_SECONDS);
@@ -63,10 +70,12 @@ async function withSignedUrls(files: WorkspaceFile[]) {
   );
 }
 
+/** File extension (lower case). */
 function getFileExt(fileName: string) {
   return fileName.split(".").pop()?.toLowerCase() || "bin";
 }
 
+/** File category for the list: image, paper (PDF), dataset (CSV / Excel), code or research_file. */
 function getFileCategory(file: File) {
   const name = file.name.toLowerCase();
   const mime = file.type.toLowerCase();
@@ -95,24 +104,20 @@ function getFileCategory(file: File) {
   return "research_file";
 }
 
-// A meeting room nobody can guess (audit RG-22). The database makes its own
-// random name anyway; this is only what the browser sends.
+/** A meeting room name nobody can guess (AcademicOrbit-<random id>). */
 function randomRoomName() {
-  // 9 Nov 2026: AcademicOrbit rename
   return `AcademicOrbit-${newId().replace(/-/g, "")}`;
 }
 
+/** Holds the workspace state and handlers and passes them to WorkspaceUI. Rendered by app/workspace/page.tsx. */
 export default function WorkspaceClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // /workspace?workspaceId=… (from Messages) opens that workspace once (audit RG-11).
   const requestedWorkspaceIdRef = useRef(searchParams.get("workspaceId") || "");
 
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
 
-  // 7 Dec 2026: /workspace?workspaceId=…&tab=runbook (from the handover
-  // summary) opens the Runbook tab.
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(() =>
     searchParams.get("tab") === "runbook" ? "runbook" : "overview",
   );
@@ -120,17 +125,13 @@ export default function WorkspaceClient() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
 
-  // The workspace whose details are on screen. A reply that arrives after
-  // another workspace was opened is ignored, so it cannot show the wrong data.
   const shownWorkspaceIdRef = useRef("");
+  /** True while workspaceId is still the open workspace (late answers for another one are ignored). */
   const isShown = (workspaceId: string) => shownWorkspaceIdRef.current === workspaceId;
 
-  // A full reload of the details only counts if no newer reload has started,
-  // and if nothing was added or changed on screen while it was on its way;
-  // otherwise it would replace a task, milestone or update just added with an
-  // older list. In that case it simply loads again.
   const detailsLoadRef = useRef(0);
   const detailsChangeRef = useRef(0);
+  /** Notes a change made on this page, so a slower full reload does not overwrite it. */
   const noteLocalChange = () => {
     detailsChangeRef.current += 1;
   };
@@ -180,6 +181,7 @@ export default function WorkspaceClient() {
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
+  /** The open workspace (or null). */
   const selectedWorkspace = useMemo(
     () =>
       workspaces.find((workspace) => workspace.id === selectedWorkspaceId) ||
@@ -187,16 +189,19 @@ export default function WorkspaceClient() {
     [workspaces, selectedWorkspaceId],
   );
 
+  /** Number of completed tasks. */
   const completedTasks = useMemo(
     () => tasks.filter((task) => task.status === "completed").length,
     [tasks],
   );
 
+  /** Progress bar: completed tasks / all tasks, in %. */
   const progress = useMemo(() => {
     if (tasks.length === 0) return 0;
     return Math.round((completedTasks / tasks.length) * 100);
   }, [tasks.length, completedTasks]);
 
+  /** How many tasks are To Do, In Progress, Review and Completed (Overview). */
   const statusCounts = useMemo(() => {
     return {
       todo: tasks.filter((task) => task.status === "todo").length,
@@ -206,8 +211,11 @@ export default function WorkspaceClient() {
     };
   }, [tasks]);
 
-  // The team, and the people who could be added (connections and accepted
-  // requests). Reloaded on its own after a member change (audit RG-31).
+  /**
+   * Loads the team (workspace_members + profiles) and the people I can invite: my connections and
+   * accepted research / profile requests who are not members yet. workspaceId = the open workspace.
+   * Called after opening a workspace and after adding / removing a member.
+   */
   const loadTeamAndCollaborators = async (workspaceId: string) => {
     let activeUserId = userId;
 
@@ -235,6 +243,7 @@ export default function WorkspaceClient() {
 
     if (!activeUserId) return;
 
+    // Members of this workspace, and my connections and accepted requests (possible collaborators).
     const [memberResult, connectionResult, researchResult, profileRequestResult] =
       await Promise.all([
         supabase
@@ -306,7 +315,7 @@ export default function WorkspaceClient() {
 
     const candidateIdList = Array.from(candidateIds);
 
-    // Member and candidate profiles in one request.
+    // Profiles of the members and the possible collaborators.
     const profileIds = Array.from(new Set([...memberIds, ...candidateIdList]));
     let profileMap: Record<string, Profile> = {};
     let profileError: unknown = null;
@@ -348,6 +357,7 @@ export default function WorkspaceClient() {
     setSelectedCollaboratorId("");
   };
 
+  /** Reloads the file list (with signed links). Called after uploading. */
   const loadWorkspaceFiles = async (workspaceId: string) => {
     const { data, error } = await supabase
       .from("workspace_files")
@@ -364,6 +374,7 @@ export default function WorkspaceClient() {
     if (isShown(workspaceId)) setWorkspaceFiles(files);
   };
 
+  /** Reloads the recordings list. Called after a local recording is saved. */
   const loadWorkspaceRecordings = async (workspaceId: string) => {
     const { data, error } = await supabase
       .from("workspace_recordings")
@@ -379,13 +390,16 @@ export default function WorkspaceClient() {
     if (isShown(workspaceId)) setRecordings((data || []) as WorkspaceRecording[]);
   };
 
-  // Everything for one workspace: used when a workspace is opened. Single
-  // changes update the list they changed instead (audit RG-31).
+  /**
+   * Loads everything of one workspace when it is opened. workspaceId comes from loadWorkspaces or
+   * handleSelectWorkspace. Single changes later update only their own list.
+   */
   const loadWorkspaceDetails = async (workspaceId: string): Promise<void> => {
     shownWorkspaceIdRef.current = workspaceId;
     const load = ++detailsLoadRef.current;
     const changesAtStart = detailsChangeRef.current;
 
+    // Tasks, files, milestones, meetings, recordings and updates of the workspace, all at once.
     const [
       taskResult,
       fileResult,
@@ -446,6 +460,7 @@ export default function WorkspaceClient() {
 
     if (!isShown(workspaceId) || load !== detailsLoadRef.current) return;
 
+    // Something changed on this page meanwhile: load again so the change is not lost.
     if (changesAtStart !== detailsChangeRef.current) {
       await loadWorkspaceDetails(workspaceId);
       return;
@@ -461,6 +476,7 @@ export default function WorkspaceClient() {
     await loadTeamAndCollaborators(workspaceId);
   };
 
+  /** Loads my workspaces and opens one: the one in the address (?workspaceId=), the open one, or the newest. */
   const loadWorkspaces = async () => {
     const { data, error } = await supabase
       .from("workspaces")
@@ -506,8 +522,10 @@ export default function WorkspaceClient() {
     }
   };
 
+  /** loadWorkspaces for the first load (useEffectEvent). */
   const loadWorkspacesOnMount = useEffectEvent(() => loadWorkspaces());
 
+  // On open: checks sign-in (else /auth/login), then loads my workspaces.
   useEffect(() => {
     let cancelled = false;
 
@@ -546,14 +564,17 @@ export default function WorkspaceClient() {
     };
   }, [router]);
 
-  // 7 Dec 2026: Research Runbook: the saved brief shows at once (overview
-  // and Runbook) without loading the workspace again.
+  /**
+   * The Runbook saved a research brief: show it at once (Overview and Runbook).
+   * workspaceId / brief come from RunbookPanel.saveBrief.
+   */
   const handleBriefSaved = (workspaceId: string, brief: ResearchBrief) => {
     setWorkspaces((current) =>
       current.map((workspace) => (workspace.id === workspaceId ? { ...workspace, ...brief } : workspace)),
     );
   };
 
+  /** Runs when a workspace in the left list is clicked: opens it on the Overview tab. */
   const handleSelectWorkspace = async (workspaceId: string) => {
     setSelectedWorkspaceId(workspaceId);
     setActiveTab("overview");
@@ -561,8 +582,10 @@ export default function WorkspaceClient() {
     await loadWorkspaceDetails(workspaceId);
   };
 
-  // The workspace, its owner membership and (for a shared one) its group chat
-  // are created together by the database (audit RG-20).
+  /**
+   * Runs on "Create Personal / Shared Workspace" in the new workspace form. The database function
+   * create_workspace makes the workspace, my owner membership and (shared) its group chat together.
+   */
   const handleCreateWorkspace = async () => {
     if (!userId) {
       notify("You must be logged in.", "error");
@@ -597,7 +620,6 @@ export default function WorkspaceClient() {
       setWorkspaceDueDate("");
       setWorkspaceType("personal");
 
-      // Open the new workspace (one list load, one details load).
       requestedWorkspaceIdRef.current = String(newWorkspaceId);
       setActiveTab("overview");
       setActiveMeeting(null);
@@ -607,6 +629,10 @@ export default function WorkspaceClient() {
     }
   };
 
+  /**
+   * Runs on "Convert to Shared" (owner, Members tab, after a confirm box): database function
+   * make_workspace_shared. A group chat for the team is created (Messages > Workspaces).
+   */
   const handleConvertToShared = async () => {
     if (!selectedWorkspace) return;
 
@@ -640,7 +666,10 @@ export default function WorkspaceClient() {
     notify("The workspace is shared now. Its group chat is in Messages.", "success");
   };
 
-  // Membership and the group chat change together (audit RG-20).
+  /**
+   * Runs on "Add Member" in the Members tab (shared workspace, after a confirm box). Adds the chosen
+   * collaborator with the database function add_workspace_member (membership and group chat change together).
+   */
   const handleAddWorkspaceMember = async () => {
     if (!selectedWorkspaceId || !selectedWorkspace) {
       notify("Select a workspace first.", "info");
@@ -703,6 +732,10 @@ export default function WorkspaceClient() {
     }
   };
 
+  /**
+   * Runs on the remove button next to a member (owner only, never the owner). member comes from the
+   * member list. Database function remove_workspace_member.
+   */
   const handleRemoveWorkspaceMember = async (member: WorkspaceMember) => {
     if (!selectedWorkspaceId) return;
 
@@ -737,6 +770,10 @@ export default function WorkspaceClient() {
     await loadTeamAndCollaborators(workspaceId);
   };
 
+  /**
+   * Runs on "Add Task": inserts a task (title, description, priority, due date, assignee) into
+   * workspace_tasks with status To Do.
+   */
   const handleAddTask = async () => {
     if (!selectedWorkspaceId) {
       notify("Create or select a workspace first.", "info");
@@ -788,6 +825,7 @@ export default function WorkspaceClient() {
     }
   };
 
+  /** Runs when a task's status is changed. taskId / nextStatus come from the task's status menu. */
   const handleUpdateTaskStatus = async (taskId: string, nextStatus: string) => {
     const { data, error } = await supabase
       .from("workspace_tasks")
@@ -811,6 +849,10 @@ export default function WorkspaceClient() {
     );
   };
 
+  /**
+   * Runs on "Upload All Files" in the Files tab: uploads the chosen files to workspace-files and saves a
+   * workspace_files row for each.
+   */
   const handleUploadFiles = async () => {
     if (!selectedWorkspaceId) {
       notify("Select a workspace first.", "info");
@@ -822,6 +864,7 @@ export default function WorkspaceClient() {
       return;
     }
 
+    // 1. Check every file (lib/uploadRules: not empty, max 50 MB).
     const fileProblem = selectedFiles.map((file) => uploadProblem(file)).find(Boolean);
     if (fileProblem) {
       notify(fileProblem, "error");
@@ -832,6 +875,7 @@ export default function WorkspaceClient() {
     setUploadingFile(true);
 
     try {
+      // 2. Each file: upload to storage, then save its workspace_files row (the upload is removed if the row fails).
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
         const ext = getFileExt(file.name);
@@ -851,7 +895,6 @@ export default function WorkspaceClient() {
           return;
         }
 
-        // No permanent link is stored for private files; one is signed on load.
         const { error: insertError } = await supabase
           .from("workspace_files")
           .insert({
@@ -869,7 +912,6 @@ export default function WorkspaceClient() {
         if (insertError) {
           logDev("WORKSPACE FILE INSERT ERROR:", insertError);
           notify(friendlyError(insertError, "Could not save the file."), "error");
-          // The upload has no entry: remove it again instead of leaving it behind.
           await supabase.storage.from(WORKSPACE_FILES_BUCKET).remove([storagePath]);
           return;
         }
@@ -877,13 +919,14 @@ export default function WorkspaceClient() {
 
       setSelectedFiles([]);
     } finally {
-      // Show what was saved, also when a later file failed.
+      // 3. Reload the file list.
       noteLocalChange();
       await loadWorkspaceFiles(workspaceId);
       setUploadingFile(false);
     }
   };
 
+  /** Runs on "Add Milestone": inserts a milestone (title, description, due date) with status Planned. */
   const handleAddMilestone = async () => {
     if (!selectedWorkspaceId) {
       notify("Select a workspace first.", "info");
@@ -931,6 +974,7 @@ export default function WorkspaceClient() {
     }
   };
 
+  /** Runs when a milestone's status is changed. milestoneId / nextStatus come from its status menu. */
   const handleUpdateMilestoneStatus = async (
     milestoneId: string,
     nextStatus: string,
@@ -959,6 +1003,10 @@ export default function WorkspaceClient() {
     );
   };
 
+  /**
+   * Runs on "Create Video Room": inserts a Jitsi meeting (meet.jit.si/<random room>) into
+   * workspace_meetings and opens it in the Meetings tab.
+   */
   const handleCreateMeeting = async () => {
     if (!selectedWorkspaceId) {
       notify("Select a workspace first.", "info");
@@ -981,7 +1029,6 @@ export default function WorkspaceClient() {
     try {
       const roomName = randomRoomName();
 
-      // The saved row carries the room the database chose.
       const { data: createdMeeting, error } = await supabase
         .from("workspace_meetings")
         .insert({
@@ -1019,6 +1066,7 @@ export default function WorkspaceClient() {
     }
   };
 
+  /** Runs on "Post Update": inserts a team update into workspace_updates. */
   const handleAddUpdate = async () => {
     if (!selectedWorkspaceId) {
       notify("Select a workspace first.", "info");
@@ -1138,13 +1186,11 @@ export default function WorkspaceClient() {
       handleUpdateMilestoneStatus={handleUpdateMilestoneStatus}
       handleCreateMeeting={handleCreateMeeting}
       handleAddUpdate={handleAddUpdate}
-      // A recording was saved: only the recordings list changes.
       handleReloadCurrentWorkspace={() =>
         selectedWorkspaceId
           ? (noteLocalChange(), loadWorkspaceRecordings(selectedWorkspaceId))
           : null
       }
-      // 7 Dec 2026: Research Runbook
       handleBriefSaved={handleBriefSaved}
     />
   );

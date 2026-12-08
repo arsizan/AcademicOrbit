@@ -1,5 +1,8 @@
 "use client";
 
+// Shows the short messages (notify) and the questions (confirmAction, showCopyDialog) sent through
+// lib/feedback.ts. Mounted once in app/layout.tsx, so it works on every page.
+
 import {
   useCallback,
   useEffect,
@@ -17,28 +20,26 @@ import {
   type Notice,
 } from "@/lib/feedback";
 
+/** Colours of a success / error / info message. */
 const NOTICE_STYLE: Record<Notice["kind"], { box: string; icon: string }> = {
   success: { box: "border-emerald-200 bg-emerald-50 text-emerald-900", icon: "text-emerald-600" },
   error: { box: "border-red-200 bg-red-50 text-red-900", icon: "text-red-600" },
   info: { box: "border-border bg-card text-foreground", icon: "text-primary" },
 };
 
+/** Icon of a message kind. */
 function NoticeIcon({ kind, className }: { kind: Notice["kind"]; className: string }) {
   if (kind === "success") return <CheckCircle2 className={className} aria-hidden="true" />;
   if (kind === "error") return <AlertCircle className={className} aria-hidden="true" />;
   return <Info className={className} aria-hidden="true" />;
 }
 
+/** A question with the page it was asked on. */
 type HostedDialog = DialogRequest & {
-  /** The page the dialog was opened on. */
   path: string;
 };
 
-/**
- * Shows the messages and questions sent through lib/feedback.ts. Mounted once
- * in the root layout so it survives page changes. Its layers sit above
- * everything else (the assistant panel is z-90, the file viewer z-100).
- */
+/** The message stack at the top and the open question box. */
 export default function FeedbackHost() {
   const pathname = usePathname();
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -46,6 +47,7 @@ export default function FeedbackHost() {
   const timers = useRef(new Map<number, number>());
   const pathRef = useRef(pathname);
 
+  /** Removes a message (its x button, or its timer). id = the message. */
   const dismissNotice = useCallback((id: number) => {
     setNotices((current) => current.filter((notice) => notice.id !== id));
     const timer = timers.current.get(id);
@@ -53,6 +55,7 @@ export default function FeedbackHost() {
     timers.current.delete(id);
   }, []);
 
+  // Starts listening to lib/feedback: new messages (at most 4 on screen) and new questions.
   useEffect(() => {
     const unsubscribeNotices = subscribeToNotices((notice) => {
       setNotices((current) => [...current.slice(-3), notice]);
@@ -68,7 +71,7 @@ export default function FeedbackHost() {
     };
   }, []);
 
-  // Every message on screen disappears by itself after a few seconds.
+  // Each message disappears by itself: errors after 7 seconds, others after 4.5.
   useEffect(() => {
     const timerMap = timers.current;
     notices.forEach((notice) => {
@@ -80,6 +83,7 @@ export default function FeedbackHost() {
     });
   }, [notices, dismissNotice]);
 
+  // On leaving: stops the timers.
   useEffect(() => {
     const timerMap = timers.current;
     return () => {
@@ -88,9 +92,7 @@ export default function FeedbackHost() {
     };
   }, []);
 
-  // A question belongs to the page that asked it. When the page changes (for
-  // example with the browser's Back button), it counts as "Cancel", so an
-  // action can never run from a page that is no longer open.
+  // A question belongs to the page that asked it: changing page counts as Cancel.
   useEffect(() => {
     pathRef.current = pathname;
     dialogs.forEach((dialog) => {
@@ -100,6 +102,7 @@ export default function FeedbackHost() {
 
   const activeDialog = dialogs.find((dialog) => dialog.path === pathname) || null;
 
+  /** Answers a question (confirmed true / false) and closes it. */
   const closeDialog = (dialog: HostedDialog, confirmed: boolean) => {
     dialog.resolve(confirmed);
     setDialogs((current) =>
@@ -108,6 +111,7 @@ export default function FeedbackHost() {
   };
 
   return (
+    // Message stack (top of the screen)
     <>
       <div
         className="pointer-events-none fixed inset-x-0 top-[72px] z-[110] flex flex-col items-center gap-2 px-4"
@@ -138,6 +142,7 @@ export default function FeedbackHost() {
       </div>
 
       {activeDialog && (
+        // The open question
         <FeedbackDialog
           key={activeDialog.id}
           dialog={activeDialog}
@@ -148,6 +153,7 @@ export default function FeedbackHost() {
   );
 }
 
+/** The question box (confirm or copy text). dialog comes from lib/feedback; onClose answers it. */
 function FeedbackDialog({
   dialog,
   onClose,
@@ -162,7 +168,7 @@ function FeedbackDialog({
   const titleId = `feedback-dialog-title-${dialog.id}`;
   const messageId = `feedback-dialog-message-${dialog.id}`;
 
-  // Focus goes into the dialog, and back to where it was when it closes.
+  // Focus goes into the box (on the confirm button or the text to copy) and back afterwards.
   useEffect(() => {
     if (dialog.copyText !== undefined) {
       copyRef.current?.focus();
@@ -177,17 +183,19 @@ function FeedbackDialog({
     };
   }, [dialog.copyText, dialog.returnFocus]);
 
+  /** Escape = Cancel. */
   const cancelWithEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape") onClose(false);
   });
 
+  // Listens for Escape while the box is open.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => cancelWithEscape(event);
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Tab and Shift+Tab stay inside the dialog while it is open.
+  /** Tab and Shift+Tab stay inside the box. */
   const keepFocusInside = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab" || !panelRef.current) return;
     const focusable = Array.from(
@@ -207,6 +215,7 @@ function FeedbackDialog({
     }
   };
 
+  /** "Copy" button: copies the text to the clipboard. */
   const handleCopy = async () => {
     if (dialog.copyText === undefined) return;
     try {

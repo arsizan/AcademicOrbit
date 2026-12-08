@@ -1,5 +1,9 @@
 "use client";
 
+// Mentorship page (/mentorship): the member's mentorship profile (role, level, expertise, office hours)
+// and recommended mentors (faculty and alumni), with "Request mentorship".
+// The match score is worked out here (calculateMentorMatch). Drawn by ./UI.tsx (MentorshipUI).
+
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
@@ -12,6 +16,7 @@ import MentorshipUI, {
   type Profile,
 } from "./UI";
 
+/** Common words ignored when comparing interests. */
 const STOP_WORDS = new Set([
   "a",
   "an",
@@ -44,6 +49,7 @@ const STOP_WORDS = new Set([
   "work",
 ]);
 
+/** Lower case, separators to spaces (for comparing words). */
 function normalizeText(value: string | null | undefined) {
   return (value || "")
     .toLowerCase()
@@ -53,6 +59,7 @@ function normalizeText(value: string | null | undefined) {
     .trim();
 }
 
+/** Useful words (3+ letters, not stop words) from several text fields. */
 function extractKeywords(...values: Array<string | null | undefined>) {
   const text = values.map(normalizeText).join(" ");
 
@@ -66,20 +73,27 @@ function extractKeywords(...values: Array<string | null | undefined>) {
   );
 }
 
+/** Words that appear in both lists. */
 function getSharedKeywords(a: string[], b: string[]) {
   const bSet = new Set(b);
   return a.filter((keyword) => bSet.has(keyword));
 }
 
+/** Name to show for a profile. */
 function getDisplayName(profile: Profile | null) {
   return (
     profile?.full_name ||
     profile?.email?.split("@")[0] ||
-    // 9 Nov 2026: AcademicOrbit rename
     "AcademicOrbit User"
   );
 }
 
+/**
+ * Score (max 100) for one mentor: base 25, +20 available for mentorship, +18 faculty / +15 alumni,
+ * +10 per shared keyword (max 35), +8 same department, +7 expertise filled in, +5 office hours given.
+ * currentProfile = the member, mentor = a candidate, searchQuery = the search box,
+ * existingRequest = a request already sent to this mentor.
+ */
 function calculateMentorMatch(
   currentProfile: Profile | null,
   mentor: Profile,
@@ -163,6 +177,7 @@ function calculateMentorMatch(
   };
 }
 
+/** Loads profiles and requests and passes them to MentorshipUI. Rendered by app/mentorship/page.tsx. */
 export default function MentorshipClient() {
   const router = useRouter();
 
@@ -188,6 +203,7 @@ export default function MentorshipClient() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [requestingId, setRequestingId] = useState<string | null>(null);
 
+  /** Mentorship requests already sent, by mentor id. */
   const existingRequestMap = useMemo(() => {
     const map = new Map<string, ExistingMentorshipRequest>();
 
@@ -198,6 +214,7 @@ export default function MentorshipClient() {
     return map;
   }, [existingRequests]);
 
+  /** Faculty and alumni who are open to mentoring, filtered by the role filter and the search box. */
   const mentorCandidates = useMemo(() => {
     return profiles.filter((profile) => {
       if (profile.id === userId) return false;
@@ -233,6 +250,7 @@ export default function MentorshipClient() {
     });
   }, [profiles, userId, roleFilter, searchQuery]);
 
+  /** The candidates with their match scores, best first. */
   const mentorRecommendations = useMemo(() => {
     return mentorCandidates
       .map((profile) =>
@@ -246,6 +264,10 @@ export default function MentorshipClient() {
       .sort((a, b) => b.score - a.score);
   }, [mentorCandidates, currentProfile, searchQuery, existingRequestMap]);
 
+/**
+ * Checks sign-in, loads the member's profile, the possible mentors (profiles) and sent requests
+ * (profile_requests).
+ */
 const loadPage = async () => {
   try {
     const authUser = await getCurrentUserSafe();
@@ -281,9 +303,6 @@ const loadPage = async () => {
       setMyMentorshipAvailable(Boolean(safeProfile.mentorship_available));
     }
 
-    // Only possible mentors are loaded (audit RG-06): people who offer
-    // mentorship, faculty and alumni. Before, every profile was downloaded and
-    // filtered here. The total is counted in the database.
     const [mentorResult, countResult] = await Promise.all([
       supabase
         .from("profiles")
@@ -333,15 +352,21 @@ const loadPage = async () => {
   }
 };
 
+  /** Starts loadPage() once when the page opens. */
   const loadPageOnMount = useEffectEvent(() => {
     loadPage();
   });
 
+  // On open: load the page.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an async load: its state changes come after its first await, which this rule does not follow
     loadPageOnMount();
   }, []);
 
+  /**
+   * Runs on "Save" in My mentorship profile: updates the member's profiles row (role, academic level,
+   * expertise, office hours, mentorship_available) and reloads.
+   */
   const handleSaveMentorProfile = async () => {
     if (!userId) {
       notify("You must be logged in.", "error");
@@ -373,6 +398,10 @@ const loadPage = async () => {
     notify("Mentorship profile updated.", "success");
   };
 
+  /**
+   * Runs on "Request mentorship" in a mentor card. mentor = that card's profile. Inserts a
+   * profile_requests row of type mentorship (unless one exists).
+   */
   const handleSendMentorshipRequest = async (mentor: Profile) => {
     if (!userId) {
       notify("You must be logged in.", "error");

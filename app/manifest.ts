@@ -1,12 +1,9 @@
+// Web app manifest (/manifest.webmanifest): name, colours and icon when the site is added to a phone's home screen.
+
 import type { MetadataRoute } from "next";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
-/*
- * 12 Nov 2026: SEO. The web app manifest (/manifest.webmanifest): the name,
- * colours and icon that browsers use when someone adds the site to a phone's
- * home screen. Next.js links it from every page. Files with an extension are
- * outside the sign-in check (proxy.ts), so it is public like robots.txt.
- */
+/** Next.js calls this to build /manifest.webmanifest. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `${SITE_NAME} · Research collaboration platform`,
@@ -15,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/feed",
     scope: "/",
     display: "standalone",
-    background_color: "#f5f4f0", // 16 Nov 2026: new design (paper)
-    theme_color: "#0c1530", // 16 Nov 2026: new design (navy)
+    background_color: "#f5f4f0",
+    theme_color: "#0c1530",
     icons: [
       { src: "/icon.png", sizes: "192x192", type: "image/png" },
       { src: "/apple-icon.png", sizes: "180x180", type: "image/png" },

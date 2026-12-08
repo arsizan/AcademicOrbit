@@ -1,12 +1,5 @@
-/*
- * 3 Dec 2026: saves a post's preview pictures (lib/posts/filePreviews.ts).
- *
- * The pictures go to the post's public folder in "content-files", next to its
- * files (uploads/<author>/<post>/preview-...), and one row per picture into
- * paper_extracted_images. That table and its rules are already in the
- * database: only the post's author can add rows, readers see them as they see
- * the post, and deleting the post deletes the pictures too. No SQL is needed.
- */
+// Saves a post's preview pictures (made by lib/posts/filePreviews.ts): the pictures go to content-files
+// (uploads/<author>/<post>/preview-...) and one row per picture into paper_extracted_images.
 
 import { supabase } from "@/lib/supabase";
 import { logDev } from "@/lib/log";
@@ -14,13 +7,13 @@ import type { Attachment } from "@/lib/posts/types";
 import { isPictureFile, makePreviews, previewKind } from "./filePreviews";
 import { PUBLIC_BUCKET_NAME } from "./loadPosts";
 
-/** A file the previews may be made from, and the attachment row it became. */
+/** A file previews may be made from, and the attachment row it became. */
 export type PreviewSource = { name: string; type: string | null; blob: Blob; attachmentId: string | null };
 
 /**
- * Makes and saves the previews. Returns how many were saved (0 when none
- * could be made). Throws only when saving failed; what was uploaded by then
- * is removed again.
+ * Makes and saves the previews; returns how many were saved (0 when none could be made). userId = the
+ * author, contentId = the post, sources = its files. On a failure what was uploaded is removed again.
+ * Called by FeedClient.handleCreatePost and usePostActions.handleMakePreviews.
  */
 export async function makeAndSavePreviews({
   userId,
@@ -77,17 +70,15 @@ export async function makeAndSavePreviews({
   }
 }
 
-/** Files of a new post that previews can be made from (public files only). */
+/** Files of a new post that previews can be made from (none when the post has a picture). */
 export function newPostPreviewSources(files: File[]): File[] {
-  // A post with a picture of its own shows that picture instead.
   if (files.some((file) => isPictureFile(file.name, file.type))) return [];
   return files.filter((file) => previewKind(file.name, file.type));
 }
 
 /**
- * The attachments of an existing post that previews can be made from: public
- * files only (never a restricted full paper), and none when the post already
- * has a picture of its own.
+ * Files of an existing post that previews can be made from: public files only (never a restricted
+ * full paper), and none when the post already has a picture.
  */
 export function attachmentPreviewSources(attachments: Attachment[]): Attachment[] {
   if (attachments.some((att) => att.access_level !== "restricted" && isPictureFile(att.original_name || "", att.mime_type))) {

@@ -1,6 +1,10 @@
 "use client";
+// Collaborator recommendations (draws only): post picker and the recommended members.
+// All data and handlers come from RecommendationsClient.tsx.
+
 import AppNav from "@/components/AppNav";
 
+/** A recommended member's profile fields. */
 export type Profile = {
   id: string;
   email: string | null;
@@ -12,6 +16,7 @@ export type Profile = {
   profile_pic_url: string | null;
 };
 
+/** One of your posts in the picker. */
 export type ResearchPost = {
   id: string;
   user_id: string;
@@ -21,12 +26,14 @@ export type ResearchPost = {
   created_at: string | null;
 };
 
+/** A request you already sent for the post. */
 export type ExistingRequest = {
   id: string;
   receiver_id: string;
   status: string;
 };
 
+/** One card: profile, score, reasons, request state. */
 export type Recommendation = {
   profile: Profile;
   score: number;
@@ -35,12 +42,11 @@ export type Recommendation = {
   existingRequest?: ExistingRequest | null;
 };
 
+/** Props from RecommendationsClient. */
 type RecommendationsUIProps = {
   loading: boolean;
   myPosts: ResearchPost[];
-  /** How many other profiles the database compared with the post. */
   profileCount: number;
-  /** Results for the selected idea are on their way. */
   findingMatches?: boolean;
   selectedPostId: string;
   selectedPost: ResearchPost | null;
@@ -52,10 +58,12 @@ type RecommendationsUIProps = {
   handleGoToFeed: () => void;
 };
 
+/** Post type as words. */
 function formatPostType(value: string | null) {
   return (value || "research_post").replaceAll("_", " ");
 }
 
+/** Draws the page from the props it gets from RecommendationsClient. */
 export default function RecommendationsUI({
   loading,
   myPosts,
@@ -84,8 +92,9 @@ export default function RecommendationsUI({
     <main className="min-h-screen bg-slate-50">
       <AppNav activePage="feed" />
 
+      {/* Header and the post picker */}
       <section className="mx-auto max-w-6xl px-6 py-8">
-        <div /* 2 Dec 2026: new design */ className="night-sky overflow-hidden rounded-[2rem] p-8 text-white shadow-xl">
+        <div className="night-sky overflow-hidden rounded-[2rem] p-8 text-white shadow-xl">
           <div className="max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[0.25em] text-blue-200">
               AI-style collaborator matching
@@ -96,7 +105,6 @@ export default function RecommendationsUI({
             </h1>
 
             <p className="mt-4 text-sm leading-7 text-blue-100">
-              {/* 9 Nov 2026: AcademicOrbit rename */}
               AcademicOrbit compares your post topic with researcher profiles,
               skills, interests, bio, and department to suggest suitable
               collaborators.
@@ -197,10 +205,8 @@ export default function RecommendationsUI({
                     className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                   >
                     <div className="flex items-start gap-4">
-                      <div /* 2 Dec 2026: new design */ className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
+                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
                         {profile.profile_pic_url ? (
-                          // Avatar from Supabase Storage: a plain <img> so it does not use
-                          // Vercel's image-optimization quota.
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={profile.profile_pic_url}
@@ -222,7 +228,6 @@ export default function RecommendationsUI({
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <h3 className="truncate text-lg font-black text-slate-950">
-                              {/* 9 Nov 2026: AcademicOrbit rename */}
                               {profile.full_name || "AcademicOrbit User"}
                             </h3>
 

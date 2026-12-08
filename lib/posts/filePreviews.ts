@@ -1,57 +1,54 @@
-/*
- * 3 Dec 2026: preview pictures made from a post's files, like ResearchGate's
- * page previews. A picture draws more readers than a bare file name.
- *
- *   PDF                        the first pages, drawn with PDF.js
- *   Word / PowerPoint / Excel  the pictures inside the file (.docx .pptx .xlsx,
- *   and OpenDocument)          and .odt .odp .ods)
- *   Jupyter notebook           its plots; if it has none, its code
- *   code and text files        the first lines, drawn like a code editor
- *   ZIP archive                the pictures inside it
- *
- * Everything happens in the browser of the person who posts: the files never
- * go to another service. Only files that are public on the post are used,
- * never a restricted full paper. A post with a picture of its own gets none.
- * Any problem only means fewer (or no) previews; the post is not affected.
- *
- * The pictures are saved by lib/posts/savePreviews.ts in the
- * paper_extracted_images table (already in the database, with its rules).
- */
+// Preview pictures made from a post's files in the author's browser (like ResearchGate's page previews):
+// PDF = the first pages (PDF.js); Word / PowerPoint / Excel / OpenDocument = the pictures inside;
+// Jupyter notebook = its plots (or its code); code and text = the first lines drawn like an editor;
+// ZIP = pictures inside. Saved by lib/posts/savePreviews.ts.
 
+/** At most 4 preview pictures per post. */
 export const MAX_PREVIEWS = 4;
 
-const PAGE_WIDTH = 1100; // a PDF page is drawn this wide (pixels)
-const MAX_SIDE = 1200; // pictures are made at most this large
+/** Width a PDF page is drawn at (px). */
+const PAGE_WIDTH = 1100;
+/** Longest side of a preview picture (px). */
+const MAX_SIDE = 1200;
+/** WebP / JPEG quality of the pictures. */
 const QUALITY = 0.82;
-const MIN_WIDTH = 240; // smaller pictures are logos and icons: left out
+/** Pictures narrower than this (icons, logos) are skipped. */
+const MIN_WIDTH = 240;
+/** Pictures lower than this are skipped. */
 const MIN_HEIGHT = 160;
-const MAX_TEXT_BYTES = 400 * 1024; // code files read for the preview
+/** Only the start of a code / text file is read. */
+const MAX_TEXT_BYTES = 400 * 1024;
+/** Notebooks larger than this are skipped. */
 const MAX_NOTEBOOK_BYTES = 25 * 1024 * 1024;
 
+/** One preview picture, its PDF page (if any) and which file it came from. */
 export type PreviewPicture = {
   blob: Blob;
-  /** The PDF page it shows, when it is one. */
   pageNumber: number | null;
-  /** Which of the given files it was made from. */
   sourceIndex: number;
 };
 
+/** What kind of preview a file can give. */
 type Kind = "pdf" | "office" | "notebook" | "code" | "archive";
 
+/** Office / OpenDocument extensions (ZIP files with pictures inside). */
 const OFFICE = new Set(["docx", "pptx", "xlsx", "odt", "odp", "ods"]);
+/** Code and text extensions (drawn as code). */
 const CODE = new Set([
   "py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "java", "c", "h", "cpp", "hpp", "cc", "cs", "go",
   "rs", "rb", "php", "m", "r", "jl", "sql", "sh", "swift", "kt", "scala", "dart", "lua", "pl",
   "tex", "bib", "md", "txt", "csv", "tsv", "json", "yaml", "yml", "toml", "xml", "html", "css",
 ]);
+/** Picture file names inside a ZIP. */
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 
+/** File extension in lower case ("pdf"). */
 export function fileExt(name: string) {
   const match = /\.([A-Za-z0-9]+)$/.exec(name);
   return match ? match[1].toLowerCase() : "";
 }
 
-/** What kind of preview a file can give, or null. */
+/** What kind of preview a file can give (pdf, office, archive, notebook, code), or null. */
 export function previewKind(name: string, type?: string | null): Kind | null {
   const ext = fileExt(name);
   if (ext === "pdf" || type === "application/pdf") return "pdf";
@@ -62,16 +59,19 @@ export function previewKind(name: string, type?: string | null): Kind | null {
   return null;
 }
 
+/** True for a picture file (a post with a picture needs no previews). */
 export function isPictureFile(name: string, type?: string | null) {
   return Boolean(type?.startsWith("image/")) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name);
 }
 
+/** Bytes as a file. */
 function bytesToBlob(bytes: Uint8Array, type = "") {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return new Blob([copy.buffer], { type });
 }
 
+/** Picture type from a file name. */
 function pictureType(name: string) {
   const ext = fileExt(name);
   if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
@@ -86,6 +86,7 @@ async function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY));
 }
 
+/** A new canvas of the given size. */
 function newCanvas(width: number, height: number) {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width));
@@ -95,7 +96,7 @@ function newCanvas(width: number, height: number) {
   return { canvas, context };
 }
 
-/** A picture, shrunk to at most MAX_SIDE; null when it is too small to show. */
+/** A picture shrunk to at most MAX_SIDE; null when it is too small to show. */
 async function shrinkPicture(blob: Blob): Promise<Blob | null> {
   const bitmap = await createImageBitmap(blob);
   try {
@@ -111,11 +112,9 @@ async function shrinkPicture(blob: Blob): Promise<Blob | null> {
   }
 }
 
-// ── PDF ─────────────────────────────────────────────────────────────────────
-
+/** The first pages of a PDF as pictures (at most limit). */
 async function pdfPages(file: Blob, limit: number): Promise<{ blob: Blob; pageNumber: number }[]> {
   const pdfjs = await import("pdfjs-dist");
-  // A worker of its own for each file, ended when the file is done.
   const port = new Worker(new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
   const worker = pdfjs.PDFWorker.create({ port });
   const pictures: { blob: Blob; pageNumber: number }[] = [];
@@ -152,18 +151,14 @@ async function pdfPages(file: Blob, limit: number): Promise<{ blob: Blob; pageNu
   return pictures;
 }
 
-// ── Files that are ZIP archives (Office, OpenDocument, .zip) ───────────────
-
+/** Pictures inside a ZIP-based file (Office, OpenDocument, .zip) whose path matches inside. */
 async function picturesInZip(file: Blob, inside: RegExp, limit: number): Promise<Blob[]> {
   const { unzipSync } = await import("fflate");
   const bytes = new Uint8Array(await file.arrayBuffer());
+  /** A picture inside the ZIP that may be used (no Mac extras, not huge). */
   const usable = (name: string, originalSize: number) =>
     inside.test(name) && PICTURE.test(name) && !name.includes("__MACOSX") && originalSize < 25 * 1024 * 1024;
 
-  // First only the names are read (nothing is unpacked), so a file with
-  // hundreds of pictures does not fill the memory: image1, image2, ...,
-  // image10 in that order (the order they were added). A few more than needed
-  // are unpacked, since small ones (logos, icons) are left out.
   const names: string[] = [];
   unzipSync(bytes, {
     filter: (entry) => {
@@ -184,13 +179,10 @@ async function picturesInZip(file: Blob, inside: RegExp, limit: number): Promise
       const picture = await shrinkPicture(bytesToBlob(entries[name], pictureType(name)));
       if (picture) pictures.push(picture);
     } catch {
-      // A picture the browser cannot read (an old format): skipped.
     }
   }
   return pictures;
 }
-
-// ── Code and text ──────────────────────────────────────────────────────────
 
 /** The first lines of a code or text file, drawn like a code editor. */
 async function codePicture(fileName: string, text: string): Promise<Blob | null> {
@@ -246,22 +238,24 @@ async function codePicture(fileName: string, text: string): Promise<Blob | null>
   return canvasToBlob(canvas);
 }
 
+/** The start of a file as text. */
 async function readText(file: Blob, limit: number) {
   return new TextDecoder("utf-8", { fatal: false }).decode(await file.slice(0, limit).arrayBuffer());
 }
 
-// ── Jupyter notebooks ───────────────────────────────────────────────────────
-
+/** One cell of a Jupyter notebook. */
 type NotebookCell = {
   cell_type?: string;
   source?: string | string[];
   outputs?: { data?: Record<string, string | string[]> }[];
 };
 
+/** Notebook text that may be split into lines. */
 function joinText(value: string | string[] | undefined) {
   return Array.isArray(value) ? value.join("") : value || "";
 }
 
+/** A base64 picture in a notebook as bytes. */
 function base64ToBytes(text: string) {
   const binary = atob(text.replace(/\s+/g, ""));
   const bytes = new Uint8Array(binary.length);
@@ -269,6 +263,7 @@ function base64ToBytes(text: string) {
   return bytes;
 }
 
+/** A notebook's plots; when it has none, a picture of its code. */
 async function notebookPictures(fileName: string, file: Blob, limit: number): Promise<Blob[]> {
   if (file.size > MAX_NOTEBOOK_BYTES) return [];
   const notebook = JSON.parse(await file.text()) as { cells?: NotebookCell[] };
@@ -285,7 +280,6 @@ async function notebookPictures(fileName: string, file: Blob, limit: number): Pr
           const picture = await shrinkPicture(bytesToBlob(base64ToBytes(joinText(data)), type));
           if (picture) pictures.push(picture);
         } catch {
-          // An output that is not a readable picture: skipped.
         }
         break;
       }
@@ -303,11 +297,9 @@ async function notebookPictures(fileName: string, file: Blob, limit: number): Pr
   return picture ? [picture] : [];
 }
 
-// ── All together ───────────────────────────────────────────────────────────
-
 /**
- * Up to MAX_PREVIEWS pictures from these files, in the order of the files.
- * Never throws: a file that cannot be read gives no picture.
+ * Up to 4 pictures from these files, in the order of the files. Never throws: a file that cannot be
+ * read gives no picture. files come from savePreviews (new post files or an existing post's files).
  */
 export async function makePreviews(files: { name: string; type?: string | null; blob: Blob }[]): Promise<PreviewPicture[]> {
   const pictures: PreviewPicture[] = [];

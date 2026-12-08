@@ -1,25 +1,27 @@
 "use client";
 
+// Profile setup (/onboarding): data and saving. Loads the signed-in member's profile, keeps the form
+// state and saves it to the profiles table. The form itself is drawn by ./UI.tsx (OnboardingUI).
+
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
-import { profileCompletion } from "@/lib/profileCompletion"; // 3 Dec 2026
+import { profileCompletion } from "@/lib/profileCompletion";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import OnboardingUI from "./UI";
-// 13 Nov 2026: a clear message when the profile cannot be read
 import LoadError from "@/components/LoadError";
 import { logDev } from "@/lib/log";
 import { friendlyError, notify } from "@/lib/feedback";
 import { sameSitePath } from "@/lib/safePath";
 
+/** Where to go after saving: ?next= from the address if it is a page on this site (not /auth), else /feed. */
 function cleanNextPath(value: string | null) {
   const path = sameSitePath(value);
   if (!path || path.startsWith("/auth")) return "/feed";
   return path;
 }
 
-// 3 Dec 2026: the completeness measure is shared with the profile page and
-// the Feed's reminder (lib/profileCompletion.ts); it also counts the photo.
+/** Holds the form state and handlers and passes them to OnboardingUI. Rendered by app/onboarding/page.tsx. */
 export default function OnboardingClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -28,7 +30,6 @@ export default function OnboardingClient() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  // 13 Nov 2026: the saved profile could not be read (no connection)
   const [loadError, setLoadError] = useState(false);
 
   const [userId, setUserId] = useState("");
@@ -51,10 +52,13 @@ export default function OnboardingClient() {
   const [companyOrInstitution, setCompanyOrInstitution] = useState("");
 
   const [officeHours, setOfficeHours] = useState("");
-  // 3 Dec 2026: the photo counts towards completeness (set on the profile page)
   const [profilePicUrl, setProfilePicUrl] = useState("");
   const [mentorshipAvailable, setMentorshipAvailable] = useState(false);
 
+  /**
+   * How complete the profile is (0-100) from the current fields, using lib/profileCompletion.ts.
+   * Shown in the form and saved with the profile.
+   */
   const completionScore = useMemo(
     () =>
       profileCompletion({
@@ -66,7 +70,6 @@ export default function OnboardingClient() {
         interests,
         bio,
         research_area: researchArea,
-        // Saving copies the skills into "expertise" when it is left empty.
         expertise: expertise || skills,
         profile_pic_url: profilePicUrl,
         batch,
@@ -94,6 +97,7 @@ export default function OnboardingClient() {
     ],
   );
 
+// On open: checks sign-in (else /auth/login) and fills the form from the member's profiles row.
 useEffect(() => {
   let cancelled = false;
 
@@ -115,7 +119,6 @@ useEffect(() => {
       setUserId(activeUserId);
       setEmail(authUser.email || "");
 
-      // 3 Dec 2026: profile_pic_url too (the photo counts towards completeness)
       const { data: profileData, error } = await supabase
         .from("profiles")
         .select(
@@ -126,8 +129,6 @@ useEffect(() => {
 
       if (error) {
         logDev("LOAD ONBOARDING PROFILE ERROR:", error);
-        // 13 Nov 2026: no empty form when the saved profile could not be
-        // read: saving it would overwrite that profile.
         if (!cancelled) setLoadError(true);
         return;
       }
@@ -155,7 +156,6 @@ useEffect(() => {
         setExpertise(profileData.expertise || "");
         setOfficeHours(profileData.office_hours || "");
         setMentorshipAvailable(Boolean(profileData.mentorship_available));
-        // 3 Dec 2026
         setProfilePicUrl(profileData.profile_pic_url || "");
       }
     } catch (error) {
@@ -165,7 +165,6 @@ useEffect(() => {
       }
 
       logDev("ONBOARDING LOAD ERROR:", error);
-      // 13 Nov 2026: the sign-in check could not reach the server
       if (!cancelled) setLoadError(true);
     } finally {
       if (!cancelled) {
@@ -181,6 +180,10 @@ useEffect(() => {
   };
 }, [router]);
 
+  /**
+   * Returns the first problem with the form (missing name, department, role, level...), or "".
+   * Called by handleSave.
+   */
   const validateForm = () => {
     if (!fullName.trim()) return "Full name is required.";
     if (!department.trim()) return "Department is required.";
@@ -206,8 +209,6 @@ useEffect(() => {
       return "Institution is required for faculty.";
     }
 
-    // The database stores a whole number; say which field is wrong instead of
-    // a general "not valid" message from the save.
     if (graduationYear.trim()) {
       const year = Number(graduationYear.trim());
       const latest = new Date().getFullYear() + 10;
@@ -219,6 +220,10 @@ useEffect(() => {
     return null;
   };
 
+  /**
+   * Runs when "Save profile" is pressed in OnboardingUI. Validates, then upserts the profiles row
+   * (with the completion score) and opens the next page (cleanNextPath).
+   */
   const handleSave = async () => {
     const validationError = validateForm();
 
@@ -274,7 +279,6 @@ useEffect(() => {
     router.push(nextPath);
   };
 
-  // 13 Nov 2026: say the profile could not be loaded instead of an empty form
   if (loadError) return <LoadError />;
 
   return (

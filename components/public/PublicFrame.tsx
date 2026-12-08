@@ -1,15 +1,15 @@
+// Frame of the public pages anyone can read without an account: a member's page (/scholar/[id])
+// and a public post (/post/[id]). Top bar with logo + sign-in buttons, page, footer.
+
 import type { ReactNode } from "react";
 import Link from "next/link";
 import BrandLogo, { BrandName } from "@/components/BrandLogo";
 
-/*
- * 2 Dec 2026: the frame of the public pages (a member's page, a public post):
- * a slim top bar with the logo and the two sign-in buttons, the page on paper,
- * and a footer. Readable without an account; nothing in it needs JavaScript.
- */
+/** children = the public page content (app/post/[id]/page.tsx or app/scholar/[id]/page.tsx). */
 export default function PublicFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      {/* Top bar: logo, Log in, Sign up */}
       <header className="sticky top-0 z-40 border-b border-border bg-card">
         <div className="mx-auto flex h-16 max-w-[1120px] items-center gap-3 px-4 lg:px-6">
           <Link href="/" aria-label="AcademicOrbit home" className="flex flex-shrink-0 items-center gap-2.5">
@@ -29,6 +29,7 @@ export default function PublicFrame({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
+      {/* Footer */}
       <footer className="border-t border-border bg-card px-4 py-8 lg:px-6">
         <div className="mx-auto flex max-w-[1120px] flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>
@@ -46,9 +47,10 @@ export default function PublicFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The box at the end of a public page: what an account adds. */
+/** The "Join AcademicOrbit" box at the end of a public page. title/text/button come from that page. */
 export function JoinBox({ title, text, actionHref, actionLabel }: { title: string; text: string; actionHref: string; actionLabel: string }) {
   return (
+    // Join box
     <section aria-label="Join AcademicOrbit" className="night-sky overflow-hidden rounded-2xl px-6 py-8 sm:px-8">
       <h2 className="font-serif text-2xl font-medium leading-tight tracking-tight text-white sm:text-[1.75rem]">{title}</h2>
       <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-slate-300">{text}</p>

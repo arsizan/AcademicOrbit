@@ -1,38 +1,13 @@
-/**
- * POST /api/assistant   { question: string }  ->  NDJSON stream
- *
- * The one endpoint behind the assistant panel. It retrieves, writes and matches,
- * then hands back a structured answer the UI renders as separate blocks.
- *
- * Order matters here: papers are retrieved BEFORE the model is called, and the
- * model only ever sees what we retrieved. It is never asked what it knows, only
- * to summarise what is in front of it. That is the whole defence against a
- * fabricated citation.
- *
- * The response is streamed because that order has a cost: a real answer takes
- * the better part of twenty seconds, and holding all of it back until the last
- * step finishes means twenty seconds of blank panel. Now the papers appear at
- * about four seconds and the answer writes itself into view after them. The work
- * takes exactly as long; the waiting is what changes.
- *
- * Rejections that happen before any work starts — not signed in, rate limited, a
- * question that is empty or too long — are still plain JSON with a real status
- * code. Only the successful path streams.
- *
- * 2 Dec 2026: questions about using AcademicOrbit get their own answer, written
- * from the platform guide (lib/ai/platformHelp.ts). The panel also sends the
- * page the member is on and, for a follow-up, the last few turns. Everything a
- * model writes passes through redactSecrets() (lib/ai/safety.ts) on its way
- * out, and a question with a password, key or token in it is never sent to the
- * model at all.
- */
+// API: POST /api/assistant — the AI research assistant (the round button at the bottom right).
+// Called by components/assistant/ResearchAssistant.tsx with { question, history, page }.
+// Checks sign-in and the hourly limit, then answers platform questions from the platform guide
+// or research questions from papers found on OpenAlex / Semantic Scholar, streamed back as NDJSON.
 
 import { searchPapers } from "@/lib/scholar";
 import { findMembersForTopic } from "@/lib/scholar/members";
 import { writeResearchAnswer } from "@/lib/ai/researchAnswer";
 import { classifyQuestion } from "@/lib/ai/intent";
 import { readCachedAnswer, writeCachedAnswer } from "@/lib/ai/answerCache";
-// 2 Dec 2026: help with using AcademicOrbit, and the leak protection
 import { writeHelpAnswer } from "@/lib/ai/platformHelp";
 import { describePage, pageKey } from "@/lib/ai/platformGuide";
 import {
@@ -51,10 +26,14 @@ import {
 } from "@/lib/serverAuth";
 import type { AssistantAnswer, AssistantEvent } from "@/lib/ai/types";
 
+/** Runs on Node.js (needed by the AI and paper-search libraries). */
 export const runtime = "nodejs";
+/** Never cached: every question is answered fresh. */
 export const dynamic = "force-dynamic";
+/** Longest time (seconds) one answer may take on Vercel. */
 export const maxDuration = 60;
 
+/** Small helper: a JSON Response with a status code. Used for the error answers in POST(). */
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -62,6 +41,12 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
+/**
+ * The assistant endpoint. request = the browser's POST from ResearchAssistant.tsx (Bearer token in the
+ * Authorization header, question in the body). Steps: sign-in check (getUserFromRequest), rate limit
+ * (15 questions/hour), safety checks (lib/ai/safety), route the question (lib/ai/intent), then stream
+ * the answer blocks (platform help or a research answer with papers).
+ */
 export async function POST(request: Request) {
   const startedAt = Date.now();
 
@@ -70,14 +55,11 @@ export async function POST(request: Request) {
     return json({ error: "Sign in to use the research assistant." }, 401);
   }
 
-  // 2 Dec 2026: a question, a page and three short turns fit easily in 32 KB;
-  // anything bigger is not from the panel.
   if (Number(request.headers.get("content-length") || 0) > 32_000) {
     return json({ error: "That request is too large." }, 413);
   }
 
   let question = "";
-  // 2 Dec 2026: where the member is and the turns before (checked below)
   let rawPage: unknown = null;
   let rawHistory: unknown = null;
   try {
@@ -101,8 +83,6 @@ export async function POST(request: Request) {
     return json({ error: "That question is too long. Keep it under 500 characters." }, 400);
   }
 
-  // 2 Dec 2026: a password, key or token in the question. Not sent to the
-  // model (it would go to Google), not cached, not counted.
   if (containsSecret(question)) {
     const answer: AssistantAnswer = {
       kind: "product_help",
@@ -124,17 +104,11 @@ export async function POST(request: Request) {
     });
   }
 
-  // 2 Dec 2026: the page (only known pages are named) and, for a follow-up
-  // such as "how?", the last few turns. An answer that leaned on earlier
-  // turns is neither read from nor written to the cache.
   const page = describePage(rawPage);
   const history = isFollowUp(question) ? readHistory(rawHistory) : [];
   const cacheable = history.length === 0;
   const helpScope = `page:${pageKey(rawPage)}`;
 
-  // Asked recently? Then it costs no model call — so it costs no quota either.
-  // Checked before the rate limit on purpose: a malformed body, an empty
-  // question or a free cache hit used to burn one of the user's fifteen.
   const cached = cacheable ? readCachedAnswer(question, ["any", helpScope]) : null;
 
   let rateLimitRemaining = "cached";
@@ -160,23 +134,10 @@ export async function POST(request: Request) {
   const notes: string[] = [];
   const encoder = new TextEncoder();
 
-  // Declared out here so cancel() can set it. Inside start() it would be
-  // invisible to the very handler whose job is to say "stop".
   let closed = false;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      /**
-       * Enqueue, unless the consumer has gone.
-       *
-       * A closed tab cancels the stream, and every later enqueue then throws
-       * "Invalid state: Controller is already closed". That TypeError used to
-       * escape through the Gemini adapter as "Could not reach Gemini", be
-       * re-thrown by the catch below into another dead enqueue, and finally
-       * reject start() — three failures and a log line blaming an outage that
-       * never happened. The flag covers the normal case; the try covers the race
-       * where cancel() lands mid-await.
-       */
       const send = (event: AssistantEvent) => {
         if (closed) return;
 
@@ -194,18 +155,14 @@ export async function POST(request: Request) {
         try {
           controller.close();
         } catch {
-          // Already gone. Nothing to do and nothing worth logging.
         }
       };
 
-      // The user navigated away or closed the panel. Stop paying for an answer
-      // nobody is waiting for.
       const onAbort = () => {
         closed = true;
       };
       request.signal.addEventListener("abort", onAbort);
 
-      /** Matches members to a topic. Never throws — an empty list is fine. */
       const matchMembers = async (topic: string) => {
         try {
           const supabase = createUserScopedClient(user.accessToken);
@@ -232,7 +189,6 @@ export async function POST(request: Request) {
       };
 
       try {
-        // 0. Cached. Members are still matched live — they depend on who asks.
         if (cached) {
           if (cached.papers.length > 0) {
             send({
@@ -264,16 +220,12 @@ export async function POST(request: Request) {
           return;
         }
 
-        // 1. Work out what was actually asked. A greeting or a "how do I post a
-        //    paper?" is answered here and never touches OpenAlex.
         send({ type: "status", stage: "routing" });
 
         const routed = await classifyQuestion(question, history);
         if (routed.degraded) notes.push("routing unavailable — searched anyway");
         if (history.length > 0) notes.push(`follow-up: ${history.length} earlier turn(s) sent`);
 
-        // 1b. 2 Dec 2026: how to use AcademicOrbit. Written from the platform
-        //     guide, shown as it is written, with buttons to the pages it names.
         if (routed.intent === "product_help") {
           send({ type: "status", stage: "writing" });
 
@@ -287,7 +239,6 @@ export async function POST(request: Request) {
                 send({ type: "answer_progress", kind: "product_help", text }),
             });
           } catch (error) {
-            // The router's short answer is better than an error, when there is one.
             if (!routed.reply) throw error;
             console.error(
               "ASSISTANT HELP FAILED:",
@@ -326,7 +277,6 @@ export async function POST(request: Request) {
         }
 
         if (routed.intent !== "research") {
-          // 2 Dec 2026: product_help is answered above
           const kind: AssistantAnswer["kind"] =
             routed.intent === "general_knowledge"
               ? "general_knowledge"
@@ -336,14 +286,14 @@ export async function POST(request: Request) {
 
           const shortAnswer = {
             kind,
-            answer: redactSecrets(routed.reply), // 2 Dec 2026 (already redacted; kept as a guard)
+            answer: redactSecrets(routed.reply),
             papers: [],
             relatedQueries: routed.relatedQueries,
             totalFound: 0,
             searchedFor: question,
           };
 
-          if (cacheable) writeCachedAnswer(question, shortAnswer); // 2 Dec 2026: not for follow-ups
+          if (cacheable) writeCachedAnswer(question, shortAnswer);
 
           send({
             type: "done",
@@ -361,15 +311,12 @@ export async function POST(request: Request) {
           return;
         }
 
-        // 2. Retrieve. The model never speaks without evidence in hand.
         send({ type: "status", stage: "searching" });
 
         const search = await searchPapers(routed.searchQuery, { perPage: 40 });
         notes.push(...search.diagnostics.notes);
 
         if (search.papers.length === 0) {
-          // Not an error. Nothing failed — the literature simply has nothing
-          // under those words, and a red box would say otherwise.
           send({
             type: "done",
             answer: {
@@ -391,8 +338,6 @@ export async function POST(request: Request) {
           return;
         }
 
-        // Show what was found straight away. These are search results, not
-        // citations — the client labels them as such until the answer lands.
         send({
           type: "papers",
           papers: search.papers.slice(0, 8),
@@ -400,8 +345,6 @@ export async function POST(request: Request) {
           searchedFor: routed.searchQuery,
         });
 
-        // 3. Members do not depend on the answer and must not wait behind it.
-        //    Started here, delivered whenever it lands.
         let members: AssistantAnswer["members"] = [];
 
         const membersDone = matchMembers(routed.searchQuery).then((found) => {
@@ -409,11 +352,8 @@ export async function POST(request: Request) {
           if (found.length > 0) send({ type: "members", members: found });
         });
 
-        // 4. Write, reporting the text as it arrives.
         send({ type: "status", stage: "writing" });
 
-        // 2 Dec 2026: a follow-up ("and in Bangla?") is written for what was
-        // actually searched; every text is redacted on its way out.
         const written = await writeResearchAnswer(
           history.length > 0
             ? `${question} (a follow-up; the search was for: ${routed.searchQuery})`
@@ -425,8 +365,6 @@ export async function POST(request: Request) {
         await membersDone;
 
         if (written.droppedCitations > 0) {
-          // Worth knowing about: the model reached for something that was not
-          // there, and the guard caught it.
           notes.push(
             `${written.droppedCitations} invented citation(s) removed before display`,
           );
@@ -437,18 +375,14 @@ export async function POST(request: Request) {
 
         const finalAnswer = {
           kind: written.kind,
-          answer: redactSecrets(written.answer), // 2 Dec 2026
-          // Cited papers lead; the rest stay on the Discover page behind
-          // "see all".
+          answer: redactSecrets(written.answer),
           papers: written.citedPapers,
-          relatedQueries: written.relatedQueries.map(redactSecrets), // 2 Dec 2026
+          relatedQueries: written.relatedQueries.map(redactSecrets),
           totalFound: search.totalFound,
-          // The Discover link gets the keywords that actually produced these
-          // results, not the sentence the user typed.
           searchedFor: routed.searchQuery,
         };
 
-        if (cacheable) writeCachedAnswer(question, finalAnswer); // 2 Dec 2026: not for follow-ups
+        if (cacheable) writeCachedAnswer(question, finalAnswer);
 
         send({
           type: "done",
@@ -479,10 +413,6 @@ export async function POST(request: Request) {
     },
 
     cancel() {
-      // The consumer went away — a closed tab, a navigation. Nothing after this
-      // may touch the controller, and this is the flag `send` and `finish`
-      // check, so the work already in flight finishes quietly instead of
-      // throwing into a stream that is not there.
       closed = true;
     },
   });
@@ -491,7 +421,6 @@ export async function POST(request: Request) {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",
       "Cache-Control": "no-store, no-transform",
-      // Tells proxies not to buffer, which would undo the whole point.
       "X-Accel-Buffering": "no",
       "X-RateLimit-Remaining": rateLimitRemaining,
     },

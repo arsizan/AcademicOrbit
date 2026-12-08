@@ -1,5 +1,8 @@
 "use client";
 
+// Log in page (/auth/login): email + password + bot check, then goes to the page the visitor wanted
+// (?next=, added by proxy.ts) or to the Feed.
+
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { safeNextPath, supabase } from "@/lib/supabase";
@@ -7,35 +10,33 @@ import { getCurrentUserSafe } from "@/lib/authSafe";
 import { friendlyAuthError } from "@/lib/feedback";
 import { CAPTCHA_ENABLED, CAPTCHA_MISSING_MESSAGE } from "@/lib/captcha";
 import TurnstileWidget from "@/components/TurnstileWidget";
-// 16 Nov 2026: new design
 import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK } from "@/components/auth/AuthShell";
 import PasswordInput from "@/components/auth/PasswordInput";
 
-// Where to go after logging in: the page that sent the visitor here
-// (proxy.ts adds ?next=), or the Feed (3 Dec 2026; was the profile).
+/**
+ * Reads ?next= from the address (set by proxy.ts); safeNextPath() keeps it only if it is a page on this site.
+ * Falls back to /feed. Called by goToNextPage().
+ */
 function nextPathFromUrl() {
   if (typeof window === "undefined") return "/feed";
   return safeNextPath(new URLSearchParams(window.location.search).get("next"));
 }
 
-// A full page load, not a client-side route change: while signed out, the
-// app's router may have remembered that this page redirects to the login
-// page (proxy.ts), and would bring the person straight back here.
+/** Opens the next page with a full page load. Called after a successful login and when already signed in. */
 function goToNextPage() {
   window.location.replace(nextPathFromUrl());
 }
 
+/** The login form. */
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  // The bot check (Phase 5): a token works once, so each attempt asks for a new one.
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
 
-  // Already signed in (for example a session kept from before this update):
-  // go straight on instead of showing the form.
+  // On open: if the visitor is already signed in, go straight on (goToNextPage).
   useEffect(() => {
     let cancelled = false;
 
@@ -44,7 +45,6 @@ export default function LoginPage() {
         if (user && !cancelled) goToNextPage();
       })
       .catch(() => {
-        // Not signed in, or the check failed: the form stays.
       });
 
     return () => {
@@ -52,8 +52,10 @@ export default function LoginPage() {
     };
   }, []);
 
-  // A real form: Enter submits, browsers and password managers can fill it,
-  // and the error is shown next to it instead of in an alert (RG-27, RG-32).
+  /**
+   * Runs when the form is sent (onSubmit). Uses email, password and the Turnstile token from state,
+   * calls supabase.auth.signInWithPassword; shows a friendly error next to the form if it fails.
+   */
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (loading) return;
@@ -90,7 +92,6 @@ export default function LoginPage() {
     } catch (error) {
       setErrorMessage(friendlyAuthError(error, "Could not log in. Please try again."));
     } finally {
-      // While the next page loads, the button keeps saying "Logging in...".
       if (!leaving) {
         setLoading(false);
         setCaptchaReset((n) => n + 1);
@@ -98,10 +99,9 @@ export default function LoginPage() {
     }
   };
 
-  // 16 Nov 2026: new design (components/auth/AuthShell.tsx: the form on paper,
-  // the orbit animation beside it)
   return (
     <AuthShell title="Welcome back" intro="Log in to pick up your research conversations where you left them.">
+      {/* Login form: email, password, bot check, Log in button */}
       <form onSubmit={handleLogin} noValidate>
         <div className="space-y-4">
           <div>

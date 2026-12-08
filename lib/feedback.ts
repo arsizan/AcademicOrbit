@@ -1,23 +1,21 @@
+// Messages and questions for the user (instead of alert / confirm / prompt), shown by
+// components/FeedbackHost.tsx. Works from any file:
+// notify("Saved.", "success");   if (await confirmAction({ message: "Delete?" })) ...
+// friendlyError(error, "Could not save.") turns an error into a plain sentence.
+
 import { isCaptchaError } from "@/lib/captcha";
 
-/*
- * Messages and questions for the user, shown by <FeedbackHost /> (mounted once
- * in the root layout) instead of the browser's alert(), confirm() and prompt()
- * (audit RG-27). Works from any file without hooks:
- *
- *   notify("Post link copied.", "success");
- *   notify(friendlyError(error, "Could not save the post."), "error");
- *   if (!(await confirmAction({ message: "Hide this post?" }))) return;
- */
-
+/** success, error or info. */
 export type NoticeKind = "success" | "error" | "info";
 
+/** A short message on screen. */
 export type Notice = {
   id: number;
   kind: NoticeKind;
   message: string;
 };
 
+/** A question (confirm, or text to copy) waiting for an answer. */
 export type DialogRequest = {
   id: number;
   title: string;
@@ -25,27 +23,32 @@ export type DialogRequest = {
   confirmLabel: string;
   cancelLabel: string;
   tone: "default" | "danger";
-  /** Text shown in a read-only box the user can copy (copy dialogs only). */
   copyText?: string;
-  /** Where focus was when the dialog opened; it goes back there afterwards. */
   returnFocus: HTMLElement | null;
   resolve: (confirmed: boolean) => void;
 };
 
+/** FeedbackHost's listener for messages. */
 type NoticeListener = (notice: Notice) => void;
+/** FeedbackHost's listener for questions. */
 type DialogListener = (dialog: DialogRequest) => void;
 
+/** Who shows the messages (FeedbackHost). */
 const noticeListeners = new Set<NoticeListener>();
+/** Who shows the questions (FeedbackHost). */
 const dialogListeners = new Set<DialogListener>();
+/** Messages sent before FeedbackHost was ready (the last 5 are kept). */
 const pendingNotices: Notice[] = [];
+/** Questions asked before FeedbackHost was ready. */
 const pendingDialogs: DialogRequest[] = [];
+/** Next message / question id. */
 let nextId = 1;
 
+/** Shows a short message. kind = success, error or info. */
 export function notify(message: string, kind: NoticeKind = "info") {
   const notice: Notice = { id: nextId++, kind, message };
 
   if (noticeListeners.size === 0) {
-    // The host has not mounted yet; show it as soon as it does.
     pendingNotices.push(notice);
     if (pendingNotices.length > 5) pendingNotices.shift();
     return;
@@ -54,6 +57,7 @@ export function notify(message: string, kind: NoticeKind = "info") {
   noticeListeners.forEach((listener) => listener(notice));
 }
 
+/** FeedbackHost starts listening for messages (and gets the waiting ones). */
 export function subscribeToNotices(listener: NoticeListener) {
   noticeListeners.add(listener);
   pendingNotices.splice(0).forEach((notice) => listener(notice));
@@ -62,6 +66,7 @@ export function subscribeToNotices(listener: NoticeListener) {
   };
 }
 
+/** Asks a question and waits for the answer (true / false). */
 function openDialog(options: Omit<DialogRequest, "id" | "resolve" | "returnFocus">) {
   return new Promise<boolean>((resolve) => {
     const focused = typeof document === "undefined" ? null : document.activeElement;
@@ -81,6 +86,7 @@ function openDialog(options: Omit<DialogRequest, "id" | "resolve" | "returnFocus
   });
 }
 
+/** FeedbackHost starts listening for questions. */
 export function subscribeToDialogs(listener: DialogListener) {
   dialogListeners.add(listener);
   pendingDialogs.splice(0).forEach((dialog) => listener(dialog));
@@ -89,7 +95,7 @@ export function subscribeToDialogs(listener: DialogListener) {
   };
 }
 
-/** Asks a yes/no question. Resolves true when the user confirms. */
+/** Asks a yes / no question; resolves true when the user confirms. tone "danger" = red button. */
 export function confirmAction({
   title = "Are you sure?",
   message,
@@ -106,7 +112,7 @@ export function confirmAction({
   return openDialog({ title, message, confirmLabel, cancelLabel, tone });
 }
 
-/** Shows text in a box the user can select and copy (when the clipboard is blocked). */
+/** Shows text the user can select and copy (when the clipboard is blocked). */
 export function showCopyDialog(title: string, text: string) {
   return openDialog({
     title,
@@ -118,6 +124,7 @@ export function showCopyDialog(title: string, text: string) {
   });
 }
 
+/** The fields read from an error. */
 type ErrorLike = {
   code?: string | number;
   message?: string;
@@ -126,11 +133,7 @@ type ErrorLike = {
   name?: string;
 };
 
-/**
- * True when a database call failed without an answer from the server (the
- * connection dropped): the change may have been saved anyway. Answers from
- * the server always carry a code.
- */
+/** True when a database call got no answer (the connection dropped): the change may have been saved anyway. */
 export function isUnclearFailure(error: unknown) {
   if (!error || typeof error !== "object") return true;
   const code = (error as ErrorLike).code;
@@ -138,9 +141,8 @@ export function isUnclearFailure(error: unknown) {
 }
 
 /**
- * Turns a Supabase, Postgres, storage or network error into a sentence a user
- * can act on. Raw database messages (table names, constraint names, SQL) are
- * never shown; the fallback describes what failed instead.
+ * Turns a Supabase, database, storage or network error into a sentence the user can act on.
+ * Raw database messages (tables, SQL) are never shown; fallback says what failed.
  */
 export function friendlyError(
   error: unknown,
@@ -153,7 +155,6 @@ export function friendlyError(
   const message = (e.message || "").toLowerCase();
   const status = Number(e.status ?? e.statusCode ?? 0);
 
-  // Messages our own database functions raise are written for users.
   if (code === "P0001" || code === "P0002") {
     return e.message || fallback;
   }
@@ -227,11 +228,7 @@ export function friendlyError(
   return fallback;
 }
 
-/**
- * Sign-in, sign-up and password errors from Supabase Auth. Their messages are
- * written for users, so unknown ones are shown as they are; the common ones get
- * clearer wording.
- */
+/** Sign-in, sign-up and password errors from Supabase Auth, with clearer wording for the common ones. */
 export function friendlyAuthError(error: unknown, fallback = "Something went wrong. Please try again.") {
   if (!error) return fallback;
 

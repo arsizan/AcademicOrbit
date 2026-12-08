@@ -1,5 +1,6 @@
-// Shapes of a post as the Feed and Topic pages show it (shared, audit RG-24).
+// Shapes of a post as the post cards show it (Feed, Profile, Topic).
 
+/** The author's profile fields. */
 export type Profile = {
   full_name: string | null;
   email: string | null;
@@ -7,6 +8,7 @@ export type Profile = {
   profile_pic_url?: string | null;
 };
 
+/** A co-author with an account. */
 export type PlatformAuthor = {
   id: string;
   full_name: string | null;
@@ -15,6 +17,7 @@ export type PlatformAuthor = {
   profile_pic_url: string | null;
 };
 
+/** A co-author row (member or a typed name). */
 export type ContentAuthor = {
   id: string;
   content_id: string;
@@ -25,8 +28,10 @@ export type ContentAuthor = {
   profile: PlatformAuthor | null;
 };
 
+/** pending, approved or rejected. */
 export type PaperAccessRequestStatus = "pending" | "approved" | "rejected" | null;
 
+/** A file of a post (public, or a restricted full paper). */
 export type Attachment = {
   id: string;
   content_id: string;
@@ -45,11 +50,7 @@ export type Attachment = {
   is_preview_file?: boolean | null;
 };
 
-/**
- * 3 Dec 2026: a preview picture made from one of the post's files (a PDF
- * page, a picture inside a Word or PowerPoint file, code); see
- * lib/posts/filePreviews.ts.
- */
+/** A preview picture made from one of the post's files. */
 export type PostPreview = {
   id: string;
   attachment_id: string | null;
@@ -58,6 +59,7 @@ export type PostPreview = {
   image_order: number;
 };
 
+/** A comment with its author. */
 export type Comment = {
   id: string;
   content_id: string;
@@ -67,11 +69,11 @@ export type Comment = {
   profiles?: Profile | null;
 };
 
+/** A full post card: the post, author, files, previews, comments, co-authors, counts and my state. */
 export type Post = {
   id: string;
   user_id: string | null;
   title: string | null;
-  /** Full text. Null when the reader may only see the abstract (audit RG-07). */
   content: string | null;
   abstract: string | null;
   content_category: string | null;
@@ -87,7 +89,6 @@ export type Post = {
   created_at: string | null;
   profiles?: Profile | null;
   attachments: Attachment[];
-  /** 3 Dec 2026: preview pictures made from the files (may be empty). */
   previews?: PostPreview[];
   authors: ContentAuthor[];
   comments: Comment[];

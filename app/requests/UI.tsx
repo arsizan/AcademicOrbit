@@ -1,7 +1,9 @@
 "use client";
 
+// Requests page (draws only): Received / Sent tabs, filter chips and one card per request.
+// All data and handlers come from RequestsClient.tsx.
+
 import { useState } from "react";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +19,7 @@ import {
 } from "lucide-react";
 import AppNav from "@/components/AppNav";
 
+/** The other person's profile fields on a request card. */
 export type Profile = {
   id: string;
   full_name: string | null;
@@ -25,6 +28,7 @@ export type Profile = {
   profile_pic_url: string | null;
 };
 
+/** The post a request is about. */
 export type ContentPost = {
   id: string;
   user_id: string | null;
@@ -38,9 +42,12 @@ export type ContentPost = {
   created_at: string | null;
 };
 
+/** research (collaboration), profile (connection / mentorship) or paper_access. */
 export type RequestKind = "research" | "profile" | "paper_access";
+/** received or sent. */
 export type RequestDirection = "received" | "sent";
 
+/** pending, accepted, declined... */
 export type RequestStatus =
   | "pending"
   | "accepted"
@@ -48,6 +55,7 @@ export type RequestStatus =
   | "approved"
   | "rejected";
 
+/** One request of any kind, in the shape the list shows. */
 export type UnifiedRequestView = {
   id: string;
   kind: RequestKind;
@@ -69,6 +77,7 @@ export type UnifiedRequestView = {
   contentPost: ContentPost | null;
 };
 
+/** Props from RequestsClient: both lists, the active tab and the handlers. */
 type RequestsUIProps = {
   loading: boolean;
   userId: string;
@@ -89,6 +98,7 @@ type RequestsUIProps = {
   getProfileName: (profile: Profile | null | undefined) => string;
 };
 
+/** The filter chips above the list (all, pending, accepted, kinds...). */
 type FilterChip =
   | "all"
   | "pending"
@@ -97,6 +107,7 @@ type FilterChip =
   | "profile"
   | "paper_access";
 
+/** When the request was made ("5 min ago", date). */
 function formatTime(dateString: string | null) {
   if (!dateString) return "";
 
@@ -123,10 +134,12 @@ function formatTime(dateString: string | null) {
   }
 }
 
+/** First letter for an avatar without a photo. */
 function getInitials(name: string) {
   return (name || "R").charAt(0).toUpperCase();
 }
 
+/** Photo or initial of the other person. */
 function Avatar({
   name,
   url,
@@ -135,7 +148,6 @@ function Avatar({
   url?: string | null;
 }) {
   const colors = [
-    // 2 Dec 2026: new design (the brand's avatar colours)
     "#1d3fa8",
     "#8a3566",
     "#16224a",
@@ -149,8 +161,6 @@ function Avatar({
 
   if (url) {
     return (
-      // Avatar from Supabase Storage: a plain <img> so it does not use
-      // Vercel's image-optimization quota.
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={url}
@@ -172,6 +182,7 @@ function Avatar({
   );
 }
 
+/** Colour of the status badge (pending / accepted / declined). */
 function statusStyle(status: RequestStatus) {
   if (status === "pending") {
     return "border border-amber-200 bg-amber-50 text-amber-700";
@@ -184,6 +195,7 @@ function statusStyle(status: RequestStatus) {
   return "border border-red-200 bg-red-50 text-red-700";
 }
 
+/** Icon and label of the request kind. */
 function kindMeta(request: UnifiedRequestView): {
   icon: LucideIcon;
   label: string;
@@ -220,6 +232,7 @@ function kindMeta(request: UnifiedRequestView): {
   };
 }
 
+/** Title line of a card ("Paper Access: <post>", "Collaboration: <post>"...). */
 function requestTitle(request: UnifiedRequestView) {
   if (request.kind === "paper_access") {
     return request.contentPost?.title
@@ -238,6 +251,7 @@ function requestTitle(request: UnifiedRequestView) {
   return "Research Connection Request";
 }
 
+/** Text of a card: the sender's message, or a default sentence. */
 function requestBody(
   request: UnifiedRequestView,
   otherName: string,
@@ -268,6 +282,7 @@ function requestBody(
     : `You sent a connection request to ${otherName}.`;
 }
 
+/** True when a request matches the chosen filter chip. */
 function filterRequests(request: UnifiedRequestView, filterChip: FilterChip) {
   if (filterChip === "all") return true;
 
@@ -282,6 +297,7 @@ function filterRequests(request: UnifiedRequestView, filterChip: FilterChip) {
   return request.kind === filterChip;
 }
 
+/** Shown when the tab / filter has no requests. */
 function EmptyState({
   activeTab,
   filterChip,
@@ -321,6 +337,10 @@ function EmptyState({
   );
 }
 
+/**
+ * One request: who, what, when, status and the buttons (Accept, Decline, Open chat, View post).
+ * request comes from RequestsUI's list; handlers from RequestsClient.
+ */
 function RequestCard({
   request,
   activeTab,
@@ -363,6 +383,7 @@ function RequestCard({
   const meta = kindMeta(request);
   const Icon = meta.icon;
 
+  /** Opens the post the request is about in the Feed. */
   const openSpecificPost = () => {
     if (request.content_id) {
       router.push(`/feed?post=${request.content_id}`);
@@ -403,7 +424,6 @@ function RequestCard({
             </span>
           </div>
 
-          {/* h2: the page title is the only heading above the cards. */}
           <h2 className="mt-2 text-[15px] font-bold text-foreground">
             {requestTitle(request)}
           </h2>
@@ -560,6 +580,7 @@ function RequestCard({
   );
 }
 
+/** Draws the page from the props it gets from RequestsClient. */
 export default function RequestsUI({
   loading,
   activeTab,
@@ -633,7 +654,6 @@ export default function RequestsUI({
   ];
 
 if (loading) {
-  // 9 Nov 2026: AcademicOrbit rename
   return <AppSkeleton activePage="requests" variant="requests" />;
 }
 

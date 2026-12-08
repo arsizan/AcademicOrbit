@@ -1,13 +1,5 @@
-/**
- * The single seam between this app and whichever LLM is behind it.
- *
- * Everything upstream — researchAnswer.ts, the route handler, every component —
- * imports from here and knows nothing about Gemini, Claude, or what comes next.
- * Adding a provider means writing one adapter file and one line in the switch.
- *
- * Default is Gemini because Google AI Studio issues a key with no card and no
- * billing account. Set AI_PROVIDER=anthropic to use Claude instead.
- */
+// The one place that picks the AI provider: AI_PROVIDER = gemini (default) or anthropic. Everything else
+// imports from here and knows nothing about the provider.
 
 import {
   AiError,
@@ -26,12 +18,15 @@ import {
 export { AiError };
 export type { GenerateArgs, GenerateStreamArgs, ToolSpec } from "./errors";
 
+/** The chosen provider (AI_PROVIDER, default gemini). */
 const PROVIDER = (process.env.AI_PROVIDER || "gemini").toLowerCase();
 
+/** The provider's name. */
 export function activeProvider(): string {
   return PROVIDER;
 }
 
+/** Sends a request to the chosen provider. */
 export function generateStructured<T>(args: GenerateArgs): Promise<T> {
   switch (PROVIDER) {
     case "gemini":
@@ -46,7 +41,7 @@ export function generateStructured<T>(args: GenerateArgs): Promise<T> {
   }
 }
 
-/** Same dispatch, for the call whose output the user watches arrive. */
+/** Sends a streamed request to the chosen provider (the text the user watches arrive). */
 export function generateStructuredStream<T>(
   args: GenerateStreamArgs,
 ): Promise<T> {

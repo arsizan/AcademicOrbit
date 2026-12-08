@@ -1,3 +1,6 @@
+// Public researcher page (/scholar/<id>): a member's public profile readable without an account (SEO).
+// Data comes from the database function public_profile() through lib/publicPages.ts (no email, no private posts).
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,21 +10,18 @@ import { TypeBadge } from "@/components/posts/PostParts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { formatDay, getPublicProfile, safeLink, shorten, splitList } from "@/lib/publicPages";
 
-/*
- * 2 Dec 2026: a member's public page, readable without an account and listed
- * in /sitemap.xml for search engines. Only what the database's
- * public_profile() hands out is shown (no email address, no private posts).
- * Rendered for every request, so switching the page off works at once.
- */
-
+/** Rendered on every request, so a member who turns the page off disappears at once. */
 export const dynamic = "force-dynamic";
 
+/** Next.js passes the member id from the address (/scholar/<id>). */
 type Props = { params: Promise<{ id: string }> };
 
+/** "Position · Institution · Department" line of the profile. profile comes from getPublicProfile(). */
 function headline(profile: NonNullable<Awaited<ReturnType<typeof getPublicProfile>>>) {
   return [profile.current_position, profile.company_or_institution, profile.department].filter(Boolean).join(" · ");
 }
 
+/** Tab title, description and link preview for this member. params.id comes from the address. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const profile = await getPublicProfile(id);
@@ -51,6 +51,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * The page: name, headline, about, public posts, research area, skills, links and numbers
+ * (publications, citations, h-index). params.id comes from the address.
+ */
 export default async function ScholarPage({ params }: Props) {
   const { id } = await params;
   const profile = await getPublicProfile(id);
@@ -87,7 +91,6 @@ export default async function ScholarPage({ params }: Props) {
     />
   );
 
-  // schema.org: who this page is about, so search engines can show it well.
   const structuredData = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "ProfilePage",
@@ -109,19 +112,15 @@ export default async function ScholarPage({ params }: Props) {
     <PublicFrame>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
 
-      {/* Cover */}
       <div
         className="h-40 bg-ink bg-cover bg-center sm:h-52"
         style={{ backgroundImage: `url(${JSON.stringify(profile.cover_photo_url || "/images/default-cover.svg")})` }}
       />
 
       <div className="mx-auto max-w-[1120px] px-4 pb-16 lg:px-6">
-        {/* Who */}
-        {/* Only the photo reaches into the cover; the name stays on the paper. */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
           <div className="-mt-14 h-28 w-28 flex-shrink-0 overflow-hidden rounded-full border-4 border-background bg-primary sm:-mt-16 sm:h-32 sm:w-32">
             {profile.profile_pic_url ? (
-              // Photos come from Supabase Storage: a plain img (see Avatar).
               // eslint-disable-next-line @next/next/no-img-element
               <img src={profile.profile_pic_url} alt={profile.full_name} className="h-full w-full object-cover" />
             ) : (
@@ -131,6 +130,7 @@ export default async function ScholarPage({ params }: Props) {
             )}
           </div>
           <div className="min-w-0 sm:pt-5">
+            {/* Member's name */}
             <h1 className="text-[2.1rem] font-semibold leading-tight text-foreground sm:text-[2.5rem]">{profile.full_name}</h1>
             {role && (
               <p className="mt-1 flex items-start gap-2 text-[15px] text-muted-foreground">
@@ -144,12 +144,14 @@ export default async function ScholarPage({ params }: Props) {
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-8">
             {profile.bio && (
+              // About (bio)
               <section aria-labelledby="about-heading">
                 <h2 id="about-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">About</h2>
                 <p className="mt-3 whitespace-pre-line text-[16px] leading-relaxed text-foreground">{profile.bio}</p>
               </section>
             )}
 
+            {/* The member's public posts */}
             <section aria-labelledby="posts-heading">
               <h2 id="posts-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 Research and posts {profile.post_count > 0 && <span className="tabular-nums">({profile.post_count})</span>}
@@ -178,11 +180,10 @@ export default async function ScholarPage({ params }: Props) {
               )}
             </section>
 
-            {/* Under the posts on wide screens; at the very end on phones (below). */}
             <div className="hidden lg:block">{joinBox}</div>
           </div>
 
-          {/* Side facts */}
+          {/* Side column: research area, skills, interests, links */}
           <aside aria-label="Research profile" className="space-y-6">
             {profile.mentorship_available && (
               <p className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-orbit-soft px-4 py-3 text-sm font-medium text-orbit-ink">

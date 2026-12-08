@@ -1,5 +1,7 @@
 'use client'
 
+// Forgot password page (/auth/forgot-password): sends a password reset email.
+
 import { useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
@@ -7,18 +9,21 @@ import { logDev } from '@/lib/log'
 import { friendlyAuthError } from '@/lib/feedback'
 import { CAPTCHA_ENABLED, CAPTCHA_MISSING_MESSAGE, isCaptchaError } from '@/lib/captcha'
 import TurnstileWidget from '@/components/TurnstileWidget'
-// 16 Nov 2026: new design
 import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_INPUT, AUTH_LABEL, AUTH_LINK } from '@/components/auth/AuthShell'
 
+/** The form: email field, bot check (Turnstile) and the send button. */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
-  // The bot check (Phase 5): a token works once, so each attempt asks for a new one.
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaReset, setCaptchaReset] = useState(0)
 
+  /**
+   * Runs when the form is sent (onSubmit). Uses the typed email and the Turnstile token from state,
+   * calls supabase.auth.resetPasswordForEmail; the email's link opens /auth/reset-password.
+   */
   const handlePasswordResetRequest = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
 
@@ -45,7 +50,6 @@ export default function ForgotPasswordPage() {
         ...(CAPTCHA_ENABLED ? { captchaToken } : {}),
       })
 
-      // A failed security check says nothing about the account; say so.
       if (error && isCaptchaError(error)) {
         setErrorMessage(friendlyAuthError(error))
         return
@@ -54,10 +58,6 @@ export default function ForgotPasswordPage() {
       if (error) {
         logDev('PASSWORD RESET REQUEST ERROR:', error)
 
-        /*
-          Enterprise-safe message:
-          Do not reveal whether an email exists in the system.
-        */
         setMessage(
           'If an account exists for this email, a password reset link has been sent.'
         )
@@ -77,13 +77,12 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
   return (
     <AuthShell
       title="Reset password"
-      // 9 Nov 2026: AcademicOrbit rename
       intro="Enter your AcademicOrbit account email. We will send a secure password reset link."
     >
+      {/* Reset form: email + bot check + Send button */}
       <form onSubmit={handlePasswordResetRequest} noValidate>
         <div className="space-y-4">
           <div>

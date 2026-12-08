@@ -1,23 +1,12 @@
-/**
- * Turns a set of retrieved papers into a written, cited answer.
- *
- * Two design decisions carry most of the weight here:
- *
- * 1. The model cites papers by their POSITION in the list we hand it (1, 2, 3),
- *    not by OpenAlex id. A model asked to echo "W2741809807" will eventually get
- *    a character wrong; a model asked for "2" cannot. Validation then becomes a
- *    range check instead of a string match.
- *
- * 2. Anything the model returns that does not survive validation is dropped, not
- *    repaired. A fabricated citation in a research tool is the one failure that
- *    destroys trust, so the safe direction is always "show less".
- */
+// AI assistant: turns the papers found for a question into a written answer with citations [1], [2].
+// The model cites papers by their number in the list (not by id), and every citation is checked:
+// a number that points at no paper is dropped, never guessed.
 
 import { generateStructured, generateStructuredStream } from "./provider";
 import type { Paper } from "@/lib/scholar/types";
 import type { AnswerKind } from "./types";
 
-// 9 Nov 2026: AcademicOrbit rename
+/** The research assistant's instructions (answer only from the given papers). */
 const SYSTEM = `You are the research assistant inside AcademicOrbit, an academic
 collaboration platform used mainly by undergraduate and postgraduate students.
 
@@ -42,14 +31,13 @@ Rules you must follow:
 - If the question is too vague to search, set kind to "unclear" and say what
   detail would help.`;
 
+/** Shape of the answer: kind, text, cited paper numbers, related questions. */
 const TOOL = {
   name: "present_research_answer",
   description:
     "Present the answer to the user's research question, grounded in the numbered papers provided.",
   input_schema: {
     type: "object",
-    // Order matters: Gemini generates properties in this order, and the panel
-    // can only stream text once "answer" has started. It goes first.
     properties: {
       answer: {
         type: "string",
@@ -60,7 +48,6 @@ const TOOL = {
         type: "string",
         enum: ["research", "product_help", "unclear"],
         description:
-          // 9 Nov 2026: AcademicOrbit rename
           "research = answered from the papers; product_help = about using AcademicOrbit; unclear = question too vague to search.",
       },
       cited_papers: {
@@ -80,6 +67,7 @@ const TOOL = {
   },
 } as const;
 
+/** The model's raw answer. */
 type RawAnswer = {
   kind?: string;
   answer?: string;
@@ -87,12 +75,13 @@ type RawAnswer = {
   related_queries?: unknown;
 };
 
-/** Trim an abstract so twelve of them still fit comfortably in one request. */
+/** An abstract cut short, so twelve of them fit in one request. */
 function abstractFor(paper: Paper): string {
   const text = paper.tldr || paper.abstract || "";
   return text.length > 900 ? `${text.slice(0, 900)}…` : text;
 }
 
+/** The question and the numbered list of papers (title, authors, year, journal, summary). */
 function buildUserMessage(question: string, papers: Paper[]): string {
   const list = papers
     .map((paper, index) => {
@@ -113,43 +102,34 @@ function buildUserMessage(question: string, papers: Paper[]): string {
   return `Question: ${question}\n\nPapers:\n\n${list}`;
 }
 
+/** The checked answer: text, cited papers, related questions, dropped citations. */
 export type ResearchAnswer = {
   kind: AnswerKind;
   answer: string;
-  /** Papers actually cited, reordered to match the [n] markers in `answer`. */
   citedPapers: Paper[];
   relatedQueries: string[];
-  /** Set when the model cited papers that did not exist in the input. */
   droppedCitations: number;
 };
 
+/** Kinds the model may report. */
 const VALID_KINDS: AnswerKind[] = ["research", "product_help", "unclear"];
 
-/**
- * Hide citation markers while the text is still arriving.
- *
- * The [n] in the model's draft point at the numbered list it was given; they are
- * renumbered at the end against the papers that survived validation. A marker
- * shown mid-stream would therefore change its number under the reader, or turn
- * out to point at a paper that was dropped. Plain prose now, real clickable
- * markers when the answer is final.
- */
+/** Hides [n] while the text is still arriving (they are renumbered at the end). */
 function stripCitationMarkers(text: string): string {
   return tidy(
     text
       .replace(CITATION_MARKER, "")
-      // A marker the model is halfway through writing.
       .replace(/\s*\[[\d,\s]*$/, ""),
   );
 }
 
+/**
+ * Writes the answer from the first 12 papers. question / papers come from app/api/assistant/route.ts;
+ * onPartial gets the text as it is written.
+ */
 export async function writeResearchAnswer(
   question: string,
   papers: Paper[],
-  /**
-   * When given, the answer text is reported as it is written. Cumulative: each
-   * call carries the whole text so far, not the newest fragment.
-   */
   onPartial?: (textSoFar: string) => void,
 ): Promise<ResearchAnswer> {
   const shortlist = papers.slice(0, 12);
@@ -182,17 +162,14 @@ export async function writeResearchAnswer(
       ? raw.answer.trim()
       : "I could not put together an answer from the papers I found.";
 
-  // Validation. Every citation must be an integer pointing at a paper we
-  // actually retrieved; anything else is discarded rather than guessed at.
-  //
-  // The ANSWER TEXT is what decides which papers are cited, not the model's
-  // cited_papers list. Two reasons: a number in the list that never appears in
-  // the prose would put a paper under "Papers cited" with nothing citing it, and
-  // the order papers are shown in has to be the order they are referred to. The
-  // list is only used when the prose contains no usable marker at all.
+  /**
+   * Check: a citation must point at one of the given papers. The [n] in the text decide which papers are
+   * cited (the model's own list only when the text has none).
+   */
   const inRange = (index: number) =>
     Number.isInteger(index) && index >= 1 && index <= shortlist.length;
 
+  /** Each number once. */
   const unique = (indexes: number[]) => [...new Set(indexes)];
 
   const markersInText = extractMarkerIndexes(answerText);
@@ -208,9 +185,6 @@ export async function writeResearchAnswer(
     (index) => shortlist[index - 1],
   );
 
-  // Anything the model reached for that was not there. Counted, not repaired:
-  // a fabricated citation in a research tool is the one failure that destroys
-  // trust, so the safe direction is always "show less".
   const dropped =
     unique(markersInText).filter((index) => !inRange(index)).length +
     unique(listedByModel).filter((index) => !inRange(index)).length;
@@ -225,8 +199,6 @@ export async function writeResearchAnswer(
 
   return {
     kind,
-    // Renumbered here rather than by the caller: markers and papers must never
-    // be able to drift apart.
     answer: renumberCitations(answerText, citedOriginalIndexes),
     citedPapers,
     relatedQueries,
@@ -234,20 +206,10 @@ export async function writeResearchAnswer(
   };
 }
 
-/**
- * One citation marker: [3], and also [3, 7] and [1,2].
- *
- * The prompt asks for one number per bracket and the model mostly complies, but
- * "mostly" is not a validation strategy. A grouped marker that this did not
- * match used to survive renumbering untouched — so [3, 7] stayed [3, 7] while
- * everything around it was rewritten, and it then pointed at two completely
- * different papers in the list the reader was shown.
- *
- * The leading \s* is consumed so a marker that gets dropped does not leave a
- * space stranded before the full stop. Surviving markers put one space back.
- */
+/** One citation marker: [3], also [3, 7]. */
 const CITATION_MARKER = /\s*\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]/g;
 
+/** All numbers in the [n] markers of the answer. */
 function extractMarkerIndexes(answer: string): number[] {
   const found: number[] = [];
 
@@ -261,7 +223,7 @@ function extractMarkerIndexes(answer: string): number[] {
   return found;
 }
 
-/** Tidy the seams left by removing or rewriting markers mid-sentence. */
+/** Cleans up spaces left where markers were removed. */
 function tidy(text: string): string {
   return text
     .replace(/ {2,}/g, " ")
@@ -269,15 +231,7 @@ function tidy(text: string): string {
     .trim();
 }
 
-/**
- * Renumber the markers so they match the validated list.
- *
- * If the model cited papers 2, 5 and 9 we now show three papers, so the text has
- * to say [1], [2], [3]. Markers pointing at dropped papers are removed entirely
- * rather than left dangling, and a grouped marker is split into one bracket per
- * paper — the UI only makes single-number markers clickable, and separate chips
- * are what a reader can act on anyway.
- */
+/** Renumbers [n] to match the papers shown (2, 5, 9 -> 1, 2, 3); markers of dropped papers are removed. */
 function renumberCitations(
   answer: string,
   citedOriginalIndexes: number[],

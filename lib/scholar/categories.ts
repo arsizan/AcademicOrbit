@@ -1,19 +1,8 @@
-/**
- * 7 Dec 2026: the kinds of work Discover can show on their own, as tabs under
- * the search box (All, Journal articles, Conference papers, ...), like the
- * tabs under a Google search.
- *
- * Each tab is a filter on OpenAlex, so it searches all 250M works of that kind
- * rather than sorting the 40 shown in "All". Used by the server (the filters)
- * and by the page (the tabs and the label on each result), so it imports
- * nothing.
- *
- * OpenAlex: a work's `type` (article, book, book-chapter, preprint, review,
- * dissertation, dataset, ...) and the `type` of the place it was published
- * (journal, conference, repository, ...). A conference paper is a work whose
- * primary source is a conference.
- */
+// Discover's result tabs (All, Journal articles, Conference papers, Books, ...), like the tabs under a
+// Google search. Each tab is an OpenAlex filter, so it searches all works of that kind. Used by the
+// server (filters) and the page (tabs and the label on each result).
 
+/** A tab id. */
 export type DiscoverCategory =
   | "all"
   | "journal"
@@ -25,6 +14,7 @@ export type DiscoverCategory =
   | "dataset"
   | "other";
 
+/** The tabs, in order. */
 export const DISCOVER_CATEGORIES: { id: DiscoverCategory; label: string }[] = [
   { id: "all", label: "All" },
   { id: "journal", label: "Journal articles" },
@@ -37,19 +27,15 @@ export const DISCOVER_CATEGORIES: { id: DiscoverCategory; label: string }[] = [
   { id: "other", label: "Others" },
 ];
 
-/** The kinds that have a tab of their own; "Others" is everything else. */
+/** Kinds with a tab of their own; "Others" is everything else. */
 const NAMED_TYPES = ["article", "book", "book-chapter", "preprint", "review", "dissertation", "dataset"];
 
+/** A tab id from the address (?type=), or "all". */
 export function parseCategory(value: string | null | undefined): DiscoverCategory {
   return DISCOVER_CATEGORIES.some((category) => category.id === value) ? (value as DiscoverCategory) : "all";
 }
 
-/**
- * The OpenAlex filters of a tab (joined with commas, which means AND).
- * Books, theses, datasets and the rest often have no abstract, so only
- * "All", journal and conference papers, preprints and reviews keep the
- * has-an-abstract filter that keeps those results readable.
- */
+/** The OpenAlex filters of a tab (joined with commas = AND). */
 export function categoryFilters(category: DiscoverCategory): string[] {
   switch (category) {
     case "journal":

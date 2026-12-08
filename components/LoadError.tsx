@@ -1,23 +1,18 @@
 "use client";
 
+// One clear page for "the data could not be loaded" (no internet, or the database could not be
+// reached), with Try again. Before, such pages just looked empty.
+
 import type { ComponentProps } from "react";
 import { RefreshCcw, WifiOff } from "lucide-react";
 import AppNav from "@/components/AppNav";
 
-/*
- * 13 Nov 2026: one clear message for a page whose data could not be loaded
- * (the database or the internet connection could not be reached).
- *
- * Before, such pages looked empty ("No notifications yet", no posts), and the
- * feed even sent people to the profile setup form, where saving could
- * overwrite the profile they already had (testing report, defect D-02).
- * Nothing is changed while this shows; "Try again" loads the page afresh.
- */
+/** activePage = the page, for the top bar. */
 type LoadErrorProps = {
-  /** The page, for the top bar. Left out on pages without one (profile setup). */
   activePage?: ComponentProps<typeof AppNav>["activePage"];
 };
 
+/** Used by pages when loading failed (e.g. FeedClient, NetworkClient). Try again reloads the page. */
 export default function LoadError({ activePage }: LoadErrorProps) {
   return (
     <main className="min-h-screen bg-background">

@@ -1,5 +1,8 @@
 "use client";
 
+// Researchers directory (/researchers): every member, 30 at a time, with search and "Connect".
+// Search runs in the database (browse_researchers). Drawn by ./UI.tsx (ResearchersUI).
+
 import { useEffect, useRef, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
@@ -11,14 +14,15 @@ import ResearchersUI, {
   type ResearcherProfile,
 } from "./UI";
 
-// The directory loads 30 people at a time and searches in the database
-// (browse_researchers, audit RG-06); before, it downloaded every profile.
-// Each "Load more" asks only for the next 30, so there is no upper limit.
+/** People loaded per page (Load more adds 30 more). */
 const PAGE_SIZE = 30;
 
+/** A user_connections row (to show "Connected"). */
 type ConnectionRow = { user_one_id: string; user_two_id: string };
+/** A pending profile_requests row (to show "Requested"). */
 type RequestRow = { requester_id: string; receiver_id: string };
 
+/** Loads the directory and passes it with the handlers to ResearchersUI. Rendered by app/researchers/page.tsx. */
 export default function ResearchersClient() {
   const router = useRouter();
 
@@ -27,8 +31,6 @@ export default function ResearchersClient() {
   const [profiles, setProfiles] = useState<ResearcherProfile[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
-  // The search the list on screen belongs to. While a new search is loading
-  // it differs from appliedQuery, and "Load more" waits.
   const [listQuery, setListQuery] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -39,7 +41,7 @@ export default function ResearchersClient() {
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const requestCounterRef = useRef(0);
 
-  // Who I am, and my connections and pending requests (for the buttons).
+  // On open: checks sign-in and loads the member's connections and pending requests (for the buttons).
   useEffect(() => {
     let cancelled = false;
 
@@ -102,7 +104,6 @@ export default function ResearchersClient() {
       } catch (error) {
         logDev(isAuthLockError(error) ? "RESEARCHERS AUTH LOCK ERROR:" : "RESEARCHERS LOAD ERROR:", error);
         if (cancelled) return;
-        // Without this the page would show its loading screen forever.
         setLoading(false);
         notify("Could not load the researcher directory. Reload the page to try again.", "error");
       }
@@ -115,7 +116,7 @@ export default function ResearchersClient() {
     };
   }, [router]);
 
-  // Search waits until typing pauses.
+  // Search box: waits 300 ms after typing stops, then applies the search.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setAppliedQuery(searchQuery.trim());
@@ -124,8 +125,7 @@ export default function ResearchersClient() {
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
-  // One page of the directory: people matching the search, by name, with one
-  // extra row to know whether more exist.
+  /** One page from browse_researchers(): query = the search text, skip = how many are on screen. */
   const fetchPage = (query: string, skip: number) =>
     supabase.rpc("browse_researchers", {
       search_text: query,
@@ -133,8 +133,7 @@ export default function ResearchersClient() {
       skip_results: skip,
     });
 
-  // The first page, whenever the search changes. Only the newest request may
-  // update the list.
+  // Loads the first page whenever the search changes.
   useEffect(() => {
     if (!currentUserId) return;
 
@@ -161,7 +160,7 @@ export default function ResearchersClient() {
     loadFirstPage();
   }, [currentUserId, appliedQuery]);
 
-  // The next 30 after the ones on screen, added to the end.
+  /** Runs on "Load more": the next 30, added to the end. */
   const handleLoadMore = async () => {
     if (!currentUserId || loadingMoreRef.current || listQuery !== appliedQuery) return;
 
@@ -175,7 +174,6 @@ export default function ResearchersClient() {
     try {
       const { data, error } = await fetchPage(query, skip);
 
-      // A new search replaced the list meanwhile.
       if (requestId !== requestCounterRef.current) return;
 
       if (error) {
@@ -196,6 +194,10 @@ export default function ResearchersClient() {
     }
   };
 
+  /**
+   * Runs on "Connect" in a researcher card. receiverId = that person. Inserts a profile_requests
+   * row (type connection, pending).
+   */
   const handleSendConnectionRequest = async (receiverId: string) => {
     if (!currentUserId) {
       notify("Log in to connect with researchers.", "error");
@@ -213,7 +215,6 @@ export default function ResearchersClient() {
       requester_id: currentUserId,
       receiver_id: receiverId,
       request_type: "connection",
-      // 9 Nov 2026: AcademicOrbit rename
       message: "I would like to connect with you on AcademicOrbit.",
       status: "pending",
     });

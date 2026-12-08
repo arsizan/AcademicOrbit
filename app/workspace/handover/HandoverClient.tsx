@@ -1,18 +1,8 @@
 "use client";
 
-/*
- * 7 Dec 2026: Research Runbook: the handover summary of a workspace.
- *
- * Everything a new member, a supervisor or the next batch needs to pick the
- * work up, on one page: the research brief, the team, where things stand
- * (tasks and milestones), every experiment with what worked and what failed,
- * the seed papers, the next steps, recent updates and the files. "Print or
- * save as PDF" prints only the summary (the browser's print window can save
- * it as a PDF).
- *
- * Only the workspace's members can open it: the database returns nothing to
- * anyone else. Files are listed by name only (their links expire).
- */
+// Research Runbook: handover summary of a workspace (/workspace/handover?workspaceId=...). One page
+// to read, print or save as PDF: brief, team, progress, experiments, seed papers, next steps, recent
+// updates and files. Opened from the Runbook's "Handover summary" link.
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -34,6 +24,7 @@ import {
   type SeedPaper,
 } from "@/lib/runbook";
 
+/** Workspace fields used in the summary. */
 type HandoverWorkspace = {
   id: string;
   owner_id: string;
@@ -48,7 +39,9 @@ type HandoverWorkspace = {
   target_track?: string | null;
 };
 
+/** A team member. */
 type HandoverMember = { user_id: string; role: string; created_at: string | null };
+/** A task. */
 type HandoverTask = {
   id: string;
   title: string;
@@ -57,8 +50,11 @@ type HandoverTask = {
   due_date: string | null;
   assigned_to: string | null;
 };
+/** A milestone. */
 type HandoverMilestone = { id: string; title: string; description: string | null; status: string; due_date: string | null };
+/** A team update. */
 type HandoverUpdate = { id: string; author_id: string | null; body: string; created_at: string | null };
+/** A file (name, size, category). */
 type HandoverFile = {
   id: string;
   original_name: string;
@@ -68,6 +64,7 @@ type HandoverFile = {
   created_at: string | null;
 };
 
+/** Everything the summary shows, plus people's names. */
 type Handover = {
   workspace: HandoverWorkspace;
   members: HandoverMember[];
@@ -80,6 +77,7 @@ type Handover = {
   names: Record<string, string>;
 };
 
+/** Readable names of task / milestone statuses. */
 const STATUS_LABELS: Record<string, string> = {
   todo: "To do",
   in_progress: "In progress",
@@ -88,6 +86,7 @@ const STATUS_LABELS: Record<string, string> = {
   planned: "Planned",
 };
 
+/** When printing, only the summary is printed (no menus or buttons). */
 const PRINT_CSS = `
 @media print {
   body * { visibility: hidden !important; }
@@ -96,6 +95,7 @@ const PRINT_CSS = `
 }
 `;
 
+/** Date as "Dec 7, 2026". */
 function formatDay(dateString: string | null | undefined) {
   if (!dateString) return "";
   try {
@@ -107,12 +107,14 @@ function formatDay(dateString: string | null | undefined) {
   }
 }
 
+/** File size as KB / MB. */
 function formatSize(bytes: number | null) {
   if (!bytes || bytes <= 0) return "";
   const kb = bytes / 1024;
   return kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/** A titled part of the summary. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-7 print:mt-6">
@@ -122,10 +124,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** Grey note when a part is empty. */
 function Nothing({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground italic">{children}</p>;
 }
 
+/** One labelled fact in the header (area, type, deadline, date). */
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
@@ -135,10 +139,13 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+/**
+ * Reads ?workspaceId= (must be a valid id), loads the workspace and draws the summary.
+ * Rendered by app/workspace/handover/page.tsx.
+ */
 export default function HandoverClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Only a workspace id (a UUID) is looked up; anything else is "not found".
   const requestedId = searchParams.get("workspaceId") || "";
   const workspaceId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedId) ? requestedId : "";
 
@@ -146,6 +153,8 @@ export default function HandoverClient() {
   const [handover, setHandover] = useState<Handover | null>(null);
   const [madeOn, setMadeOn] = useState("");
 
+  // On open: checks sign-in, loads the workspace (not found if it does not exist or I am not a member),
+  // its members, tasks, milestones, last 10 updates, files, seed papers and experiments, then people's names.
   useEffect(() => {
     if (!workspaceId) return;
     let cancelled = false;
@@ -225,7 +234,6 @@ export default function HandoverClient() {
           names: {},
         };
 
-        // The names of everyone mentioned (members, and people who left).
         const ids = new Set<string>([result.workspace.owner_id]);
         result.members.forEach((item) => ids.add(item.user_id));
         result.tasks.forEach((item) => item.assigned_to && ids.add(item.assigned_to));
@@ -263,6 +271,7 @@ export default function HandoverClient() {
     };
   }, [workspaceId, router]);
 
+  /** Tasks done and progress %, open tasks by due date, open milestones and experiment outcome counts. */
   const summary = useMemo(() => {
     if (!handover) return null;
     const done = handover.tasks.filter((task) => task.status === "completed").length;
@@ -309,6 +318,7 @@ export default function HandoverClient() {
   }
 
   const { workspace } = handover;
+  /** A person's name (or "Workspace owner" / "Member" / "Former member"). */
   const nameOf = (personId: string | null) => {
     if (!personId) return "Former member";
     return handover.names[personId] || (personId === workspace.owner_id ? "Workspace owner" : "Member");
@@ -339,6 +349,7 @@ export default function HandoverClient() {
           </button>
         </div>
 
+        {/* The summary (only this part is printed) */}
         <article
           id="handover-summary"
           className="bg-card rounded-2xl border border-border shadow-sm p-6 sm:p-8 print:rounded-none print:border-0 print:shadow-none print:p-0"
@@ -551,6 +562,7 @@ export default function HandoverClient() {
             )}
           </Section>
 
+          {/* Footer: made on, and where the files are */}
           <footer className="mt-8 pt-4 border-t border-border text-[11px] text-muted-foreground">
             Made with AcademicOrbit on {madeOn}. The files are in the workspace; only its members can open them.
           </footer>

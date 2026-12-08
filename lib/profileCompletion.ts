@@ -1,10 +1,6 @@
-/*
- * 3 Dec 2026: one measure of how complete a profile is, for the profile
- * page's bar, the reminder on the Feed and the score saved by the profile
- * setup form (before, the profile page and the setup form counted different
- * fields, so the same profile showed 57% in one place and 50% in another).
- */
+// One measure of how complete a profile is, used by the Profile page, the Feed reminder and the setup form.
 
+/** Profile fields the measure reads. */
 export type CompletionFields = {
   full_name?: string | null;
   department?: string | null;
@@ -23,18 +19,17 @@ export type CompletionFields = {
   company_or_institution?: string | null;
 };
 
-/** Every column the measure reads (for a select). */
+/** The same fields as column names, for a select. */
 export const COMPLETION_COLUMNS =
   "full_name, department, user_role, academic_level, skills, interests, bio, research_area, expertise, profile_pic_url, batch, session, graduation_year, current_position, company_or_institution";
 
+/** True when a field has a value. */
 const filled = (value: string | number | null | undefined) =>
   value !== null && value !== undefined && String(value).trim().length > 0;
 
 /**
- * The share of the profile that is filled in (0-100) and what is still
- * missing, in plain words ("Bio", "Profile photo"). Students are also asked
- * for batch and session, alumni for graduation year, position and
- * institution, faculty for their institution.
+ * Score 0-100 and the missing fields in plain words ("Bio", "Profile photo"). Everyone: 10 fields;
+ * students also batch and session, alumni graduation year, position and institution, faculty institution.
  */
 export function profileCompletion(profile: CompletionFields | null | undefined): {
   score: number;

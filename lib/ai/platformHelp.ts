@@ -1,27 +1,13 @@
-/*
- * 2 Dec 2026: answers questions about using AcademicOrbit ("how do I add
- * someone to my workspace?", "message edit kora jay?", "where are my saved
- * posts?").
- *
- * The router (lib/ai/intent.ts) sends product_help questions here. The model
- * gets the member guide (lib/ai/platformGuide.ts), the style and safety rules
- * below, the page the member is on and, for a follow-up, the last few turns.
- * It gets no data from the database and no data about anyone.
- *
- * "Training" here means exactly that: a complete, checked guide plus rules and
- * worked examples in the prompt. The free Gemini API offers no fine-tuning,
- * and a guide is better anyway: it is updated by editing one file, and the
- * model cannot "remember" anything that is not in it.
- *
- * What comes back is checked: links are keys from a fixed list (the model
- * never writes a link), and every text goes through redactSecrets().
- */
+// AI assistant: answers questions about using AcademicOrbit ("how do I add someone to my workspace?").
+// The model gets the guide (lib/ai/platformGuide.ts), the safety rules, the page the member is on and,
+// for a follow-up, the last turns. It gets no database data.
 
 import { generateStructured, generateStructuredStream, AiError } from "./provider";
 import { HELP_LINKS, HELP_LINK_KEYS, contactLine, platformGuide, type HelpLinkKey } from "./platformGuide";
 import { SAFETY_RULES, redactPartial, redactSecrets, type HistoryTurn } from "./safety";
 import type { HelpLink } from "./types";
 
+/** The help guide's instructions: style, the guide and the safety rules. */
 function systemPrompt(): string {
   return `You are the help guide inside AcademicOrbit, an academic collaboration platform.
 Members ask you how to use the site, where things are, and what to do when something
@@ -105,12 +91,12 @@ links: ["feed"]
 follow_ups: ["Who can see my posts?"]`;
 }
 
+/** Shape of a help answer: the text, link keys and follow-up questions. */
 const TOOL = {
   name: "answer_platform_question",
   description: "Answer a member's question about using AcademicOrbit.",
   input_schema: {
     type: "object",
-    // "answer" first: it is the field the panel shows as it is written.
     properties: {
       answer: {
         type: "string",
@@ -134,15 +120,17 @@ const TOOL = {
   },
 };
 
+/** The model's raw help answer. */
 type RawHelp = { answer?: unknown; links?: unknown; follow_ups?: unknown };
 
+/** A checked help answer. */
 export type HelpAnswer = {
   answer: string;
   links: HelpLink[];
   followUps: string[];
 };
 
-/** The member's message, with what the model needs to read it right. */
+/** The member's message with the page and the last turns. */
 export function buildHelpMessage(question: string, page: string | null, history: HistoryTurn[]): string {
   const parts: string[] = [];
 
@@ -160,6 +148,7 @@ export function buildHelpMessage(question: string, page: string | null, history:
   return parts.join("\n");
 }
 
+/** Only known HELP_LINKS keys become links (at most 3). */
 function readLinks(raw: unknown): HelpLink[] {
   if (!Array.isArray(raw)) return [];
 
@@ -170,6 +159,7 @@ function readLinks(raw: unknown): HelpLink[] {
   return [...new Set(keys)].slice(0, 3).map((key) => ({ ...HELP_LINKS[key] }));
 }
 
+/** Up to 3 short follow-up questions (secret-looking ones dropped). */
 function readFollowUps(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
 
@@ -180,6 +170,10 @@ function readFollowUps(raw: unknown): string[] {
     .slice(0, 3);
 }
 
+/**
+ * Writes one help answer (streamed when onPartial is given). question / page / history come from
+ * app/api/assistant/route.ts. Anything secret-looking is hidden (lib/ai/safety.ts).
+ */
 export async function writeHelpAnswer({
   question,
   page,
@@ -187,11 +181,8 @@ export async function writeHelpAnswer({
   onPartial,
 }: {
   question: string;
-  /** describePage() of where the member is, or null. */
   page: string | null;
-  /** Earlier turns, only for a follow-up (readHistory()). */
   history: HistoryTurn[];
-  /** The answer so far (already redacted), while it is written. */
   onPartial?: (textSoFar: string) => void;
 }): Promise<HelpAnswer> {
   const request = {
@@ -200,8 +191,6 @@ export async function writeHelpAnswer({
     tool: TOOL,
     maxTokens: 4096,
     timeoutMs: 25000,
-    // A little more freedom than the research answers: this one should sound
-    // like a person. The facts still come from the guide.
     temperature: 0.5,
   };
 

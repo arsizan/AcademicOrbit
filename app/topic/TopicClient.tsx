@@ -1,5 +1,8 @@
 "use client";
 
+// Topic page (/topic?tag=<keyword>): every post with one #topic. Loading and post actions are shared
+// with the Feed (lib/posts). Drawn by ./UI.tsx (TopicUI).
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
@@ -16,10 +19,10 @@ import { usePostActions } from "@/lib/posts/usePostActions";
 import type { Post } from "@/lib/posts/types";
 import TopicUI from "./UI";
 
+/** At most this many posts are shown for a topic. */
 const TOPIC_FETCH_LIMIT = 100;
 
-// Posts tagged with one keyword. Loading and the post actions are shared with
-// the Feed (lib/posts, audit RG-24).
+/** Reads the topic from the address, loads its posts and passes them to TopicUI. */
 export default function TopicClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,8 +34,6 @@ export default function TopicClient() {
   const [profilePicUrl, setProfilePicUrl] = useState("");
   const [posts, setPosts] = useState<Post[]>([]);
 
-  // Clicking another keyword keeps this page mounted: show the loading view
-  // instead of the previous topic's posts under the new heading.
   const [shownTopic, setShownTopic] = useState(topic);
   if (shownTopic !== topic) {
     setShownTopic(topic);
@@ -40,10 +41,12 @@ export default function TopicClient() {
     setPosts([]);
   }
 
-  // The topic can change while a load is running; only the newest one may
-  // update the list.
   const requestCounterRef = useRef(0);
 
+  /**
+   * Loads up to 100 posts whose keywords contain tag. activeUserId = the signed-in member
+   * (for their saved / hidden state); tag comes from the address (?tag=).
+   */
   const fetchPosts = useCallback(async (activeUserId: string | undefined, tag: string) => {
     const requestId = ++requestCounterRef.current;
     const isCurrent = () => requestId === requestCounterRef.current;
@@ -66,7 +69,6 @@ export default function TopicClient() {
       return;
     }
 
-    // Keep only posts that actually contain the exact keyword token.
     const normalizedTag = tag.toLowerCase();
     const tagged = ((contents || []) as PostRow[]).filter((item) =>
       (item.keywords || "")
@@ -84,7 +86,6 @@ export default function TopicClient() {
 
     const hydrated = await hydratePosts(visibleRows, activeUserId);
 
-    // Files or texts could not be loaded, or a newer load started: keep what is shown.
     if (!hydrated || !isCurrent()) return;
 
     setPosts(hydrated);
@@ -97,6 +98,7 @@ export default function TopicClient() {
     refresh: () => fetchPosts(userId, topic),
   });
 
+  // On open or when the topic changes: checks sign-in, loads the member's name and photo, then fetchPosts.
   useEffect(() => {
     let cancelled = false;
 

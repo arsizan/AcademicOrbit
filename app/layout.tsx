@@ -1,3 +1,7 @@
+// Root layout: the <html>/<body> around every page. Loads the Newsreader font, sets the default
+// page title and link-preview data (SEO), and adds three global parts to every page: the AI assistant
+// button (ResearchAssistant), the pop-up messages (FeedbackHost) and the error reporter (ErrorReporter).
+
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -5,35 +9,9 @@ import ResearchAssistant from "@/components/assistant/ResearchAssistant";
 import FeedbackHost from "@/components/FeedbackHost";
 import ErrorReporter from "@/components/ErrorReporter";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
-// 12 Nov 2026: SEO (contact address in the structured data)
 import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/legal";
 
-/*
- * Fonts are served from this app (app/fonts, SIL Open Font License 1.1)
- * instead of Google Fonts (audit RG-33): no render-blocking request to another
- * server, nothing sent to Google, and builds work without internet.
- *
- * 16 Nov 2026: new design. Inter (the interface) and Newsreader (a serif, for
- * headlines and post titles) replace Plus Jakarta Sans.
- * 3 Dec 2026: one font for the whole app. Newsreader, the font of the post
- * headlines, is now used for every text on every page; Inter and JetBrains
- * Mono are gone.
- *
- * Newsreader is a variable font: one file covers every weight. It is split by
- * alphabet the way Google Fonts does it. Only the Latin file is preloaded
- * (every page needs it); the italic only where a page uses it (the home and
- * sign-in pages). The Latin Extended and Vietnamese files are only downloaded
- * when a page contains such letters (names like "Łukasz" or "Nguyễn").
- * globals.css lists them before the Latin font; their character ranges leave
- * out a-z, A-Z, digits and punctuation, so ordinary text never triggers those
- * downloads. Bangla letters, which Newsreader does not have, use the device's
- * own Bangla font.
- *
- * next/font only accepts written-out values in these calls (no constants),
- * so the character ranges are repeated.
- */
-// 3 Dec 2026: every text of the app (was: headlines and post titles), so
-// the Latin file is preloaded.
+/** The site font (Newsreader), served from app/fonts, normal style, Latin letters. */
 const newsreader = localFont({
   src: "./fonts/newsreader-latin-wght-normal.woff2",
   weight: "200 800",
@@ -46,6 +24,7 @@ const newsreader = localFont({
   ],
 });
 
+/** Newsreader for extra Latin letters (accents). */
 const newsreaderLatinExt = localFont({
   src: "./fonts/newsreader-latin-ext-wght-normal.woff2",
   weight: "200 800",
@@ -59,6 +38,7 @@ const newsreaderLatinExt = localFont({
   ],
 });
 
+/** Newsreader for Vietnamese letters. */
 const newsreaderVietnamese = localFont({
   src: "./fonts/newsreader-vietnamese-wght-normal.woff2",
   weight: "200 800",
@@ -72,7 +52,7 @@ const newsreaderVietnamese = localFont({
   ],
 });
 
-// The italic accent words in headlines (class "serif-italic" in globals.css).
+/** Newsreader italic, used by the "serif-italic" headline words. */
 const newsreaderItalic = localFont({
   src: "./fonts/newsreader-latin-wght-italic.woff2",
   weight: "200 800",
@@ -86,7 +66,7 @@ const newsreaderItalic = localFont({
   ],
 });
 
-// 3 Dec 2026: Newsreader only
+/** The CSS variables of the four font files, put on <html> in RootLayout. */
 const fontVariables = [
   newsreader.variable,
   newsreaderLatinExt.variable,
@@ -94,10 +74,7 @@ const fontVariables = [
   newsreaderItalic.variable,
 ].join(" ");
 
-// 9 Nov 2026: AcademicOrbit rename
-// Page titles become "Feed · AcademicOrbit" and so on; pages behind the login
-// use privatePage() from lib/site.ts so search engines leave them out (RG-34).
-// The link-preview image is app/opengraph-image.png.
+/** Default page title ("<Page> · AcademicOrbit"), description, link-preview image and icons for every page. */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
@@ -106,8 +83,6 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  // 12 Nov 2026: SEO. Words people search with, the home page's one address
-  // (pages with their own address set their own canonical), and the owner.
   keywords: [
     "AcademicOrbit",
     "research collaboration",
@@ -119,9 +94,6 @@ export const metadata: Metadata = {
     "university research platform",
   ],
   alternates: { canonical: "/" },
-  // 12 Nov 2026: SEO. Search engines may list the site and show large image
-  // previews and full snippets. Pages behind the login replace this with
-  // noindex (privatePage in lib/site.ts).
   robots: {
     index: true,
     follow: true,
@@ -133,23 +105,18 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    // 12 Nov 2026: SEO (full title in link previews). No og:url here: every
-    // page would inherit it, and a shared /privacy link would show the home page.
     title: `${SITE_NAME} · Research collaboration platform`,
     description: SITE_DESCRIPTION,
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    // 12 Nov 2026: SEO
     title: `${SITE_NAME} · Research collaboration platform`,
     description: SITE_DESCRIPTION,
   },
 };
 
-// 12 Nov 2026: SEO. Structured data (schema.org) so Google knows the site's
-// name, logo and official profiles: the site name shown in results and the
-// knowledge panel come from this.
+/** schema.org data for Google: site name, logo and official social profiles. */
 const STRUCTURED_DATA = JSON.stringify([
   {
     "@context": "https://schema.org",
@@ -171,7 +138,6 @@ const STRUCTURED_DATA = JSON.stringify([
     logo: `${SITE_URL}/logos/academicorbit-logo.png`,
     description: SITE_DESCRIPTION,
     ...(CONTACT_EMAIL ? { email: CONTACT_EMAIL } : {}),
-    // The person the legal pages already name as running the site.
     founder: { "@type": "Person", name: OPERATOR_NAME },
     sameAs: [
       "https://www.linkedin.com/company/academicorbit",
@@ -181,6 +147,7 @@ const STRUCTURED_DATA = JSON.stringify([
   },
 ]).replace(/</g, "\\u003c");
 
+/** Wraps every page. children = the page Next.js is showing. */
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -189,25 +156,16 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${fontVariables} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        {/* 12 Nov 2026: SEO structured data (above) */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }}
         />
         {children}
 
-        {/*
-          Mounted here rather than inside AppNav on purpose. A layout survives
-          navigation; a component inside a page does not, so from AppNav the
-          panel was torn down and the whole conversation thrown away every time
-          the user clicked Discover. It renders nothing until there is a session.
-        */}
         <ResearchAssistant />
 
-        {/* Messages and questions from lib/feedback.ts (replaces alert/confirm, audit RG-27). */}
         <FeedbackHost />
 
-        {/* Errors nothing else caught go to the error log in /admin (Phase 5). */}
         <ErrorReporter />
       </body>
     </html>

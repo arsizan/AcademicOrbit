@@ -1,5 +1,8 @@
 "use client";
 
+// My Network page (/network): data and actions. Loads the member's accepted connections and their
+// profiles; starts a direct chat. Drawn by ./UI.tsx (NetworkUI).
+
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
@@ -11,14 +14,13 @@ import NetworkUI, {
 } from "./UI";
 import { logDev } from "@/lib/log";
 import { friendlyError, notify } from "@/lib/feedback";
-// 13 Nov 2026: a clear message when the network cannot be loaded
 import LoadError from "@/components/LoadError";
 
+/** Holds the connections and handlers and passes them to NetworkUI. Rendered by app/network/page.tsx. */
 export default function NetworkClient() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
-  // 13 Nov 2026: the connections could not be read (no connection)
   const [loadError, setLoadError] = useState(false);
   const [startingConversationId, setStartingConversationId] = useState<
     string | null
@@ -28,6 +30,10 @@ export default function NetworkClient() {
   const [connections, setConnections] = useState<NetworkPerson[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
+  /**
+   * Checks sign-in (else /auth/login), loads accepted rows from user_connections and the other
+   * person's profile for each.
+   */
   const loadNetwork = async () => {
    let authUser = null;
 
@@ -41,7 +47,6 @@ try {
   }
 
   logDev("NETWORK AUTH ERROR:", error);
-  // 13 Nov 2026: the sign-in check could not reach the server
   setLoadError(true);
   setLoading(false);
   return;
@@ -64,7 +69,6 @@ const userId = authUser.id;
     if (connectionError) {
       logDev("FETCH NETWORK CONNECTIONS ERROR:", connectionError);
       setConnections([]);
-      // 13 Nov 2026: not "no connections yet"
       setLoadError(true);
       setLoading(false);
       return;
@@ -123,15 +127,18 @@ const userId = authUser.id;
     setLoading(false);
   };
 
+  /** Starts loadNetwork() once when the page opens (called by the effect below). */
   const loadNetworkOnMount = useEffectEvent(() => {
     loadNetwork();
   });
 
+  // On open: load the network.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an async load: its state changes come after its first await, which this rule does not follow
     loadNetworkOnMount();
   }, []);
 
+  /** The connections that match the search box (name, email, department, bio, skills, interests). */
   const filteredConnections = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
@@ -156,6 +163,10 @@ const userId = authUser.id;
     });
   }, [connections, searchQuery]);
 
+  /**
+   * Runs on "Message" in a NetworkCard. targetUserId = that person's id. Calls the database
+   * function start_direct_conversation() and opens /messages?conversation=<id>.
+   */
   const handleStartDirectMessage = async (targetUserId: string) => {
     if (!currentUserId) {
       notify("You must be logged in to send messages.", "error");
@@ -169,8 +180,6 @@ const userId = authUser.id;
 
     setStartingConversationId(targetUserId);
 
-    // The database finds the existing chat or starts one with both people in
-    // it, in one step (audit RG-20).
     const { data: conversationId, error } = await supabase.rpc("start_direct_conversation", {
       p_other_user: targetUserId,
     });
@@ -185,7 +194,6 @@ const userId = authUser.id;
     router.push(`/messages?conversation=${conversationId}`);
   };
 
-  // 13 Nov 2026: say the network could not be loaded instead of an empty list
   if (loadError) return <LoadError activePage="network" />;
 
   return (

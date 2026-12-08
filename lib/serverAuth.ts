@@ -1,20 +1,17 @@
-/**
- * Server-side auth for route handlers.
- *
- * The browser sends its access token as a Bearer header and it is checked
- * against Supabase here. Since Phase 4 the session also lives in cookies
- * (audit RG-01, see proxy.ts), but the API routes keep requiring the explicit
- * header: a request another website makes the browser send carries the
- * cookies, never this header, so these routes cannot be triggered cross-site.
- */
+// Sign-in check and rate limits for our API routes (/api/research, /api/assistant). The browser sends its
+// access token in the Authorization header; another website cannot make a browser send that header.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+/** Supabase project address. */
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+/** Supabase public key (the secret key is never used here). */
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+/** The signed-in caller: id, email and token. */
 export type AuthedUser = { id: string; email: string | null; accessToken: string };
 
+/** Reads "Authorization: Bearer <token>" and asks Supabase whose it is; null when missing or invalid. */
 export async function getUserFromRequest(
   request: Request,
 ): Promise<AuthedUser | null> {
@@ -27,7 +24,6 @@ export async function getUserFromRequest(
 
   if (!token) return null;
 
-  // No session persistence: this client exists only to verify one token.
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -38,15 +34,7 @@ export async function getUserFromRequest(
   return { id: data.user.id, email: data.user.email ?? null, accessToken: token };
 }
 
-/**
- * A Supabase client that acts AS the signed-in user, so Row Level Security is
- * enforced exactly as it would be in their browser.
- *
- * Server code must never fall back to the plain anon client for user data: with
- * no session attached it reads as an anonymous visitor, which either returns
- * nothing or — if a policy is too loose — returns everyone's rows. Neither is
- * what we want, and the second is how leaks happen.
- */
+/** A Supabase client that acts as that member, so Row Level Security works exactly as in their browser. */
 export function createUserScopedClient(accessToken: string): SupabaseClient {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error("Supabase environment variables are not set");
@@ -58,29 +46,20 @@ export function createUserScopedClient(accessToken: string): SupabaseClient {
   });
 }
 
-/**
- * Per-user rate limit, held in process memory.
- *
- * Good enough for a demo and for a single serverless instance; it resets on cold
- * start and does not coordinate across instances. Before this feature carries real
- * traffic, move the counter into Postgres so the limit is actually enforced.
- */
+/** Rate limits count the last hour. */
 const WINDOW_MS = 60 * 60 * 1000;
+/** Request times per member and feature (server memory; it resets when the server restarts). */
 const hits = new Map<string, number[]>();
 
-/**
- * Separate budgets per feature. Literature search only costs someone else's free
- * API; the assistant costs real tokens, so it gets a tighter allowance.
- */
+/** Requests per hour: search (All tab) 20, assistant 15, other result tabs 60, suggestions 600. */
 const LIMITS: Record<string, number> = {
   search: 20,
   assistant: 15,
-  // 7 Dec 2026: Discover's tabs (journal articles, conference papers, ...)
-  // and the suggestions while typing have budgets of their own.
   category: 60,
   suggest: 600,
 };
 
+/** Counts one request of userId for bucket. allowed = false when over the limit (with when it resets). */
 export function checkRateLimit(
   userId: string,
   bucket: keyof typeof LIMITS | string = "search",
@@ -106,7 +85,6 @@ export function checkRateLimit(
   recent.push(now);
   hits.set(key, recent);
 
-  // Opportunistic cleanup so the map cannot grow without bound.
   if (hits.size > 5000) {
     for (const [entry, times] of hits) {
       if (times.every((t) => now - t >= WINDOW_MS)) hits.delete(entry);

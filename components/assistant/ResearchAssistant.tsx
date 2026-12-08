@@ -1,5 +1,9 @@
 "use client";
 
+// The AI assistant (round button at the bottom right of every page, signed-in members only). Sends the
+// question to /api/assistant and shows the answer as it streams in (AssistantAnswerBlock). The
+// conversation stays for this browser tab (sessionStorage). Mounted once in app/layout.tsx.
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -11,19 +15,18 @@ import type {
 import AssistantAnswerBlock from "./AssistantAnswerBlock";
 import { Sparkles, X, ArrowUp, AlertCircle, Loader2, RotateCcw } from "lucide-react";
 
-// 2 Dec 2026: two research questions and two about using AcademicOrbit (one
-// for the page the member is on).
+/** Example research questions in the empty panel. */
 const RESEARCH_SUGGESTIONS = [
   "What are the main approaches to federated learning in healthcare?",
   "What datasets exist for Bangla sentiment analysis?",
 ];
 
+/** A help question for the page the member is on. */
 const PAGE_HELP: { prefix: string; question: string }[] = [
   { prefix: "/messages", question: "How do I edit or delete a message?" },
   { prefix: "/workspace", question: "How do I add a teammate to my workspace?" },
   { prefix: "/requests", question: "How do full paper access requests work?" },
   { prefix: "/profile", question: "How do I verify my ORCID iD?" },
-  // 3 Dec 2026
   { prefix: "/settings", question: "How do I download my data?" },
   { prefix: "/mentorship", question: "How do I become a mentor?" },
   { prefix: "/network", question: "How do I start a chat with a connection?" },
@@ -32,6 +35,7 @@ const PAGE_HELP: { prefix: string; question: string }[] = [
   { prefix: "/feed", question: "How do I share a paper but keep the full text on request?" },
 ];
 
+/** Help suggestions for the current page (pathname). */
 function helpSuggestions(pathname: string | null): string[] {
   const forPage =
     PAGE_HELP.find(({ prefix }) => pathname?.startsWith(prefix))?.question ??
@@ -39,8 +43,7 @@ function helpSuggestions(pathname: string | null): string[] {
   return [forPage, "What can people without an account see about me?"];
 }
 
-/** The last turns, for a follow-up question ("how?"). The server decides
- *  whether to use them; only finished answers are sent, cut short. */
+/** The last finished questions and answers (shortened), sent for follow-up questions. */
 function recentTurns(turns: AssistantTurn[]) {
   return turns
     .filter((turn) => turn.status === "done" && turn.answer?.answer)
@@ -51,25 +54,12 @@ function recentTurns(turns: AssistantTurn[]) {
     }));
 }
 
-/**
- * Where the panel keeps its conversation between full page loads.
- *
- * sessionStorage, not localStorage: a research thread belongs to the sitting the
- * user is in, and should not still be there tomorrow morning.
- *
- * Navigation is handled by mounting this component in the root layout, which
- * survives route changes — this is only for a refresh or a restored tab. Only
- * the turns are stored, never whether the panel was open: the server renders
- * this component too and has no sessionStorage, so a panel that opened itself on
- * the client would not match the server's HTML.
- *
- * The version suffix means a future change to AssistantAnswer can bump the key
- * instead of migrating whatever is already in people's browsers.
- */
-// 9 Nov 2026: AcademicOrbit rename
+/** Browser storage key of the conversation (sessionStorage: gone when the tab closes). */
 const STORAGE_KEY = "academicorbit.assistant.v1";
+/** At most this many questions are kept. */
 const MAX_STORED_TURNS = 15;
 
+/** Reads the kept conversation. */
 function readStoredTurns(): AssistantTurn[] {
   if (typeof window === "undefined") return [];
 
@@ -87,18 +77,15 @@ function readStoredTurns(): AssistantTurn[] {
           typeof turn === "object" &&
           typeof (turn as AssistantTurn).id === "string" &&
           typeof (turn as AssistantTurn).question === "string" &&
-          // A turn saved mid-flight would spin forever: the request it was
-          // waiting on died with the old page.
           (turn as AssistantTurn).status !== "pending",
       )
       .slice(-MAX_STORED_TURNS);
   } catch {
-    // Private mode, storage disabled, or something else wrote to this key. An
-    // empty panel is a fine outcome; an exception is not.
     return [];
   }
 }
 
+/** Keeps the conversation (finished turns only). */
 function writeStoredTurns(turns: AssistantTurn[]) {
   try {
     window.sessionStorage.setItem(
@@ -108,40 +95,30 @@ function writeStoredTurns(turns: AssistantTurn[]) {
       ),
     );
   } catch {
-    // Quota, or storage is off. Losing the history is not worth breaking the UI.
   }
 }
 
-/**
- * The floating research assistant.
- *
- * Familiar shape — a launcher in the corner, a panel, a welcome message — but
- * the replies are not chat. Each one comes back as an organised set of blocks:
- * the answer, the papers behind it, and the people on this platform working on
- * the same thing.
- */
+/** The launcher button and the panel. */
 export default function ResearchAssistant() {
-  // On the Messages page the button sits above the message box, so it never
-  // covers the Send button.
   const pathname = usePathname();
   const aboveComposer = Boolean(pathname?.startsWith("/messages"));
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<AssistantTurn[]>(readStoredTurns);
   const [busy, setBusy] = useState(false);
-  // null until the session has been checked, so nothing flashes on auth pages.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isMountedRef = useRef(true);
-  // 2 Dec 2026: the turns as they are now, for the history sent with a question
   const turnsRef = useRef(turns);
 
+  // Keeps the newest turns in a ref.
   useEffect(() => {
     turnsRef.current = turns;
   }, [turns]);
 
+  // Remembers whether the panel is still on the page.
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -149,8 +126,7 @@ export default function ResearchAssistant() {
     };
   }, []);
 
-  // Mounted in the root layout, so this runs on every page including the auth
-  // ones. The panel only exists for a signed-in member.
+  // Shows the assistant only while someone is signed in (follows sign-in / sign-out).
   useEffect(() => {
     let active = true;
 
@@ -170,14 +146,13 @@ export default function ResearchAssistant() {
     };
   }, []);
 
+  // Keeps the conversation in sessionStorage after each finished answer.
   useEffect(() => {
-    // Nothing half-written goes to storage, and a streaming answer does not
-    // serialise the whole history on every token.
     if (turns.some((turn) => turn.status === "pending")) return;
     writeStoredTurns(turns);
   }, [turns]);
 
-  // Escape closes the panel, as it does everywhere else on the web.
+  // Escape closes the panel.
   useEffect(() => {
     if (!open) return;
 
@@ -189,13 +164,11 @@ export default function ResearchAssistant() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  // Opening the panel puts the cursor in the question box.
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  // Keep the newest turn in view as the answer writes itself in. Keyed on what
-  // actually changes the height rather than on `turns`, and deliberately not
-  // smooth: a smooth scroll restarting on every token never arrives.
   const newest = turns[turns.length - 1];
   const scrollKey = [
     turns.length,
@@ -206,12 +179,14 @@ export default function ResearchAssistant() {
     newest?.answer?.members.length ?? 0,
   ].join(":");
 
+  // Scrolls to the newest answer.
   useEffect(() => {
     const node = scrollRef.current;
     if (!node) return;
     node.scrollTo({ top: node.scrollHeight });
   }, [scrollKey]);
 
+  /** Asks a question. rawQuestion comes from the question box, a suggestion or a follow-up button. */
   const ask = useCallback(
     async (rawQuestion: string) => {
       const trimmed = rawQuestion.trim();
@@ -234,6 +209,7 @@ export default function ResearchAssistant() {
       };
 
       try {
+        // 1. My access token (the API answers signed-in members only).
         const { data } = await supabase.auth.getSession();
         const accessToken = data.session?.access_token;
 
@@ -245,14 +221,13 @@ export default function ResearchAssistant() {
           return;
         }
 
+        // 2. Send the question, the page I am on and the last turns to /api/assistant.
         const response = await fetch("/api/assistant", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${accessToken}`,
           },
-          // 2 Dec 2026: the page and the last turns, for help answers and
-          // follow-ups (only a path and the panel's own text; no account data)
           body: JSON.stringify({
             question: trimmed,
             page: pathname ?? "",
@@ -260,7 +235,6 @@ export default function ResearchAssistant() {
           }),
         });
 
-        // Rejections before any work starts are still plain JSON.
         if (!response.ok) {
           const payload = await response.json().catch(() => null);
           settle({
@@ -279,12 +253,10 @@ export default function ResearchAssistant() {
           return;
         }
 
-        // The answer is assembled from the stream. `draft` is what has arrived
-        // so far; every event replaces it and re-renders the same block, so the
-        // papers show up long before the text that cites them.
         let draft: AssistantAnswer | null = null;
         let settled = false;
 
+        // 3. Each line of the answer stream is one event: status, papers, members, answer text, done or error.
         const handle = (event: AssistantEvent) => {
           switch (event.type) {
             case "status":
@@ -296,8 +268,6 @@ export default function ResearchAssistant() {
                 kind: "research",
                 answer: "",
                 papers: event.papers,
-                // Search results, not citations — the block says so until the
-                // answer lands and names the ones it actually used.
                 papersPending: true,
                 members: [],
                 relatedQueries: [],
@@ -315,8 +285,6 @@ export default function ResearchAssistant() {
               return;
 
             case "answer_progress":
-              // 2 Dec 2026: a help answer has no papers before it, so its
-              // first piece of text starts the block.
               if (!draft) {
                 if (!event.kind) return;
                 draft = {
@@ -330,7 +298,6 @@ export default function ResearchAssistant() {
                   diagnostics: { tookMs: 0, notes: [] },
                 };
               }
-              // Cumulative, so this is an assignment and not a concatenation.
               draft = { ...draft, answer: event.text };
               settle({ answer: draft });
               return;
@@ -347,6 +314,7 @@ export default function ResearchAssistant() {
           }
         };
 
+        // 4. Read the stream and show each part as soon as it arrives.
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
@@ -368,13 +336,10 @@ export default function ResearchAssistant() {
             try {
               handle(JSON.parse(line) as AssistantEvent);
             } catch {
-              // A line we cannot read is not a reason to lose the rest.
             }
           }
         }
 
-        // The stream ended without saying how it ended — a dropped connection,
-        // or the platform cutting the function off mid-answer.
         if (!settled) {
           settle({
             status: "error",
@@ -393,8 +358,7 @@ export default function ResearchAssistant() {
     [busy, pathname],
   );
 
-  // 2 Dec 2026: on a phone the panel covers the page, so it closes when one of
-  // its page buttons is used.
+  /** On a phone the panel covers the page, so it closes when one of its links is used. */
   const closeOnSmallScreen = useCallback(() => {
     if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
   }, []);
@@ -403,14 +367,11 @@ export default function ResearchAssistant() {
 
   if (!open) {
     return (
+      // Launcher button (bottom right)
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Open the assistant" // 2 Dec 2026: research and help
-        // 10 Nov 2026: on Messages, just above the message box. Below 1024 px
-        // an open chat has no bottom bar any more (components/AppNav.tsx,
-        // hideBottomNav), so the button no longer floats high over the chat;
-        // from 640 px the box is taller (its hint line shows).
+        aria-label="Open the assistant"
         className={`fixed ${
           aboveComposer
             ? "bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-28"
@@ -423,16 +384,16 @@ export default function ResearchAssistant() {
   }
 
   return (
+    // The panel
     <div
       role="dialog"
       aria-modal="false"
-      aria-label="AcademicOrbit Assistant" // 2 Dec 2026
+      aria-label="AcademicOrbit Assistant"
       className="fixed inset-x-0 bottom-0 z-[90] flex h-[85vh] flex-col rounded-t-2xl border border-border bg-background shadow-2xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-2xl"
     >
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
         <span className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-          {/* 2 Dec 2026: it now helps with the site too */}
           <span className="text-sm font-semibold text-foreground">
             AcademicOrbit Assistant
           </span>
@@ -462,15 +423,14 @@ export default function ResearchAssistant() {
         </span>
       </header>
 
+      {/* Conversation: welcome and suggestions, or the questions and answers */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
         {turns.length === 0 ? (
           <div>
-            {/* 2 Dec 2026: research, and help with using AcademicOrbit */}
             <p className="text-[15px] font-semibold text-foreground">
               How can I help?
             </p>
             <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-              {/* 9 Nov 2026: AcademicOrbit rename */}
               Ask about any research topic: you get a short answer, the papers
               behind it and the people on AcademicOrbit working on it. Or ask how
               to do something here, like posting, requests, messages, workspaces
@@ -525,10 +485,6 @@ export default function ResearchAssistant() {
                   </p>
                 )}
 
-                {/* Rendered while pending, and kept when something later
-                    fails. The papers and any text that arrived are still good;
-                    throwing them away to show a red box was the worst of both.
-                    The error goes underneath instead. */}
                 {turn.answer && (
                   <AssistantAnswerBlock
                     answer={turn.answer}
@@ -554,6 +510,7 @@ export default function ResearchAssistant() {
         )}
       </div>
 
+      {/* Question box and Send */}
       <form
         className="border-t border-border p-3"
         onSubmit={(event) => {
@@ -572,13 +529,12 @@ export default function ResearchAssistant() {
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             onKeyDown={(event) => {
-              // Enter sends, Shift+Enter makes a new line.
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 ask(question);
               }
             }}
-            placeholder="Ask about research or using AcademicOrbit…" // 2 Dec 2026
+            placeholder="Ask about research or using AcademicOrbit…"
             className="max-h-28 flex-1 resize-none bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground"
           />
 
@@ -591,7 +547,6 @@ export default function ResearchAssistant() {
             <ArrowUp className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        {/* 2 Dec 2026: questions go to Google's AI service (Privacy Policy) */}
         <p className="mt-1.5 px-1 text-[11px] leading-4 text-muted-foreground">
           Answers can be wrong. Do not type passwords or private details.
         </p>

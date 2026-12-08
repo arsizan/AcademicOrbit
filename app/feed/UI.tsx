@@ -1,29 +1,25 @@
-
 "use client";
+
+// Feed page (draws only): left column (profile + shortcuts), the "share a research update" box,
+// the pop-up post editor, the post list (components/posts/PostList.tsx) and the right column
+// (trending topics). All data and handlers come from FeedClient.tsx.
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import AppNav from "@/components/AppNav";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import PostList from "@/components/posts/PostList";
 import { Avatar, formatFileSize, formatLabel } from "@/components/posts/PostParts";
 import type { PostActions } from "@/lib/posts/usePostActions";
-// 3 Dec 2026: "Are you sure to close this post?"
 import { confirmAction } from "@/lib/feedback";
 import type { PlatformAuthor, Post } from "@/lib/posts/types";
-// 16 Nov 2026: new design (one list of post types, grouped in the composer)
 import { POST_TYPES, POST_TYPE_GROUPS, postTypeInfo } from "@/lib/posts/postTypes";
-// 3 Dec 2026: the reminder to complete the profile
 import ProfileReminder from "@/components/ProfileReminder";
 import {
   Search, Upload, Plus, ChevronDown, ChevronRight, X, FileText, BookOpen, Globe, FileQuestion,
-  // 16 Nov 2026: new design
   CircleHelp, Database, FolderKanban, GraduationCap, Megaphone, MessageSquare, Orbit, Paperclip, ScrollText, UserPlus, Users,
 } from "lucide-react";
 
-// Post types live in lib/posts/types.ts (shared with the Topic page, audit
-// RG-24); re-exported so existing imports keep working.
 export type {
   Attachment,
   Comment,
@@ -34,6 +30,7 @@ export type {
   Profile,
 } from "@/lib/posts/types";
 
+/** Props from FeedClient: feed, editor fields and setters, and every handler. */
 type FeedUIProps = {
   loading: boolean;
   uploading: boolean;
@@ -74,48 +71,37 @@ type FeedUIProps = {
   handleRemovePlatformAuthor: (profileId: string) => void;
   handleAddManualAuthor: () => void;
   handleRemoveManualAuthor: (name: string) => void;
-  // 3 Dec 2026: answers whether the post was published (the pop-up closes then)
   handleCreatePost: () => Promise<boolean>;
-  /** 3 Dec 2026: empties the editor ("Close" on an unfinished post). */
   handleDiscardPost: () => void;
-  /** Comment, save, request, copy link, hide and report (lib/posts/usePostActions). */
   postActions: PostActions;
   handleGoToWorkspace: () => void;
   handleGoToMentorship: () => void;
   handleGoToResearcher: (profileId: string) => void;
   handleGoToRecommendations: (postId: string) => void;
 
-  // "Load more posts" (audit RG-17).
   hasMorePosts?: boolean;
   loadingMorePosts?: boolean;
   handleLoadMorePosts?: () => void;
-  // 3 Dec 2026: how complete the profile is, for the reminder
   completion?: { score: number; missing: string[] } | null;
-  // 7 Dec 2026: Research Runbook: the editor holds a draft made from this
-  // experiment ("Share as post"), and is told when the editor closes.
   sharedExperimentTitle?: string | null;
   onComposerClosed?: () => void;
 };
 
-// ─── Constants ───────────────────────────────────────────────────────────────
-
-// 16 Nov 2026: the post types moved to lib/posts/postTypes.ts (one list for
-// the composer and the badges). The composer no longer asks for a "content
-// category" as well: each type knows its own.
-
+/** Who can read a post: public, abstract only, private. */
 const VISIBILITY_OPTIONS = [
   { label: "Public: everyone can read the full post", value: "public" },
   { label: "Abstract only: readers see the abstract first", value: "abstract_only" },
   { label: "Private: limited visibility", value: "private" },
 ];
 
+/** How the full paper file is shared: public, on request, private. */
 const PAPER_ACCESS_OPTIONS = [
   { label: "Public full paper", value: "public" },
   { label: "Request required for full paper", value: "request_required" },
   { label: "Private full paper", value: "private" },
 ];
 
-// The shortcuts under the "what are you sharing" box.
+/** Shortcut buttons under the share box: Paper, Dataset, Question, Opportunity. */
 const QUICK_TYPES = [
   { value: "preprint", label: "Paper", icon: ScrollText, tone: "text-brand-600" },
   { value: "dataset", label: "Dataset", icon: Database, tone: "text-emerald-600" },
@@ -123,18 +109,18 @@ const QUICK_TYPES = [
   { value: "opportunity", label: "Opportunity", icon: Megaphone, tone: "text-rose-600" },
 ];
 
+/** Name to show for a co-author member. */
 function getPlatformAuthorName(author: PlatformAuthor) {
-  // 9 Nov 2026: AcademicOrbit rename
   return author.full_name || author.email?.split("@")[0] || "AcademicOrbit User";
 }
 
-// Shared looks of the composer's fields.
+/** Shared style of the editor's fields. */
 const FIELD =
   "w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-none";
+/** Shared style of the editor's labels. */
 const FIELD_LABEL = "mb-1.5 block text-xs font-semibold text-foreground";
 
-// ─── Main UI ─────────────────────────────────────────────────────────────────
-
+/** Draws the feed from the props it gets from FeedClient. */
 export default function FeedUI({
   loading, uploading, userId, fullName, profilePicUrl,
   title, content, abstract, postType, contentCategory, visibilityMode, fullPaperAccessMode, doi, keywords, fullPaperFile,
@@ -154,23 +140,12 @@ export default function FeedUI({
   const isPaperPost = contentCategory === "research_paper";
 
   const searchParams = useSearchParams();
-  // 3 Dec 2026: /feed?compose=1 (the profile's "Write your first post") opens
-  // the editor straight away.
-  // 7 Dec 2026: so does /feed?compose=experiment (a workspace's "Share as
-  // post", with a draft made from the experiment).
   const [composerOpen, setComposerOpen] = useState(() =>
     ["1", "experiment"].includes(searchParams.get("compose") || ""),
   );
-  // 16 Nov 2026: the co-author fields open on request
   const [coAuthorsOpen, setCoAuthorsOpen] = useState(false);
-  // Post opened from a shared link (?post=...), highlighted in the list.
   const linkedPostId = searchParams.get("post");
 
-  // ── 3 Dec 2026: the post editor is a pop-up window over the Feed ─────────
-  // Closing it with something written asks first ("Are you sure to close
-  // this post?": Continue editing / Close). Escape and a click outside it
-  // count as closing. The page behind does not scroll while it is open, and
-  // the keyboard stays inside it.
   const composerRef = useRef<HTMLDivElement>(null);
   const composerOpenerRef = useRef<HTMLElement | null>(null);
   const askingToCloseRef = useRef(false);
@@ -181,20 +156,25 @@ export default function FeedUI({
     selectedPlatformAuthors.length > 0 ||
     manualAuthors.length > 0;
 
+  /**
+   * Opens the pop-up post editor (share box, + button, a shortcut). opener = the clicked button,
+   * so focus returns to it when the editor closes.
+   */
   const openComposer = (opener?: HTMLElement | null) => {
     composerOpenerRef.current = opener ?? null;
     setComposerOpen(true);
   };
 
+  /** Closes the editor (and drops ?compose= from the address). */
   const closeComposer = () => {
     setComposerOpen(false);
     setCoAuthorsOpen(false);
-    // 7 Dec 2026: also after ?compose=experiment
     if (["1", "experiment"].includes(searchParams.get("compose") || "")) window.history.replaceState(null, "", "/feed");
     onComposerClosed?.();
     composerOpenerRef.current?.focus();
   };
 
+  /** Close button / Escape / click outside: asks "Close this post?" when something is written. */
   const requestCloseComposer = async () => {
     if (uploading || askingToCloseRef.current) return;
     if (!composerHasText) {
@@ -215,17 +195,18 @@ export default function FeedUI({
     closeComposer();
   };
 
+  /** "Post" button: calls handleCreatePost (FeedClient) and closes the editor when it worked. */
   const publishFromComposer = async () => {
     if (await handleCreatePost()) closeComposer();
   };
 
-  // While it is open: Escape asks to close, Tab stays inside, the page
-  // behind keeps still. (The question dialog handles its own Escape.)
+  /** Escape key inside the editor asks to close. */
   const requestCloseFromKey = useEffectEvent(() => {
     void requestCloseComposer();
   });
+  // While the editor is open: focus starts in it, Tab stays inside, Escape asks to close, the page
+  // behind does not scroll.
   useEffect(() => {
-    // Opened from the address (?compose=1) while the Feed loads: wait for it.
     if (!composerOpen || loading) return;
     const panel = composerRef.current;
     panel?.querySelector<HTMLElement>("#composer-post-type")?.focus();
@@ -262,9 +243,7 @@ export default function FeedUI({
     };
   }, [composerOpen, loading]);
 
-  // 16 Nov 2026: choosing what the post is also sets its category, and a
-  // paper starts as "abstract first, full paper on request" (as before, when
-  // the category "Research Paper" was chosen by hand).
+  /** Picking a post type also sets its category; a paper starts as "abstract first, full paper on request". */
   const chooseType = (value: string) => {
     const info = postTypeInfo(value);
     setPostType(info.value);
@@ -280,7 +259,7 @@ export default function FeedUI({
     }
   };
 
-  // Trending keywords from current posts
+  /** Most used topics in the loaded posts (right column). */
   const trendingKeywords = useMemo(() => {
     const counts: Record<string, number> = {};
     posts.forEach((p) => {
@@ -292,9 +271,8 @@ export default function FeedUI({
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([tag, count]) => ({ tag, count }));
   }, [posts]);
 
-  // URL-linked scroll. Only once per linked post: later changes to the list
-  // ("Load more posts", new posts arriving) must not pull the page back to it.
   const linkedPostScrolledRef = useRef("");
+  // Opening /feed?post=<id> (a shared link) scrolls to that post and highlights it.
   useEffect(() => {
     const postId = linkedPostId;
     if (!postId || linkedPostScrolledRef.current === postId) return;
@@ -308,18 +286,12 @@ export default function FeedUI({
     return () => window.clearTimeout(t);
   }, [linkedPostId, posts.length]);
 
-  // ── Loading state ─────────────────────────────────────────────────────────
   if (loading) {
-    // 9 Nov 2026: AcademicOrbit rename
     return <AppSkeleton activePage="feed" variant="feed" />;
   }
 
   const typeInfo = postTypeInfo(postType);
 
-  // ── Composer, closed ──────────────────────────────────────────────────────
-  // 16 Nov 2026: new design (the box, and four shortcuts under it)
-  // 3 Dec 2026: each of them opens the pop-up editor (openComposer), and
-  // focus returns to it when the editor closes
   const ComposerStrip = (
     <div className="rounded-2xl border border-border bg-card">
       <div className="flex items-center gap-3 p-3.5 sm:p-4">
@@ -332,6 +304,7 @@ export default function FeedUI({
         >
           Share a research update, paper, dataset or question…
         </button>
+        {/* Create post (+) button */}
         <button
           type="button"
           onClick={(event) => openComposer(event.currentTarget)}
@@ -347,12 +320,10 @@ export default function FeedUI({
           <button
             key={value}
             type="button"
-            // 3 Dec 2026: opens the pop-up editor with this type chosen
             onClick={(event) => {
               chooseType(value);
               openComposer(event.currentTarget);
             }}
-            // Three fit on a phone; the fourth joins from 640 px.
             className={`items-center justify-center gap-2 px-1 py-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground first:rounded-bl-2xl ${
               index === 2 ? "max-sm:rounded-br-2xl" : ""
             } ${index === 3 ? "hidden rounded-br-2xl sm:flex" : "flex"}`}
@@ -365,16 +336,10 @@ export default function FeedUI({
     </div>
   );
 
-  // ── Composer, open ────────────────────────────────────────────────────────
-  // 16 Nov 2026: new design. One question first ("What are you sharing?");
-  // the fields that follow depend on the answer.
-  // 3 Dec 2026: in a pop-up window ("Create post"), like other platforms; its
-  // title bar and buttons stay in place while the fields scroll.
   const ComposerExpanded = (
     <div
       className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] duration-200 animate-in fade-in motion-reduce:animate-none"
       onMouseDown={(event) => {
-        // A press on the dimmed page around the window (not a drag that ends there).
         if (event.target === event.currentTarget) void requestCloseComposer();
       }}
     >
@@ -384,6 +349,7 @@ export default function FeedUI({
           if (event.target === event.currentTarget) void requestCloseComposer();
         }}
       >
+    {/* Pop-up post editor */}
     <div
       ref={composerRef}
       role="dialog"
@@ -391,7 +357,6 @@ export default function FeedUI({
       aria-labelledby="composer-heading"
       className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[680px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl duration-200 animate-in fade-in zoom-in-95 motion-reduce:animate-none sm:max-h-[calc(100dvh-3rem)]"
     >
-      {/* Title bar */}
       <div className="relative flex items-center justify-center border-b border-border px-12 py-3.5">
         <h2 id="composer-heading" className="text-lg font-semibold text-foreground">Create post</h2>
         <button
@@ -405,7 +370,6 @@ export default function FeedUI({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
-      {/* 7 Dec 2026: Research Runbook: drafted from an experiment */}
       {sharedExperimentTitle !== null && (
         <p className="rounded-xl border border-indigo-100 bg-accent px-3 py-2.5 text-xs leading-relaxed text-indigo-700">
           Drafted from your experiment log
@@ -414,7 +378,6 @@ export default function FeedUI({
           links to this post.
         </p>
       )}
-      {/* Who is posting */}
       <div className="flex items-center gap-3">
         <Avatar name={fullName || "You"} picUrl={profilePicUrl} size="md" />
         <div>
@@ -423,7 +386,6 @@ export default function FeedUI({
         </div>
       </div>
 
-      {/* What it is */}
       <div>
         <label htmlFor="composer-post-type" className={FIELD_LABEL}>What are you sharing?</label>
         <div className="relative">
@@ -447,7 +409,6 @@ export default function FeedUI({
         <p id="composer-post-type-hint" className="mt-1.5 text-xs text-muted-foreground">{typeInfo.hint}</p>
       </div>
 
-      {/* Title */}
       <input
         type="text"
         aria-label="Title"
@@ -457,7 +418,6 @@ export default function FeedUI({
         className={`${FIELD} font-serif text-lg font-semibold placeholder:font-normal`}
       />
 
-      {/* Abstract (for research papers) */}
       {isPaperPost && (
         <textarea
           aria-label="Abstract"
@@ -469,7 +429,6 @@ export default function FeedUI({
         />
       )}
 
-      {/* Body */}
       <textarea
         aria-label={isPaperPost ? "Body or introduction" : "Post text"}
         value={content}
@@ -479,7 +438,6 @@ export default function FeedUI({
         className={`${FIELD} resize-none leading-relaxed`}
       />
 
-      {/* Topics (for every post) and DOI (for papers) */}
       <div className={`grid grid-cols-1 gap-3 ${isPaperPost ? "sm:grid-cols-2" : ""}`}>
         <div>
           <label htmlFor="composer-keywords" className={FIELD_LABEL}>Topics</label>
@@ -507,7 +465,6 @@ export default function FeedUI({
         )}
       </div>
 
-      {/* Visibility + Paper access */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="composer-visibility" className={FIELD_LABEL}>Visibility</label>
@@ -541,7 +498,6 @@ export default function FeedUI({
         )}
       </div>
 
-      {/* Co-authors */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
           <p id="composer-coauthors" className="text-xs font-semibold text-foreground">
@@ -563,7 +519,6 @@ export default function FeedUI({
           </button>
         </div>
 
-        {/* Selected platform authors */}
         {selectedPlatformAuthors.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {selectedPlatformAuthors.map((author) => (
@@ -583,7 +538,6 @@ export default function FeedUI({
           </div>
         )}
 
-        {/* Manual authors */}
         {manualAuthors.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {manualAuthors.map((name) => (
@@ -604,18 +558,14 @@ export default function FeedUI({
 
         {coAuthorsOpen && (
           <div id="composer-coauthor-fields" className="space-y-2">
-            {/* 9 Nov 2026: AcademicOrbit rename */}
-            {/* Search AcademicOrbit users */}
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
                 type="text"
-                // 9 Nov 2026: AcademicOrbit rename
                 aria-label="Find co-authors on AcademicOrbit"
                 aria-describedby="composer-coauthors"
                 value={coAuthorSearch}
                 onChange={(e) => setCoAuthorSearch(e.target.value)}
-                // 9 Nov 2026: AcademicOrbit rename
                 placeholder="Search AcademicOrbit users by name, email or department…"
                 className={`${FIELD} pl-10`}
               />
@@ -640,16 +590,13 @@ export default function FeedUI({
               )}
             </div>
 
-            {/* Manual author input */}
             <div className="flex gap-2">
               <input
                 type="text"
-                // 9 Nov 2026: AcademicOrbit rename
                 aria-label="Name of a co-author who is not on AcademicOrbit"
                 value={manualAuthorName}
                 onChange={(e) => setManualAuthorName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddManualAuthor(); } }}
-                // 9 Nov 2026: AcademicOrbit rename
                 placeholder="Or type the name of someone who is not on AcademicOrbit…"
                 className={`${FIELD} min-w-0 flex-1`}
               />
@@ -665,7 +612,6 @@ export default function FeedUI({
         )}
       </div>
 
-      {/* Attachments */}
       <div className="relative flex items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50">
         <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <Paperclip className="h-4 w-4" aria-hidden="true" />
@@ -694,7 +640,6 @@ export default function FeedUI({
         </div>
       )}
 
-      {/* Full paper file (papers with restricted access) */}
       {isPaperPost && fullPaperAccessMode !== "public" && (
         <div className="rounded-xl border border-brand-200 bg-brand-50 p-4">
           <div className="mb-2 flex items-center gap-2">
@@ -731,10 +676,8 @@ export default function FeedUI({
         </div>
       )}
 
-      {/* 3 Dec 2026: end of the scrolling part of the pop-up */}
       </div>
 
-      {/* Footer. 3 Dec 2026: stays at the bottom of the pop-up */}
       <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-5">
         <span className="flex min-w-0 items-center gap-1.5 text-xs capitalize text-muted-foreground">
           <Globe className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
@@ -760,10 +703,6 @@ export default function FeedUI({
     </div>
   );
 
-  // ── Left column ───────────────────────────────────────────────────────────
-  // 16 Nov 2026: new design. Flat on the page like Facebook's side columns
-  // (no cards): who you are, where you can go, what you have done.
-  // 3 Dec 2026: a little larger, as on Facebook
   const sideRow =
     "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-slate-200/70";
   const sideIcon = "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-card text-foreground ring-1 ring-border";
@@ -774,6 +713,7 @@ export default function FeedUI({
   const coAuthored = posts.filter((p) => p.authors.some((a) => a.profile_id === userId)).length;
 
   const LeftSidebar = (
+    // Left column: your profile and shortcuts
     <section aria-label="Your profile and shortcuts" className="space-y-5">
       <div className="space-y-0.5">
         <a href="/profile" className={sideRow}>
@@ -823,8 +763,8 @@ export default function FeedUI({
     </section>
   );
 
-  // ── Right column ──────────────────────────────────────────────────────────
   const RightSidebar = (
+    // Right column: trending topics and suggestions
     <section aria-label="Trending topics and suggestions" className="space-y-5">
       <div>
         <h2 className={sideHeading}>Trending Topics</h2>
@@ -852,7 +792,6 @@ export default function FeedUI({
         )}
       </div>
 
-      {/* 3 Dec 2026: search the published literature from the Feed */}
       <form action="/discover" className="border-t border-border px-2.5 pt-4">
         <label htmlFor="feed-discover" className={`${sideHeading} block px-0`}>
           Find papers
@@ -877,15 +816,11 @@ export default function FeedUI({
         <span aria-hidden="true"> · </span>
         <a href="/terms" className="hover:underline">Terms</a>
         <span aria-hidden="true"> · </span>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         AcademicOrbit
       </p>
     </section>
   );
 
-  // 10 Nov 2026: below 1024 px the two side columns are hidden; the Menu
-  // button in the top bar (components/AppNav.tsx) shows them instead, one
-  // under the other on phones and side by side from 768 px.
   const SidebarMenu = (
     <div className="grid gap-6 md:grid-cols-2 md:items-start">
       {LeftSidebar}
@@ -893,32 +828,22 @@ export default function FeedUI({
     </div>
   );
 
-  // ── Main return ───────────────────────────────────────────────────────────
   return (
     <main className="min-h-screen bg-background">
-      {/* 10 Nov 2026: Menu button with the side columns */}
       <AppNav activePage="feed" menu={SidebarMenu} />
-      {/* Page title for screen readers; the design has no visible one (RG-32). */}
       <h1 className="sr-only">Feed</h1>
 
-      {/* 16 Nov 2026: new design (flat side columns)
-          3 Dec 2026: like Facebook, the side columns sit at the left and
-          right edges of the screen and the middle column is wider */}
       <div className="px-3 py-5 pb-24 sm:px-4 lg:pb-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)_240px] xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[360px_minmax(0,1fr)_360px]">
-          {/* Left */}
           <div className="hidden lg:block">
             <div className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
               {LeftSidebar}
             </div>
           </div>
 
-          {/* Center */}
+          {/* Post list */}
           <section className="mx-auto w-full min-w-0 max-w-[760px] space-y-4">
-            {/* 3 Dec 2026: an incomplete profile gets a reminder (a card here on
-                phones and tablets; on wide screens at the top of the right column) */}
             {completion && <ProfileReminder score={completion.score} missing={completion.missing} className="lg:hidden" />}
-            {/* 3 Dec 2026: the box stays; the editor opens over the page */}
             {ComposerStrip}
             {composerOpen && ComposerExpanded}
 
@@ -955,10 +880,8 @@ export default function FeedUI({
             )}
           </section>
 
-          {/* Right */}
           <div className="hidden lg:block">
             <div className="sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto [&::-webkit-scrollbar]:hidden">
-              {/* 3 Dec 2026: the profile reminder pops up here, above the topics */}
               {completion && (
                 <ProfileReminder score={completion.score} missing={completion.missing} className="mb-6 hidden lg:block" />
               )}

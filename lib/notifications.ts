@@ -1,17 +1,18 @@
+// Notifications: safe links and creating a notification for another member.
+
 import { supabase } from "@/lib/supabase";
 import { logDev } from "@/lib/log";
 import { sameSitePath } from "@/lib/safePath";
 
 /**
- * A notification's link is written by another user's browser, so it is only
- * followed when it is a path inside this app. "//evil.com", "/\evil.com" and
- * "/<tab>/evil.com" are other sites to a browser, so they are rejected too
- * (audit RG-08; the database enforces the same rule on new rows).
+ * A notification's link, only if it stays inside this site, else fallback. (The link was written by
+ * another member's browser, so it is not trusted.)
  */
 export function safeInternalPath(link: string | null | undefined, fallback: string) {
   return sameSitePath(link) ?? fallback;
 }
 
+/** Kinds of notifications. */
 export type NotificationType =
   | "collaboration_request"
   | "profile_request"
@@ -23,6 +24,7 @@ export type NotificationType =
   | "comment"
   | "system";
 
+/** What a new notification needs: who gets it, who caused it, type, title, text, link and related ids. */
 type CreateNotificationInput = {
   recipientId: string | null | undefined;
   actorId: string | null | undefined;
@@ -36,6 +38,10 @@ type CreateNotificationInput = {
   metadata?: Record<string, unknown>;
 };
 
+/**
+ * Inserts a notification for recipientId (does nothing without recipient or actor). Used by post
+ * actions (comment, collaboration request, full paper request) and the Recommendations page.
+ */
 export async function createNotification({
   recipientId,
   actorId,

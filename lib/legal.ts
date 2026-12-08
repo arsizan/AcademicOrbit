@@ -1,16 +1,12 @@
-/*
- * Terms of Service and Privacy Policy (Phase 5).
- *
- * TERMS_VERSION is the date on /terms and /privacy. When either page changes in
- * a way people must agree to again, change the date here AND in
- * public.current_terms_version() (a new migration); everyone then sees the
- * notice once more. tests/db/phase5.test.mjs checks that the two match.
+// Legal facts used by the Terms / Privacy pages, the Terms notice (TermsGate) and the assistant.
+
+/**
+ * Date of the current Terms and Privacy Policy. Change it together with the database function
+ * current_terms_version(); everyone then sees the notice again (components/TermsGate.tsx).
  */
-// 2 Dec 2026: the public page (profiles and public posts readable without an
-// account) is described in both documents; members accept them once more.
 export const TERMS_VERSION = "2026-11-16";
 
-/** "16 October 2026", for the pages. */
+/** The same date in words ("16 November 2026"). */
 export const TERMS_DATE_LABEL = new Date(`${TERMS_VERSION}T00:00:00Z`).toLocaleDateString("en-GB", {
   day: "numeric",
   month: "long",
@@ -18,15 +14,14 @@ export const TERMS_DATE_LABEL = new Date(`${TERMS_VERSION}T00:00:00Z`).toLocaleD
   timeZone: "UTC",
 });
 
-// 9 Nov 2026: AcademicOrbit rename
-/** Who runs AcademicOrbit, as named on the legal pages. */
+/** Who runs AcademicOrbit (legal pages, assistant). */
 export const OPERATOR_NAME = "Md. Abdur Rahman Sizan";
+/** Short description of the operator. */
 export const OPERATOR_DETAILS = "a student at Pabna University of Science and Technology (PUST), Bangladesh";
 
 /**
- * The address people write to about their data. Set NEXT_PUBLIC_CONTACT_EMAIL
- * in Vercel (and .env.local). A production deployment on Vercel stops without
- * it (next.config.ts); elsewhere the pages say a contact is being set up.
+ * Address for questions about data (NEXT_PUBLIC_CONTACT_EMAIL). A production build on Vercel stops
+ * without it (next.config.ts).
  */
 export const CONTACT_EMAIL = (process.env.NEXT_PUBLIC_CONTACT_EMAIL || "").trim();
 

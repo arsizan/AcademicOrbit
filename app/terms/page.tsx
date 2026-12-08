@@ -1,23 +1,25 @@
+// Terms of Service page (/terms): the rules for accounts, posts, conduct and moderation.
+// The text is in the sections list below; the layout is components/legal/LegalDocument.tsx.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import LegalDocument, { ContactLine, type LegalSection } from "@/components/legal/LegalDocument";
 import { MINIMUM_AGE, OPERATOR_DETAILS, OPERATOR_NAME } from "@/lib/legal";
 
-// Public and indexable: people read it before they sign up.
+/** Tab title and description of the Terms page. */
 export const metadata: Metadata = {
   title: "Terms of Service",
-  // 9 Nov 2026: AcademicOrbit rename
   description: "The rules for using AcademicOrbit: accounts, your content, what is not allowed, and how moderation works.",
-  // 12 Nov 2026: SEO (this page's own address, not the home page's)
   alternates: { canonical: "/terms" },
 };
 
+/** Style of the bullet lists inside the terms. */
 const list = "list-disc space-y-1.5 pl-5";
 
+/** The terms text, one entry per section. */
 const sections: LegalSection[] = [
   {
     id: "about",
-    // 9 Nov 2026: AcademicOrbit rename
     title: "About AcademicOrbit",
     body: (
       <p>
@@ -48,14 +50,12 @@ const sections: LegalSection[] = [
     body: (
       <ul className={list}>
         <li>
-          {/* 9 Nov 2026: AcademicOrbit rename */}
           You keep the rights to what you post. You allow AcademicOrbit to store, copy and show it to the people you
           choose, only to run the service. This permission ends when your account is deleted, except for copies people
           made themselves, such as files they downloaded. To have a single post, comment or message removed before
           then, write to us.
         </li>
         <li>
-          {/* 2 Dec 2026: the public page. 3 Dec 2026: its switch is in Settings now */}
           Posts you publish as &ldquo;Public&rdquo; or &ldquo;Abstract only&rdquo; also appear on your public page,
           which anyone can read and search engines can list, unless you switch that page off in Settings.
         </li>
@@ -66,7 +66,6 @@ const sections: LegalSection[] = [
           web address; see the Privacy Policy.
         </li>
         <li>
-          {/* 9 Nov 2026: AcademicOrbit rename */}
           If you believe something on AcademicOrbit infringes your rights, report it or write to us. We remove it when
           the claim is valid.
         </li>
@@ -102,7 +101,6 @@ const sections: LegalSection[] = [
     title: "Paper access and collaboration",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         When an author approves your access request, you may read and use the paper for your own research and study.
         Do not pass it on without the author&rsquo;s permission. Collaboration requests, connections and workspaces are
         between members; AcademicOrbit is not a party to agreements members make with each other.
@@ -124,7 +122,6 @@ const sections: LegalSection[] = [
     title: "The research assistant",
     body: (
       <p>
-        {/* 2 Dec 2026: help with using AcademicOrbit */}
         Its answers are written by an AI model from public information about published papers or, for questions about
         using AcademicOrbit, from our guide to the site. They can be wrong or
         incomplete, so check the cited papers before relying on them. Questions go to Google&rsquo;s free AI service,
@@ -149,7 +146,6 @@ const sections: LegalSection[] = [
     title: "Availability",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         AcademicOrbit is provided free and &ldquo;as is&rdquo;. We work to keep it running and your data safe, but we
         cannot promise it will always be available or free of errors, and features may change. Keep your own copies of
         important work.
@@ -161,7 +157,6 @@ const sections: LegalSection[] = [
     title: "Liability",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         As far as the law allows, we are not responsible for indirect losses, lost data or lost opportunities caused by
         using AcademicOrbit. Nothing in these Terms takes away rights you have under the law that cannot be taken away.
       </p>
@@ -172,7 +167,6 @@ const sections: LegalSection[] = [
     title: "Ending your account",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename. 3 Dec 2026: in Settings now */}
         You can delete your account at any time: Settings → Delete my account. We may close an account that breaks these
         Terms. If AcademicOrbit itself closes, we will give notice where we can, so you can download your data first.
       </p>
@@ -204,13 +198,13 @@ const sections: LegalSection[] = [
   },
 ];
 
+/** Shows the terms with LegalDocument. */
 export default function TermsPage() {
   return (
     <LegalDocument
       title="Terms of Service"
       intro={
         <p>
-          {/* 9 Nov 2026: AcademicOrbit rename */}
           These Terms are the agreement between you and AcademicOrbit. By creating an account, or by accepting them when
           asked, you agree to them and to the{" "}
           <Link href="/privacy" className="font-semibold text-primary underline underline-offset-2 hover:no-underline">

@@ -1,34 +1,22 @@
-/**
- * Orchestrator for a scholarly search.
- *
- * Day 1-2 of the plan: retrieval and metrics only, no LLM anywhere. That is
- * deliberate — this path has no API key, no token cost, no latency spike and no
- * possibility of a hallucination, so it is the part of the demo that cannot fail.
- * The answer-synthesis layer is added on top of this later, not woven into it.
- */
+// Paper search used by Discover (/api/research) and the AI assistant: OpenAlex finds the papers, then
+// journal numbers and Semantic Scholar summaries are added, then the list is ordered. No AI here.
 
 import { fetchJournalMetrics, searchWorks } from "./openalex";
 import { enrichWithSemanticScholar } from "./semanticScholar";
 import type { Paper, SearchResult } from "./types";
-// 7 Dec 2026: the Discover tabs
 import type { DiscoverCategory } from "./categories";
 
 export type { Paper, SearchResult } from "./types";
 
+/** How many results, from which year, open access only, which tab. */
 export type SearchOptions = {
   perPage?: number;
   fromYear?: number;
   openAccessOnly?: boolean;
-  /** 7 Dec 2026: one Discover tab; "all" when not given. */
   category?: DiscoverCategory;
 };
 
-/**
- * Provisional ordering for Day 1-2: relevance from OpenAlex, nudged by citations
- * and recency. Day 5 replaces the first term with embedding similarity — the
- * weights live here so the change is one function, and so the effect of each
- * weight can be demonstrated.
- */
+/** How results are ordered: OpenAlex relevance 55%, citations 25%, recency 15%, open access 5%. */
 const WEIGHTS = {
   openAlexRank: 0.55,
   citations: 0.25,
@@ -36,13 +24,13 @@ const WEIGHTS = {
   openAccess: 0.05,
 } as const;
 
+/** Orders the papers with WEIGHTS. */
 function scorePapers(papers: Paper[]): Paper[] {
   const currentYear = new Date().getFullYear();
   const maxCitations = Math.max(...papers.map((p) => p.citationCount), 1);
 
   return [...papers]
     .map((paper, index) => {
-      // OpenAlex returns most-relevant first; convert position to a 0-1 score.
       const rankScore = 1 - index / Math.max(papers.length, 1);
 
       const citationScore =
@@ -63,16 +51,10 @@ function scorePapers(papers: Paper[]): Paper[] {
     .map((entry) => entry.paper);
 }
 
-/** How long the optional enrichment step may take, in total. */
+/** The extra step (journal numbers + summaries) may take at most 10 seconds in total. */
 const ENRICHMENT_CEILING_MS = 10000;
 
-/**
- * Resolve with `fallback` if `work` has not finished in time.
- *
- * The work is not cancelled — there is nothing useful to cancel it with here,
- * and it will settle harmlessly on its own. What matters is that the caller
- * stops waiting.
- */
+/** Waits for work at most ms, else uses fallback (the work is not cancelled). */
 function withCeiling<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve) => {
     const timer = setTimeout(() => resolve(fallback), ms);
@@ -90,6 +72,7 @@ function withCeiling<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   });
 }
 
+/** Searches papers for query. Called by app/api/research/route.ts (Discover) and app/api/assistant/route.ts. */
 export async function searchPapers(
   query: string,
   options: SearchOptions = {},
@@ -113,8 +96,8 @@ export async function searchPapers(
     };
   }
 
-  // 1. Retrieve. If this fails there is nothing to show, so it is the only throw.
-  const category = options.category ?? "all"; // 7 Dec 2026
+  const category = options.category ?? "all";
+  // 1. Find the papers on OpenAlex (40 by default).
   const { papers: found, totalFound } = await searchWorks(trimmed, {
     perPage: options.perPage ?? 40,
     fromYear: options.fromYear,
@@ -125,7 +108,7 @@ export async function searchPapers(
   if (found.length === 0) {
     return {
       query: trimmed,
-      category, // 7 Dec 2026
+      category,
       totalFound,
       papers: [],
       diagnostics: {
@@ -138,16 +121,11 @@ export async function searchPapers(
     };
   }
 
-  // 2 and 3 are independent enrichments — run them together, tolerate either failing.
+  // 2. Journal numbers (OpenAlex sources) and Semantic Scholar summaries, at the same time, at most 10 seconds.
   const sourceIds = found
     .map((paper) => paper.journal?.openalexSourceId)
     .filter((id): id is string => Boolean(id));
 
-  // Enrichment is optional by design, so it gets a hard ceiling as a whole
-  // rather than trusting each adapter to police itself. Two upstream services
-  // with their own retries sit behind this; without the ceiling a slow one can
-  // spend the serverless function's entire remaining budget on a summary the
-  // user did not ask for, and the platform kills the request mid-answer.
   const [metricsResult, s2Result] = await withCeiling(
     Promise.allSettled([
       fetchJournalMetrics(sourceIds),
@@ -164,6 +142,7 @@ export async function searchPapers(
   let journalMetricsOk = true;
   let semanticScholarOk = true;
 
+  // 3. Use what arrived; a part that failed is only noted, the papers are still shown.
   if (s2Result.status === "fulfilled") {
     papers = s2Result.value.papers;
     semanticScholarOk = s2Result.value.ok;
@@ -188,7 +167,7 @@ export async function searchPapers(
 
   return {
     query: trimmed,
-    category, // 7 Dec 2026
+    category,
     totalFound,
     papers: scorePapers(papers),
     diagnostics: {

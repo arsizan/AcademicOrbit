@@ -1,5 +1,7 @@
 'use client'
 
+// Reset password page (/auth/reset-password): opened from the reset email; sets a new password.
+
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -7,10 +9,10 @@ import { isPasswordRecoverySession, supabase } from '@/lib/supabase'
 import { passwordProblem } from '@/lib/passwordPolicy'
 import { logDev } from '@/lib/log'
 import { friendlyAuthError } from '@/lib/feedback'
-// 16 Nov 2026: new design
 import AuthShell, { AUTH_BUTTON, AUTH_ERROR, AUTH_LABEL, AUTH_LINK } from '@/components/auth/AuthShell'
 import PasswordInput from '@/components/auth/PasswordInput'
 
+/** The new-password form. */
 export default function ResetPasswordPage() {
   const router = useRouter()
 
@@ -22,21 +24,14 @@ export default function ResetPasswordPage() {
   const [message, setMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
 
+  // On open: turns the link from the email (token_hash or code in the address) into a recovery session
+  // with Supabase (verifyOtp / exchangeCodeForSession). Without it the form cannot be used.
   useEffect(() => {
     const prepareRecoverySession = async () => {
       setCheckingSession(true)
       setErrorMessage('')
 
       try {
-        /*
-          Only a session that came from the reset email may set a new password
-          here (audit RG-13). Being logged in is not enough: otherwise anyone at
-          an unlocked, logged-in browser could change the password without
-          knowing the old one.
-
-          getSession() waits until the auth client has read the link in the URL;
-          it announces PASSWORD_RECOVERY on the next tick, hence the short wait.
-        */
         const { data } = await supabase.auth.getSession()
         await new Promise((resolve) => setTimeout(resolve, 50))
 
@@ -45,12 +40,9 @@ export default function ResetPasswordPage() {
 
         const params = new URL(window.location.href).searchParams
 
-        // Links from the reset email template carry ?token_hash=…&type=recovery.
-        // They work on any device (see supabase/README.md, "Reset password email").
         const tokenHash = params.get('token_hash')
         if (!fromRecoveryLink && tokenHash && params.get('type') === 'recovery') {
           const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
-          // The token works once; take it out of the address bar.
           window.history.replaceState(window.history.state, '', window.location.pathname)
           if (error) {
             logDev('VERIFY RECOVERY TOKEN ERROR:', error)
@@ -58,9 +50,6 @@ export default function ResetPasswordPage() {
           fromRecoveryLink = !error && isPasswordRecoverySession()
         }
 
-        // Links from the default template carry ?code=. The browser that asked
-        // for the email exchanges it by itself while it starts; if it did not,
-        // try here (it only works in that same browser).
         const code = params.get('code')
         if (!fromRecoveryLink && code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code)
@@ -69,8 +58,6 @@ export default function ResetPasswordPage() {
             linkProblem =
               'This reset link only works in the browser where you asked for it. Open it there, or request a new link.'
           }
-          // The exchange announces PASSWORD_RECOVERY itself when the code came
-          // from a reset email, which sets the flag read here.
           fromRecoveryLink = !error && isPasswordRecoverySession()
         }
 
@@ -98,8 +85,13 @@ export default function ResetPasswordPage() {
     prepareRecoverySession()
   }, [])
 
+  /** What is wrong with the typed password (lib/passwordPolicy), or "". */
   const getPasswordStrengthMessage = () => (password ? passwordProblem(password) : '')
 
+  /**
+   * Runs when the form is sent. Checks both fields match and the password rule, then
+   * supabase.auth.updateUser({ password }), signs out and opens the login page.
+   */
   const handleUpdatePassword = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
 
@@ -135,9 +127,6 @@ export default function ResetPasswordPage() {
 
       setMessage('Password updated successfully. Redirecting to login...')
 
-      /*
-        Sign out after reset so the user logs in cleanly with the new password.
-      */
       await supabase.auth.signOut()
 
       setTimeout(() => {
@@ -154,7 +143,6 @@ export default function ResetPasswordPage() {
   const strengthMessage = getPasswordStrengthMessage()
 
   if (checkingSession) {
-    // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
     return (
       <AuthShell title="Create new password">
         <p role="status" className="text-[15px] text-muted-foreground">Verifying reset link...</p>
@@ -162,13 +150,12 @@ export default function ResetPasswordPage() {
     )
   }
 
-  // 16 Nov 2026: new design (components/auth/AuthShell.tsx)
   return (
     <AuthShell
       title="Create new password"
-      // 9 Nov 2026: AcademicOrbit rename
       intro="Choose a strong password for your AcademicOrbit account."
     >
+      {/* New password form: password + confirm + Save */}
       <form onSubmit={handleUpdatePassword} noValidate>
         <div className="space-y-4">
           <div>

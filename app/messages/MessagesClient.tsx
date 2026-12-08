@@ -1,5 +1,10 @@
 "use client";
 
+// Messages page (/messages): data and actions. Loads my chats (Direct, Collaborations, Workspaces), the
+// messages of the open chat, keeps both live (Supabase Realtime), shows who is typing, and sends text,
+// files and voice messages (private bucket chat-attachments). Also starts direct chats, mutes chats and
+// edits / pins / deletes messages. Drawn by ./UI.tsx (MessagesUI).
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,12 +19,12 @@ import MessagesUI, {
   type TypingUser,
 } from "./UI";
 import { logDev } from "@/lib/log";
-// 14 Nov 2026: + confirmAction (deleting a message asks first)
 import { confirmAction, friendlyError, isUnclearFailure, notify } from "@/lib/feedback";
 import { asUploadBody, chatUploadProblem, IMAGE_TYPES } from "@/lib/uploadRules";
 import { useVoiceRecorder } from "./useVoiceRecorder";
-import { canEditMessage } from "./MessageActions"; // 14 Nov 2026
+import { canEditMessage } from "./MessageActions";
 
+/** A conversations row: type (direct, collaboration, workspace_group), its post or workspace, last message time. */
 type ConversationRow = {
   id: string;
   participant_one_id: string | null;
@@ -34,6 +39,7 @@ type ConversationRow = {
   created_at: string | null;
 };
 
+/** A conversation_members row: who is in a chat, last read time, muted. */
 type ConversationMemberRow = {
   id: string;
   conversation_id: string;
@@ -44,54 +50,66 @@ type ConversationMemberRow = {
   joined_at: string | null;
 };
 
+/** Workspace name for a workspace chat's title. */
 type WorkspaceLite = {
   id: string;
   title: string | null;
   workspace_type: string | null;
 };
 
+/** Post title for a collaboration chat's title. */
 type ContentLite = {
   id: string;
   title: string | null;
 };
 
+/** Name to show for a person: full name, else the part of the email before @, else "Researcher". */
 function getDisplayName(profile: ProfileLite | null | undefined) {
   return profile?.full_name || profile?.email?.split("@")[0] || "Researcher";
 }
 
+/** Chats shown per tab at first and added by "Show more conversations". */
 const CONVERSATION_PAGE_SIZE = 10;
+/** Messages loaded at first and added by "Load older messages". */
 const MESSAGE_PAGE_SIZE = 30;
 
-// Files and voice messages in chats: a private bucket, readable only by the
-// people in the chat, through short-lived signed links.
+/**
+ * Storage bucket of chat files and voice messages: private, only the chat's members can read them
+ * (through signed links).
+ */
 const CHAT_BUCKET = "chat-attachments";
+/** A signed file link works for 1 hour. */
 const SIGNED_URL_SECONDS = 60 * 60;
-// A signed link is reused until 5 minutes before it expires, so a file or
-// voice message on screen keeps the same link (a new link would restart a
-// voice message that is playing). One that expires on screen is renewed when
-// it fails to load (refreshAttachmentUrl).
+/**
+ * A signed link is reused until 5 minutes before it expires, so a voice message that is playing does
+ * not restart. A link that expires on screen is renewed by refreshAttachmentUrl.
+ */
 const SIGNED_URL_REUSE_MS = (SIGNED_URL_SECONDS - 5 * 60) * 1000;
 
-// 14 Nov 2026: + pinned_at (pinned messages) and edited_at (edited messages).
-// edited_at comes with supabase/migrations/20261114000000_message_actions.sql;
-// until that has been run in Supabase the chat asks without it, so it still loads.
+/** Message columns read for the chat (without edited_at, for a database that is not updated yet). */
 const MESSAGE_FIELDS_WITHOUT_EDITS =
   "id, conversation_id, sender_id, body, read_at, is_deleted, created_at, attachment_path, attachment_name, attachment_type, attachment_size, attachment_kind, attachment_duration_seconds, pinned_at";
+/** Message columns read for the chat, with edited_at ("Edited" mark). */
 const MESSAGE_FIELDS = `${MESSAGE_FIELDS_WITHOUT_EDITS}, edited_at`;
+/** At most 20 pinned messages are loaded per chat. */
 const MAX_PINNED = 20;
 
+/** File name safe for the storage path (letters, digits, . _ - only; last 120 characters). */
 function safeFileName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "file";
 }
 
+/** File extension of a voice recording from its type (m4a, ogg or webm). */
 function voiceExtension(mimeType: string) {
   if (mimeType === "audio/mp4") return "m4a";
   if (mimeType === "audio/ogg") return "ogg";
   return "webm";
 }
 
-// One row per chat I am in, from the my_conversation_summaries() database
-// function: unread count and last message (audit RG-18, RG-19).
+/**
+ * One row per chat from the database function my_conversation_summaries(): unread count and the
+ * last message.
+ */
 type ConversationSummaryRow = {
   conversation_id: string;
   unread_count: number | string;
@@ -103,6 +121,7 @@ type ConversationSummaryRow = {
   muted?: boolean | null;
 };
 
+/** True for the browser's short "auth lock" error; the list then simply tries again (no error shown). */
 function isSupabaseLockError(
   error: { name?: string; message?: string; details?: string; hint?: string } | null | undefined,
 ) {
@@ -117,10 +136,13 @@ function isSupabaseLockError(
   );
 }
 
+/**
+ * Holds the chats, messages, message box and recording state and passes them with the handlers to
+ * MessagesUI. Rendered by app/messages/page.tsx. ?conversation=<id> in the address opens that chat.
+ */
 export default function MessagesClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // /messages?conversation=… (from Network, Requests) opens that chat once (audit RG-11).
   const requestedConversationIdRef = useRef(searchParams.get("conversation") || "");
 
   const [loading, setLoading] = useState(true);
@@ -133,30 +155,20 @@ export default function MessagesClient() {
   const [conversations, setConversations] = useState<ConversationView[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState("");
   const [messages, setMessages] = useState<MessageRow[]>([]);
-  // 14 Nov 2026: the open chat's pinned messages (also older ones not loaded yet)
   const [pinnedMessages, setPinnedMessages] = useState<MessageRow[]>([]);
 
-  // "Show more" in the chat list and "Load older messages" in a chat (audit RG-17).
   const [conversationListLimit, setConversationListLimit] = useState(
     CONVERSATION_PAGE_SIZE,
   );
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
-  // How many of the newest messages the open chat shows; grows by a page each
-  // time older messages are requested, resets when another chat opens. Every
-  // reload (new message, realtime) fetches this many, so history stays loaded.
   const messageLimitRef = useRef(MESSAGE_PAGE_SIZE);
   const messagesConversationIdRef = useRef("");
-  // Replies can arrive out of order. A reply is shown only if no newer request
-  // for the same chat has been shown already (tracked per chat, so loading one
-  // chat never blocks another).
   const messagesRequestCounterRef = useRef(0);
   const shownMessagesRequestRef = useRef<Record<string, number>>({});
   const loadingOlderMessagesRef = useRef(false);
 
   const [messageText, setMessageText] = useState("");
-  // Chats with a message still being sent. Sending is per chat: a slow upload
-  // in one chat does not block the others.
   const [sendingConversationIds, setSendingConversationIds] = useState<string[]>([]);
   const sending = sendingConversationIds.includes(selectedConversationId);
 
@@ -165,26 +177,24 @@ export default function MessagesClient() {
   const [creatingDirect, setCreatingDirect] = useState(false);
 
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
-  // "… is typing" belongs to the open chat: cleared when another chat opens
-  // (set while rendering instead of in an effect, so there is no extra render).
   const [typingShownFor, setTypingShownFor] = useState(selectedConversationId);
   if (typingShownFor !== selectedConversationId) {
     setTypingShownFor(selectedConversationId);
     setTypingUsers([]);
   }
 
-  // The file or voice message waiting to be sent with the next message.
   const [pendingFile, setPendingFile] = useState<PendingFile | null>(null);
   const pendingFileRef = useRef<PendingFile | null>(null);
+  /** Shows a recording problem (no microphone permission, not supported) as an error message. */
   const reportVoiceProblem = useCallback((message: string) => notify(message, "error"), []);
   const voice = useVoiceRecorder(reportVoiceProblem);
   const { cancel: cancelVoice, discard: discardVoice } = voice;
   const voiceNoteRef = useRef(voice.note);
+  // Keeps the latest voice recording in a ref (handleSendMessage checks it after sending).
   useEffect(() => {
     voiceNoteRef.current = voice.note;
   }, [voice.note]);
 
-  // Signed links of attachments, reused while they are still valid (RG-31).
   const signedUrlCacheRef = useRef(new Map<string, { url: string; at: number }>());
 
   const typingChannelRef = useRef<RealtimeChannel | null>(null);
@@ -195,26 +205,19 @@ export default function MessagesClient() {
   const selectedConversationIdRef = useRef("");
   const activeDivisionRef = useRef<ConversationDivision>("direct");
 
-  // Guards against concurrent loadConversations calls: a slower earlier call must not
-  // overwrite fresher data from a newer one.
   const loadConversationsInFlightRef = useRef(false);
-  // When a lock error occurs mid-load, schedule one retry rather than dropping silently
   const loadConversationsRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Debounce ref so rapid real-time events collapse into a single reload
   const loadConversationsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // The latest loadConversations, for its own lock-error retry (a function
-  // cannot list itself as a dependency).
   const loadConversationsRef = useRef<(currentUserId: string, keepSelected?: boolean) => Promise<void>>(
     async () => {},
   );
 
-  // Prevents setState after unmount, which otherwise leaves a blank page on fast navigation.
   const isMountedRef = useRef(true);
+  // Remembers whether the page is open and stops waiting timers when leaving.
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      // Clear any pending retry/debounce timers so they don't fire after unmount
       if (loadConversationsRetryRef.current) {
         clearTimeout(loadConversationsRetryRef.current);
         loadConversationsRetryRef.current = null;
@@ -226,6 +229,7 @@ export default function MessagesClient() {
     };
   }, []);
 
+  /** Sets or clears the file chosen for the next message (frees the old photo preview). */
   const replacePendingFile = useCallback((next: PendingFile | null) => {
     if (pendingFileRef.current?.previewUrl) {
       URL.revokeObjectURL(pendingFileRef.current.previewUrl);
@@ -234,16 +238,17 @@ export default function MessagesClient() {
     setPendingFile(next);
   }, []);
 
-  // An attachment belongs to the chat it was chosen in: switching chats drops it.
+  /** Drops the chosen file and any recording. A file belongs to the chat it was chosen in. */
   const resetComposerAttachments = useCallback(() => {
     replacePendingFile(null);
     cancelVoice();
     discardVoice();
   }, [replacePendingFile, cancelVoice, discardVoice]);
 
-  // Every change of the open chat goes through here (a click, a tab, a new
-  // chat, the list reloading), so a chosen file and a recording, finished or
-  // still running, always stay behind with the chat they were made in.
+  /**
+   * Every change of the open chat goes through here (click, tab, new chat, list reload).
+   * nextId = the chat to open ("" = none). Switching chats drops the chosen file / recording.
+   */
   const openConversation = useCallback(
     (nextId: string) => {
       if (nextId !== selectedConversationIdRef.current) resetComposerAttachments();
@@ -253,6 +258,7 @@ export default function MessagesClient() {
     [resetComposerAttachments],
   );
 
+  // On leaving: frees the photo preview of a chosen file.
   useEffect(() => {
     return () => {
       if (pendingFileRef.current?.previewUrl) {
@@ -261,7 +267,10 @@ export default function MessagesClient() {
     };
   }, []);
 
-  // Adds signed links to messages that carry a file or voice message.
+  /**
+   * Adds signed links (1 hour) to messages that carry a file or voice message. rows come from
+   * loadMessages. Links are cached and reused.
+   */
   const withAttachmentUrls = useCallback(async (rows: MessageRow[]) => {
     const now = Date.now();
     const cache = signedUrlCacheRef.current;
@@ -296,9 +305,11 @@ export default function MessagesClient() {
     );
   }, []);
 
-  // A picture or voice message whose link stopped working while on screen
-  // (it expired): get a new link, at most once every few minutes per file.
   const renewedLinksRef = useRef(new Map<string, number>());
+  /**
+   * Makes a new signed link when a file / voice message fails to load (link expired).
+   * path comes from MessageAttachment's onError. At most once per 5 minutes per file.
+   */
   const refreshAttachmentUrl = useCallback(async (path: string) => {
     const now = Date.now();
     if (now - (renewedLinksRef.current.get(path) || 0) < 5 * 60 * 1000) return;
@@ -322,6 +333,7 @@ export default function MessagesClient() {
     );
   }, []);
 
+  /** The open chat (or null). */
   const selectedConversation = useMemo(
     () =>
       conversations.find(
@@ -330,6 +342,7 @@ export default function MessagesClient() {
     [conversations, selectedConversationId],
   );
 
+  /** Chats of the current tab, only as many as are shown (10, 20, ...). */
   const filteredConversations = useMemo(
     () =>
       conversations
@@ -341,6 +354,7 @@ export default function MessagesClient() {
     [conversations, activeDivision, conversationListLimit],
   );
 
+  /** True when the tab has more chats than shown (shows "Show more conversations"). */
   const hasMoreConversations = useMemo(
     () =>
       conversations.filter(
@@ -349,20 +363,18 @@ export default function MessagesClient() {
     [conversations, activeDivision, conversationListLimit],
   );
 
+  /** Runs on "Show more conversations": shows 10 more. */
   const handleShowMoreConversations = useCallback(() => {
     setConversationListLimit((limit) => limit + CONVERSATION_PAGE_SIZE);
   }, []);
 
-  // Switching division tabs must also move the selection. Without this,
-  // selectedConversationId still points at the previous division's conversation
-  // and the chat panel keeps showing it.
+  /** Runs when a tab (Direct / Collaborations / Workspaces) is clicked: opens that tab's first chat. */
   const handleSetActiveDivision = useCallback(
     (division: ConversationDivision) => {
       activeDivisionRef.current = division;
       setActiveDivision(division);
       setConversationListLimit(CONVERSATION_PAGE_SIZE);
 
-      // Find the first conversation belonging to the new division
       const firstInDivision = conversations.find(
         (c) => c.conversation_type === division,
       );
@@ -371,6 +383,10 @@ export default function MessagesClient() {
     [conversations, openConversation],
   );
 
+  /**
+   * People I can start a direct chat with: my connections (user_connections) and accepted
+   * profile_requests / research_requests. currentUserId = me. Fills the "New Chat" researcher list.
+   */
   const loadConnectedProfiles = useCallback(async (currentUserId: string) => {
     const candidateIds = new Set<string>();
 
@@ -444,6 +460,10 @@ export default function MessagesClient() {
     }
   }, []);
 
+  /**
+   * Marks a chat as read: my last_read_at in conversation_members and read_at on the others' messages.
+   * Called by loadMessages after a chat is shown.
+   */
   const markConversationRead = useCallback(
     async (conversationId: string, currentUserId: string) => {
       if (!conversationId || !currentUserId) return;
@@ -470,18 +490,19 @@ export default function MessagesClient() {
     [],
   );
 
+  /**
+   * Loads my chat list. currentUserId = me; keepSelected = keep the open chat if it still exists.
+   * Called on open, after sending, and by the live updates (effect9).
+   */
   const loadConversations = useCallback(
     async (currentUserId: string, keepSelected = true) => {
       if (!currentUserId) return;
 
-      // Skip if a load is already in flight, so a slower earlier call cannot
-      // overwrite fresher data from a newer one.
-      // NOTE: this drops the newer request rather than queueing it, so a realtime
-      // event arriving mid-load is lost and the list can go stale.
       if (loadConversationsInFlightRef.current) return;
       loadConversationsInFlightRef.current = true;
 
       try {
+        // 1. My memberships (conversation_members): which chats I am in.
         const { data: memberRows, error: memberError } = await supabase
           .from("conversation_members")
           .select(
@@ -493,9 +514,6 @@ export default function MessagesClient() {
           logDev("LOAD MY CONVERSATION MEMBERS ERROR:", memberError);
 
           if (isSupabaseLockError(memberError)) {
-            // Lock errors happen during React Strict Mode double-mount or rapid
-            // re-subscriptions. Don't wipe existing conversations — schedule a
-            // single retry once the lock clears (~600ms is usually enough).
             if (isMountedRef.current && !loadConversationsRetryRef.current) {
               loadConversationsRetryRef.current = setTimeout(() => {
                 loadConversationsRetryRef.current = null;
@@ -523,9 +541,7 @@ export default function MessagesClient() {
           return;
         }
 
-        // Fetch conversations from every division here, unpaginated, so that one
-        // busy division cannot crowd out another. filteredConversations shows
-        // them 10 at a time per division, with "Show more" for the rest (RG-17).
+        // 2. Those chats, newest message first.
         const { data: conversationRows, error: conversationError } =
           await supabase
             .from("conversations")
@@ -554,6 +570,7 @@ export default function MessagesClient() {
           return;
         }
 
+        // 3. Every member of those chats, then their profiles (names, photos).
         const { data: allMemberRows, error: allMemberError } = await supabase
           .from("conversation_members")
           .select(
@@ -588,6 +605,7 @@ export default function MessagesClient() {
           });
         }
 
+        // 4. Workspace names (workspace chats) and post titles (collaboration chats).
         const workspaceIds = Array.from(
           new Set(
             safeConversations
@@ -630,6 +648,7 @@ export default function MessagesClient() {
           });
         }
 
+        // 5. Unread count and last message of each chat (database function my_conversation_summaries).
         const { data: summaryRows, error: summaryError } = await supabase.rpc(
           "my_conversation_summaries",
         );
@@ -657,6 +676,7 @@ export default function MessagesClient() {
           }
         });
 
+        // 6. Build the list items. Title: the other person (direct), the workspace or the post.
         const normalized: ConversationView[] = safeConversations.map(
           (conversation) => {
             const members = allMembers
@@ -717,6 +737,7 @@ export default function MessagesClient() {
 
         setConversations(normalized);
 
+        // 7. Which chat to open: the one in the address (?conversation=), the open one, or the tab's first.
         const requested = requestedConversationIdRef.current
           ? normalized.find(
               (conversation) =>
@@ -754,14 +775,10 @@ export default function MessagesClient() {
             (conversation) => conversation.id === currentSelectedId,
           );
 
-        // When keepSelected is true and the current selection still exists, leave it
-        // alone — otherwise a realtime refresh would yank the user out of their thread.
         if (keepSelected && currentSelectedStillExists) {
           return;
         }
 
-        // Auto-select the first conversation of the current division.
-        // Fall back to the very first conversation if none match the division.
         const next =
           normalized.find(
             (conversation) =>
@@ -770,17 +787,21 @@ export default function MessagesClient() {
 
         openConversation(next?.id || "");
       } finally {
-        // Always release the in-flight guard, including on the early returns above.
         loadConversationsInFlightRef.current = false;
       }
     },
     [openConversation],
   );
 
+  // Keeps the newest loadConversations in a ref (for the retry timer).
   useEffect(() => {
     loadConversationsRef.current = loadConversations;
   }, [loadConversations]);
 
+  /**
+   * Loads the open chat's messages. conversationId = the open chat, currentUserId = me,
+   * keepMessagesOnError = keep the old list if loading fails (Load older / reloads).
+   */
   const loadMessages = useCallback(
     async (
       conversationId: string,
@@ -790,23 +811,19 @@ export default function MessagesClient() {
       if (!conversationId || !currentUserId) {
         if (isMountedRef.current) {
           setMessages([]);
-          setPinnedMessages([]); // 14 Nov 2026
+          setPinnedMessages([]);
         }
         return;
       }
 
       const requestId = ++messagesRequestCounterRef.current;
 
-      // The open chat keeps the number of messages it has loaded; any other
-      // chat starts again from the newest page.
       const limit =
         messagesConversationIdRef.current === conversationId
           ? messageLimitRef.current
           : MESSAGE_PAGE_SIZE;
 
-      // One extra row tells us whether anything older exists.
-      // 14 Nov 2026: the pinned messages come along, and the ones I deleted
-      // for myself are left out.
+      // Newest messages (one extra to know if older ones exist), pinned messages and the ones I deleted for me.
       const fetchMessages = (fields: string) =>
         Promise.all([
           supabase
@@ -827,17 +844,17 @@ export default function MessagesClient() {
           supabase.from("message_hidden").select("message_id").eq("conversation_id", conversationId),
         ]);
 
+      // A database without the edited_at column (error 42703) is asked again without it.
       let [page, pinnedPage, hiddenPage] = await fetchMessages(MESSAGE_FIELDS);
-      // 42703 = unknown column: the message actions SQL has not been run yet.
       if (page.error?.code === "42703") {
         [page, pinnedPage, hiddenPage] = await fetchMessages(MESSAGE_FIELDS_WITHOUT_EDITS);
       }
       const { data, error } = page;
+      // Leave out messages I deleted for me; add signed links for files and voice messages.
       const hidden = new Set(
         hiddenPage.error ? [] : ((hiddenPage.data || []) as { message_id: string }[]).map((row) => row.message_id),
       );
       const visible = (row: MessageRow) => !hidden.has(row.id);
-      // The newest pins, shown oldest first.
       const pinnedRows = pinnedPage.error
         ? []
         : ((pinnedPage.data || []) as unknown as MessageRow[]).filter(visible).reverse();
@@ -845,8 +862,7 @@ export default function MessagesClient() {
       const rows = (data || []) as unknown as MessageRow[];
       const safeMessages = error ? [] : await withAttachmentUrls(rows.slice(0, limit).filter(visible).reverse());
 
-      // An older reply, or one for a chat that is no longer open, must not
-      // replace what is on screen.
+      // Show the answer only if this chat is still open and no newer answer was shown.
       const isCurrent =
         isMountedRef.current &&
         requestId > (shownMessagesRequestRef.current[conversationId] || 0) &&
@@ -861,7 +877,7 @@ export default function MessagesClient() {
 
         if (isCurrent && !keepMessagesOnError) {
           setMessages([]);
-          setPinnedMessages([]); // 14 Nov 2026
+          setPinnedMessages([]);
         }
         return;
       }
@@ -873,19 +889,20 @@ export default function MessagesClient() {
           messageLimitRef.current = limit;
         }
         setMessages(safeMessages);
-        setPinnedMessages(pinnedRows); // 14 Nov 2026
+        setPinnedMessages(pinnedRows);
         setHasOlderMessages(rows.length > limit);
       }
 
+      // Mark the chat as read.
       await markConversationRead(conversationId, currentUserId);
     },
     [markConversationRead, withAttachmentUrls],
   );
 
+  /** Runs on "Load older messages": loads 30 more and keeps the scroll position. */
   const handleLoadOlderMessages = async () => {
     const conversationId = selectedConversationIdRef.current;
     if (!conversationId || !userId || loadingOlderMessagesRef.current) return;
-    // The open chat's messages have not arrived yet.
     if (messagesConversationIdRef.current !== conversationId) return;
 
     loadingOlderMessagesRef.current = true;
@@ -893,7 +910,6 @@ export default function MessagesClient() {
     messageLimitRef.current += MESSAGE_PAGE_SIZE;
 
     try {
-      // If this fails, keep what is on screen; the button stays to try again.
       await loadMessages(conversationId, userId, true);
     } finally {
       loadingOlderMessagesRef.current = false;
@@ -901,9 +917,8 @@ export default function MessagesClient() {
     }
   };
 
-  // try/finally so setLoading(false) always runs, even when the auth check
-  // redirects or throws. Every setState is guarded by isMountedRef for the same
-  // reason: an update after unmount leaves the page blank.
+  // On open: checks sign-in (else /auth/login), loads my profile (my name for the typing signal),
+  // the people I can message, then my chats.
   useEffect(() => {
   const load = async () => {
   try {
@@ -948,20 +963,26 @@ export default function MessagesClient() {
     load();
   }, [router, loadConnectedProfiles, loadConversations]);
 
+  // When another chat is opened: load its messages.
   useEffect(() => {
     if (!selectedConversationId || !userId) return;
 
     loadMessages(selectedConversationId, userId);
   }, [selectedConversationId, userId, loadMessages]);
 
+  // Keeps the open chat's id in a ref (used by the live updates).
   useEffect(() => {
     selectedConversationIdRef.current = selectedConversationId;
   }, [selectedConversationId]);
 
+  // Keeps the current tab in a ref (used by loadConversations).
   useEffect(() => {
     activeDivisionRef.current = activeDivision;
   }, [activeDivision]);
 
+  // Live updates (Supabase Realtime, channel messages-db-<my id>): a change in messages,
+  // conversations or conversation_members reloads the open chat and, 300 ms later, the chat list.
+  // Coming back to the browser tab reloads them too.
   useEffect(() => {
     if (!userId) return;
 
@@ -970,9 +991,6 @@ export default function MessagesClient() {
       await loadMessages(conversationId, userId);
     };
 
-    // Debounce conversation refreshes so rapid real-time events (e.g. multiple
-    // message inserts in quick succession) collapse into a single reload instead
-    // of hammering Supabase and triggering cascading lock errors.
     const refreshConversations = () => {
       if (loadConversationsDebounceRef.current) {
         clearTimeout(loadConversationsDebounceRef.current);
@@ -1050,6 +1068,8 @@ export default function MessagesClient() {
     };
   }, [userId, loadMessages, loadConversations]);
 
+  // Typing signal of the open chat (Realtime broadcast channel typing-<chat id>, event "typing"):
+  // shows "<name> is typing" for 2.2 seconds after each signal from someone else.
   useEffect(() => {
     if (!selectedConversationId || !userId) return;
 
@@ -1099,6 +1119,7 @@ export default function MessagesClient() {
     };
   }, [selectedConversationId, userId]);
 
+  /** Tells the others in the chat that I am typing (at most once every 0.9 seconds). */
   const sendTypingSignal = () => {
     if (!typingChannelRef.current || !selectedConversationId || !userId) return;
 
@@ -1119,15 +1140,21 @@ export default function MessagesClient() {
     });
   };
 
+  /** Runs on every key in the message box: keeps the text and sends the typing signal. */
   const handleChangeMessageText = (value: string) => {
     setMessageText(value);
     sendTypingSignal();
   };
 
+  /** Runs when a chat in the list is clicked. conversationId = that chat. */
   const handleSelectConversation = async (conversationId: string) => {
     openConversation(conversationId);
   };
 
+  /**
+   * Runs when a file is chosen with the + button. Checks it (lib/uploadRules: not empty, max 25 MB),
+   * drops a recording and keeps the file (with a preview for photos).
+   */
   const handlePickAttachment = (file: File | null) => {
     if (!file) return;
 
@@ -1137,7 +1164,6 @@ export default function MessagesClient() {
       return;
     }
 
-    // One attachment per message.
     cancelVoice();
     discardVoice();
 
@@ -1149,13 +1175,16 @@ export default function MessagesClient() {
     });
   };
 
-  // One attachment per message: a chosen file is dropped once the recording
-  // has really started (not when the microphone is refused).
   const startVoice = voice.start;
+  /** Runs on the microphone button: starts recording (useVoiceRecorder) and drops a chosen file. */
   const handleStartVoice = async () => {
     if (await startVoice()) replacePendingFile(null);
   };
 
+  /**
+   * Runs on "Mute chat" / "Unmute chat" in the ... menu. Saves muted in conversation_members; a muted
+   * chat's messages do not count in the unread badge. conversationId = the open chat.
+   */
   const handleToggleMute = async (conversationId: string) => {
     const conversation = conversations.find((item) => item.id === conversationId);
     if (!conversation || !userId) return;
@@ -1187,19 +1216,19 @@ export default function MessagesClient() {
         : "Chat unmuted.",
       "success",
     );
-    // 9 Nov 2026: AcademicOrbit rename
     window.dispatchEvent(new Event("academicorbit:refresh-nav-counts"));
   };
 
-  // ─── 14 Nov 2026: message actions (edit, delete for me / everyone, pin) ───
-  // The database checks every rule again (20261114000000_message_actions.sql).
-
+  /** Reloads the messages after an edit / pin / delete, if that chat is still open. */
   const reloadOpenChat = async (conversationId: string) => {
     if (!userId || selectedConversationIdRef.current !== conversationId) return;
     await loadMessages(conversationId, userId, true);
   };
 
-  /** Resolves true when the editor can close (saved, or no longer editable). */
+  /**
+   * Runs on Save in the edit box. message = the edited one, text = the new text. Database function
+   * edit_message (own message, first 5 minutes). Returns true when the edit box can close.
+   */
   const handleEditMessage = async (message: MessageRow, text: string) => {
     const body = text.trim();
     if (!body) return false;
@@ -1213,7 +1242,6 @@ export default function MessagesClient() {
     if (error) {
       logDev("EDIT MESSAGE ERROR:", error);
       notify(friendlyError(error, "Could not edit the message."), "error");
-      // The text stays in the box when the connection failed, to try again.
       return !isUnclearFailure(error);
     }
 
@@ -1225,6 +1253,11 @@ export default function MessagesClient() {
     return true;
   };
 
+  /**
+   * Runs on "Delete for me" / "Delete for everyone" in the message menu (after a confirm box).
+   * forEveryone: delete_message_for_everyone (own message; its file is removed from storage too),
+   * else hide_message_for_me (only I stop seeing it).
+   */
   const handleDeleteMessage = async (message: MessageRow, forEveryone: boolean) => {
     const confirmed = await confirmAction(
       forEveryone
@@ -1257,17 +1290,16 @@ export default function MessagesClient() {
     setPinnedMessages((rows) => rows.filter((row) => row.id !== message.id));
     notify(forEveryone ? "Message deleted for everyone." : "Message deleted for you.", "success");
 
-    // A file or voice message deleted for everyone is removed from storage too.
     if (forEveryone && typeof data === "string" && data) {
       const { error: removeError } = await supabase.storage.from(CHAT_BUCKET).remove([data]);
       if (removeError) logDev("REMOVE CHAT FILE ERROR:", removeError);
     }
 
     await reloadOpenChat(message.conversation_id);
-    // The chat list shows the new last message.
     if (userId) await loadConversationsRef.current(userId, true);
   };
 
+  /** Runs on Pin / Unpin (message menu or the pinned bar): database function set_message_pinned. */
   const handleTogglePin = async (message: MessageRow) => {
     const pin = !message.pinned_at;
     const { error } = await supabase.rpc("set_message_pinned", { p_message_id: message.id, p_pinned: pin });
@@ -1287,12 +1319,14 @@ export default function MessagesClient() {
     await reloadOpenChat(message.conversation_id);
   };
 
-  // Text, a file, a voice message, or text with one of them. The chat moves
-  // to the top by itself: the database does that when the message is saved
-  // (audit RG-20).
+  /**
+   * Runs on Send or Enter. Sends the text, the chosen file or the voice message (or text with one of
+   * them) to the open chat. The database moves the chat to the top of the list.
+   */
   const handleSendMessage = async () => {
     const conversationId = selectedConversationId;
 
+    // 1. Check: a chat is open, not already sending, no recording running, something to send.
     if (!conversationId || !userId) {
       notify("Select a conversation first.", "info");
       return;
@@ -1311,7 +1345,7 @@ export default function MessagesClient() {
 
     if (!text && !fileToSend && !voiceToSend) return;
 
-    // A text-only message appears at once, as before.
+    // 2. A text-only message shows at once (a temporary row) while it is being saved.
     const tempMessage: MessageRow | null =
       fileToSend || voiceToSend
         ? null
@@ -1335,6 +1369,7 @@ export default function MessagesClient() {
     try {
       let attachment: Record<string, string | number> = {};
 
+      // 3. Upload the file or voice message to chat-attachments: <chat id>/<my id>/<time>-<name>.
       if (fileToSend || voiceToSend) {
         const stamp = Date.now();
 
@@ -1379,6 +1414,7 @@ export default function MessagesClient() {
         }
       }
 
+      // 4. Save the message row (text + file details) in messages.
       const { error } = await supabase.from("messages").insert({
         conversation_id: conversationId,
         sender_id: userId,
@@ -1393,8 +1429,7 @@ export default function MessagesClient() {
       failure = error;
     }
 
-    // No answer from the server: the message may have been saved anyway.
-    // Its file is only removed when it certainly was not.
+    // 5. No clear answer (e.g. timeout): check whether the message was saved anyway.
     let keepUpload = false;
     if (failure && uploadedPath && isUnclearFailure(failure)) {
       const { data: saved, error: checkError } = await supabase
@@ -1409,6 +1444,7 @@ export default function MessagesClient() {
 
     setSendingConversationIds((ids) => ids.filter((id) => id !== conversationId));
 
+    // 6. Failed: show why, put the text back and delete the uploaded file.
     if (failure) {
       logDev("SEND MESSAGE ERROR:", failure);
       const message = (failure as { message?: string } | null)?.message || "";
@@ -1423,7 +1459,6 @@ export default function MessagesClient() {
       if (tempMessage) {
         setMessages((prev) => prev.filter((row) => row.id !== tempMessage.id));
       }
-      // The text comes back only into the same chat, and only into an empty box.
       if (selectedConversationIdRef.current === conversationId) {
         setMessageText((current) => (current.trim() ? current : text));
       }
@@ -1434,7 +1469,7 @@ export default function MessagesClient() {
       return;
     }
 
-    // Sent: clear the attachment, unless another one was chosen meanwhile.
+    // 7. Sent: clear the file / recording and reload the chat and the list.
     if (fileToSend && pendingFileRef.current === fileToSend) replacePendingFile(null);
     if (voiceToSend && voiceNoteRef.current === voiceToSend) discardVoice();
 
@@ -1442,6 +1477,10 @@ export default function MessagesClient() {
     await loadConversations(userId, true);
   };
 
+  /**
+   * Runs on "Start" in the New Chat box. Opens the existing direct chat with the picked researcher,
+   * or creates one with the database function start_direct_conversation.
+   */
   const handleCreateDirectChat = async () => {
     if (!userId) return;
 
@@ -1468,8 +1507,6 @@ export default function MessagesClient() {
 
     setCreatingDirect(true);
 
-    // The database finds the existing chat or starts one with both people in
-    // it, in one step (audit RG-20).
     const { data: conversationId, error } = await supabase.rpc("start_direct_conversation", {
       p_other_user: selectedDirectUserId,
     });
@@ -1490,10 +1527,12 @@ export default function MessagesClient() {
     setCreatingDirect(false);
   };
 
+  /** Runs on "Open Workspace" in a workspace chat's header: /workspace?workspaceId=<id>. */
   const handleOpenWorkspace = (workspaceId: string) => {
     router.push(`/workspace?workspaceId=${workspaceId}`);
   };
 
+  /** Runs on "Open Post" in a collaboration chat's header: /feed?post=<id>. */
   const handleOpenPost = (contentId: string) => {
     router.push(`/feed?post=${contentId}`);
   };
@@ -1542,7 +1581,6 @@ export default function MessagesClient() {
       handleAttachmentLinkFailed={refreshAttachmentUrl}
       handleToggleMute={handleToggleMute}
       handleOpenProfile={(profileId) => router.push(`/researchers/${profileId}`)}
-      // 14 Nov 2026: message actions
       handleEditMessage={handleEditMessage}
       handleDeleteMessage={handleDeleteMessage}
       handleTogglePin={handleTogglePin}

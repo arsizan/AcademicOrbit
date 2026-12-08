@@ -1,6 +1,10 @@
 "use client";
+// Mentorship page (draws only): my mentorship profile form, mentor search and recommended mentors.
+// All data and handlers come from MentorshipClient.tsx.
+
 import AppNav from "@/components/AppNav";
 
+/** Profile fields used on the mentorship page. */
 export type Profile = {
   id: string;
   email: string | null;
@@ -17,12 +21,14 @@ export type Profile = {
   office_hours: string | null;
 };
 
+/** A mentorship request the member already sent. */
 export type ExistingMentorshipRequest = {
   id: string;
   receiver_id: string;
   status: string;
 };
 
+/** A mentor card: profile, score, reasons, request state. */
 export type MentorRecommendation = {
   profile: Profile;
   score: number;
@@ -31,12 +37,11 @@ export type MentorRecommendation = {
   existingRequest?: ExistingMentorshipRequest | null;
 };
 
+/** Props from MentorshipClient. */
 type MentorshipUIProps = {
   loading: boolean;
 
-  /** Possible mentors (offer mentorship, faculty or alumni). */
   profiles: Profile[];
-  /** All other profiles, counted in the database. */
   profileCount?: number;
   existingRequests: ExistingMentorshipRequest[];
   mentorCandidates: Profile[];
@@ -68,25 +73,28 @@ type MentorshipUIProps = {
   handleGoToProfile: (profileId: string) => void;
 };
 
+/** Choices of the "Your role" select. */
 const ROLE_OPTIONS = [
   { value: "student", label: "Student" },
   { value: "faculty", label: "Faculty Mentor" },
   { value: "alumni", label: "Alumni Mentor" },
 ];
 
+/** Name to show for a profile. */
 function getDisplayName(profile: Profile | null) {
   return (
     profile?.full_name ||
     profile?.email?.split("@")[0] ||
-    // 9 Nov 2026: AcademicOrbit rename
     "AcademicOrbit User"
   );
 }
 
+/** First letter for an avatar without a photo. */
 function getInitial(profile: Profile | null) {
   return getDisplayName(profile).charAt(0).toUpperCase();
 }
 
+/** Faculty Mentor / Alumni Mentor / Student Researcher. */
 function roleLabel(role: string | null) {
   if (role === "faculty") return "Faculty Mentor";
   if (role === "alumni") return "Alumni Mentor";
@@ -94,6 +102,7 @@ function roleLabel(role: string | null) {
   return "Student Researcher";
 }
 
+/** Draws the page from the props it gets from MentorshipClient. */
 export default function MentorshipUI({
   loading,
   profiles,
@@ -138,7 +147,7 @@ export default function MentorshipUI({
       <AppNav activePage="researchers" />
 
       <section className="mx-auto max-w-7xl px-6 py-8">
-        <div /* 2 Dec 2026: new design */ className="night-sky overflow-hidden rounded-[2rem] p-8 text-white shadow-xl">
+        <div className="night-sky overflow-hidden rounded-[2rem] p-8 text-white shadow-xl">
           <p className="text-sm font-bold uppercase tracking-[0.25em] text-blue-200">
             Mentorship matching
           </p>
@@ -148,7 +157,6 @@ export default function MentorshipUI({
           </h1>
 
           <p className="mt-4 max-w-3xl text-sm leading-7 text-blue-100">
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             AcademicOrbit compares research interests, skills, expertise,
             department, and mentor availability to help students request
             academic mentorship.
@@ -184,6 +192,7 @@ export default function MentorshipUI({
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
+          {/* My mentorship profile + mentor search */}
           <section aria-label="Your mentorship profile and mentor search" className="lg:col-span-4">
             <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="text-xl font-black text-slate-950">
@@ -294,6 +303,7 @@ export default function MentorshipUI({
             </div>
           </section>
 
+          {/* Recommended mentors */}
           <section className="lg:col-span-8">
             <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -339,8 +349,6 @@ export default function MentorshipUI({
                           <div className="flex gap-4">
                             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-blue-100">
                               {mentor.profile_pic_url ? (
-                                // Avatar from Supabase Storage: a plain <img> so it does not use
-                                // Vercel's image-optimization quota.
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
                                   src={mentor.profile_pic_url}

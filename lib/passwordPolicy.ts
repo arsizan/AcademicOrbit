@@ -1,17 +1,15 @@
-/**
- * One password rule for sign-up and password reset (audit RG-14).
- *
- * Keep it identical to Supabase Dashboard -> Authentication -> Sign In / Providers
- * -> Email: "Minimum password length" 8 and "Password requirements" lowercase,
- * uppercase letters and digits. The dashboard setting is what actually protects
- * the account; this check only gives the user a clear message before the request.
- */
+// One password rule for sign-up and password reset, the same as in Supabase (Authentication > Email):
+// at least 8 characters with a lower case letter, an upper case letter and a digit. Supabase enforces it;
+// this check only gives a clear message first.
+
+/** Minimum length. */
 export const PASSWORD_MIN_LENGTH = 8;
 
+/** The rule in words (under the password field, and for the assistant). */
 export const PASSWORD_HINT =
   "At least 8 characters, with an uppercase letter, a lowercase letter and a number.";
 
-/** Returns what is wrong with the password, or "" when it is acceptable. */
+/** What is wrong with the password, or "" when it is fine. */
 export function passwordProblem(password: string): string {
   if (password.length < PASSWORD_MIN_LENGTH) {
     return `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;

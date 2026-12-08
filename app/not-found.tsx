@@ -1,10 +1,14 @@
+// 404 page: shown for any address that does not exist.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 
+/** Browser tab title for the 404 page. */
 export const metadata: Metadata = {
   title: "Page not found",
 };
 
+/** The 404 page with a link back to the feed. */
 export default function NotFound() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -34,7 +38,6 @@ export default function NotFound() {
             href="/search"
             className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
           >
-            {/* 9 Nov 2026: AcademicOrbit rename */}
             Search AcademicOrbit
           </Link>
         </div>

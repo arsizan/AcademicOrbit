@@ -1,12 +1,16 @@
+// Route /discover.
+
 import { Suspense } from "react";
 import DiscoverClient from "./DiscoverClient";
 import { privatePage } from "@/lib/site";
 
+/** Tab title and description. */
 export const metadata = privatePage(
   "Discover research",
   "Search the published literature with citations, journal metrics and open-access links.",
 );
 
+/** Shows DiscoverClient (inside Suspense because it reads the address). */
 export default function DiscoverPage() {
   return (
     <Suspense

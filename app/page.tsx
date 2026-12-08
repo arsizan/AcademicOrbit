@@ -1,3 +1,6 @@
+// Landing page (www.academicorbit.com/): what AcademicOrbit is, features, a sample post, how it works,
+// who it is for, FAQ and sign-up buttons. A server page, so search engines get all the text.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -25,30 +28,22 @@ import {
 import BrandLogo, { BrandName } from "@/components/BrandLogo";
 import OrbitScene from "@/components/brand/OrbitScene";
 import MobileMenu from "@/components/landing/MobileMenu";
-// 3 Dec 2026: sections float in as they are scrolled to
 import Reveal from "@/components/landing/Reveal";
-// 12 Nov 2026: SEO (the FAQ names who runs the site, as the legal pages do)
 import { OPERATOR_DETAILS, OPERATOR_NAME } from "@/lib/legal";
 
-/*
- * 16 Nov 2026: new design. The home page, rebuilt: a night-sky opening with
- * the orbit animation, then paper-coloured sections set like a journal (serif
- * headlines, thin rules, no gradient cards). It is a server page now: all the
- * text is in the first response for search engines, and only the phone menu
- * needs JavaScript. The words of the features, steps, audiences and questions
- * are the ones written for search on 12 Nov 2026.
- */
-
+/** SEO: this page's canonical address is "/". */
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+/** Research disciplines shown in the moving chip row under the opening. */
 const RESEARCH_FIELDS = [
   "Computer Science", "Biomedical Engineering", "Physics", "Environmental Science",
   "Electrical Engineering", "Economics", "Psychology", "Materials Science",
   "Mathematics", "Public Health", "Chemistry", "Data Science",
 ];
 
+/** The feature cards of the "Features" section (icon, title, text). */
 const FEATURES = [
   {
     icon: FileText,
@@ -58,7 +53,6 @@ const FEATURES = [
   {
     icon: GitBranch,
     title: "Collaboration Requests",
-    // 12 Nov 2026: says what really happens (accepting opens a chat; a workspace is made on the Workspace page)
     desc: "Send and receive structured requests to join a research idea. An accepted request opens a dedicated chat for the collaboration right away.",
   },
   {
@@ -93,6 +87,7 @@ const FEATURES = [
   },
 ];
 
+/** The three steps of "How it works". */
 const STEPS = [
   {
     n: "01",
@@ -107,13 +102,11 @@ const STEPS = [
   {
     n: "03",
     title: "Collaborate in a real workspace",
-    // 12 Nov 2026: says what really happens (the team starts the workspace)
     desc: "Start a shared workspace with tasks, files, milestones, meetings, and a group chat, so the work actually moves forward.",
   },
 ];
 
-// 12 Nov 2026: SEO. Who the platform is for: the words people search with
-// (thesis partner, supervisor, co-authors, mentors, alumni) in plain text.
+/** The "Who it's for" cards (students, alumni, faculty, researchers). */
 const AUDIENCES = [
   {
     icon: GraduationCap,
@@ -137,8 +130,7 @@ const AUDIENCES = [
   },
 ];
 
-// 12 Nov 2026: SEO. Questions people ask search engines, answered on the
-// page (and the same text as structured data below, as Google asks).
+/** Questions and answers of the FAQ section; also sent to Google as structured data. */
 const FAQS = [
   {
     q: "What is AcademicOrbit?",
@@ -170,8 +162,7 @@ const FAQS = [
   },
 ];
 
-// 12 Nov 2026: SEO. The FAQ as schema.org structured data ("<" escaped, as
-// the Next.js JSON-LD guide recommends).
+/** The FAQ as schema.org data (rich results on Google). */
 const FAQ_STRUCTURED_DATA = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "FAQPage",
@@ -182,7 +173,7 @@ const FAQ_STRUCTURED_DATA = JSON.stringify({
   })),
 }).replace(/</g, "\\u003c");
 
-// 12 Nov 2026: SEO. The landing page's section links (top bar, phone menu).
+/** Links to the page sections, used in the top bar and the phone menu (MobileMenu). */
 const SECTION_LINKS = [
   { label: "Features", href: "#features" },
   { label: "How it works", href: "#how-it-works" },
@@ -190,10 +181,12 @@ const SECTION_LINKS = [
   { label: "FAQ", href: "#faq" },
 ];
 
+/** Style of the small label above each section title. */
 const EYEBROW = "text-xs font-semibold uppercase tracking-[0.14em] text-orbit-ink";
+/** Style of the section titles. */
 const SECTION_TITLE = "mt-3 font-serif text-[2rem] font-medium leading-[1.1] tracking-tight text-foreground sm:text-[2.6rem]";
 
-/** A sample post, drawn like a real one (a picture: nothing in it can be pressed). */
+/** A picture of a post in the "preview" section (looks real, nothing can be clicked). Used inside HomePage. */
 function SamplePost() {
   return (
     <div aria-hidden="true" className="rounded-2xl border border-border bg-card shadow-xl">
@@ -208,7 +201,6 @@ function SamplePost() {
         <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700">
           <ScrollText className="h-3.5 w-3.5" /> Preprint
         </p>
-        {/* 12 Nov 2026: SEO and valid HTML: a sample post title in a picture, not a page heading */}
         <p className="mt-1.5 font-serif text-[21px] font-semibold leading-snug tracking-tight text-foreground">
           BanglaFormer: Low-Resource NLP for South Asian Languages
         </p>
@@ -235,10 +227,11 @@ function SamplePost() {
   );
 }
 
+/** The landing page. No props: all content comes from the constants above. */
 export default function HomePage() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-background">
-      {/* ───────── Top bar ───────── */}
+      {/* Top bar: logo, section links, Log in / Sign up */}
       <header className="sticky top-0 z-50 border-b border-white/10 bg-ink">
         <div className="relative mx-auto flex h-16 max-w-[1240px] items-center gap-4 px-4 lg:px-6">
           <Link href="/" aria-label="AcademicOrbit home" className="flex flex-shrink-0 items-center gap-2.5">
@@ -274,7 +267,7 @@ export default function HomePage() {
       </header>
 
       <main>
-        {/* ───────── Opening ───────── */}
+        {/* Opening section: headline, buttons and the orbit animation */}
         <section className="night-sky relative overflow-hidden">
           <div className="mx-auto grid max-w-[1240px] items-center gap-8 px-4 pb-16 pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:px-6 lg:pb-24 lg:pt-20">
             <div>
@@ -319,15 +312,11 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────── Disciplines ───────── */}
+        {/* Moving row of research disciplines */}
         <section aria-label="Research disciplines" className="border-b border-border py-9">
           <p className="px-4 text-center text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Built for every research discipline
           </p>
-          {/* 3 Dec 2026: the disciplines glide from left to right without end
-              (paused under the pointer). The list is drawn three times; only
-              the first is read out. With less motion asked for, the still
-              list below is shown instead. */}
           <div className="marquee mt-5 overflow-hidden motion-reduce:hidden">
             <div className="marquee-track flex w-max">
               {[0, 1, 2].map((copy) => (
@@ -350,10 +339,9 @@ export default function HomePage() {
           </ul>
         </section>
 
-        {/* ───────── Features ───────── */}
+        {/* Features section */}
         <section id="features" className="scroll-mt-20 px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto max-w-[1240px]">
-            {/* 3 Dec 2026: floats in (Reveal) */}
             <Reveal className="max-w-2xl">
               <p className={EYEBROW}>Features</p>
               <h2 className={SECTION_TITLE}>Everything a research team needs, in one place</h2>
@@ -374,10 +362,9 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────── A post, close up ───────── */}
+        {/* Sample post section */}
         <section id="preview" className="scroll-mt-20 border-y border-border bg-card px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto grid max-w-[1240px] items-center gap-12 lg:grid-cols-2">
-            {/* 3 Dec 2026: floats in from the left (Reveal) */}
             <Reveal direction="left">
               <p className={EYEBROW}>Made for research, not for likes</p>
               <h2 className={SECTION_TITLE}>A post here reads like a paper, and works like a conversation</h2>
@@ -400,7 +387,6 @@ export default function HomePage() {
               </ul>
             </Reveal>
 
-            {/* 3 Dec 2026: floats in a little later (Reveal) */}
             <Reveal delay={150} className="relative mx-auto w-full max-w-[520px]">
               <div aria-hidden="true" className="absolute -inset-x-6 -inset-y-8 rounded-[2rem] bg-background" />
               <div className="relative">
@@ -419,10 +405,9 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────── How it works ───────── */}
+        {/* How it works (3 steps) */}
         <section id="how-it-works" className="scroll-mt-20 px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto max-w-[1240px]">
-            {/* 3 Dec 2026: floats in (Reveal) */}
             <Reveal className="max-w-2xl">
               <p className={EYEBROW}>How it works</p>
               <h2 className={SECTION_TITLE}>From profile to project in three steps</h2>
@@ -439,10 +424,9 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────── Who it's for ───────── */}
+        {/* Who it is for */}
         <section id="who-its-for" className="scroll-mt-20 border-y border-border bg-card px-4 py-20 lg:px-6 lg:py-24">
           <div className="mx-auto max-w-[1240px]">
-            {/* 3 Dec 2026: floats in (Reveal) */}
             <Reveal className="max-w-2xl">
               <p className={EYEBROW}>Who it&apos;s for</p>
               <h2 className={SECTION_TITLE}>For everyone in a university&apos;s research community</h2>
@@ -461,11 +445,10 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────── FAQ ───────── */}
+        {/* FAQ section */}
         <section id="faq" className="scroll-mt-20 px-4 py-20 lg:px-6 lg:py-24">
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: FAQ_STRUCTURED_DATA }} />
           <div className="mx-auto grid max-w-[1240px] gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-            {/* 3 Dec 2026: floats in (Reveal) */}
             <Reveal direction="left">
               <p className={EYEBROW}>FAQ</p>
               <h2 className={SECTION_TITLE}>Questions, answered</h2>
@@ -488,9 +471,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────── Closing ───────── */}
+        {/* Last call to sign up */}
         <section className="px-4 pb-20 lg:px-6 lg:pb-24">
-          {/* 3 Dec 2026: floats in (Reveal) */}
           <Reveal className="night-sky mx-auto max-w-[1240px] overflow-hidden rounded-[1.75rem] px-6 py-14 text-center sm:px-12 sm:py-20">
             <h2 className="mx-auto max-w-2xl font-serif text-[2.1rem] font-medium leading-[1.08] tracking-tight text-white sm:text-5xl">
               Bring your research into <span className="serif-italic text-orbit-bright">orbit</span>.
@@ -512,12 +494,11 @@ export default function HomePage() {
                 I already have an account
               </Link>
             </div>
-          {/* 3 Dec 2026: end of the floating closing card */}
           </Reveal>
         </section>
       </main>
 
-      {/* ───────── Footer ───────── */}
+      {/* Footer: links to the sections, log in, sign up, privacy and terms */}
       <footer className="border-t border-border bg-card px-4 py-10 lg:px-6">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>

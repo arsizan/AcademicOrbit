@@ -1,31 +1,15 @@
-/**
- * Which model to try next, and which ones are currently out of quota.
- *
- * The free tier counts requests per model per day, and the numbers are not
- * close: flash gets 20 a day, flash-lite gets 500. So the right answer to
- * running out is not to stop, it is to move to the next model in the list.
- *
- * Two things make that worth a module rather than a try/catch:
- *
- * 1. A model that just returned 429 will return 429 again. Remembering that for
- *    as long as the API says to means later requests skip it instead of paying a
- *    round trip to be told the same thing.
- * 2. The cooldown has to be shared across requests, not per call, or every user
- *    rediscovers the exhausted model for themselves.
- *
- * In process memory: it empties on cold start and is not shared between
- * serverless instances, the same caveat the rate limiter and the answer cache
- * carry. The cost of being wrong is one wasted request, which is exactly what
- * happened before this existed.
- */
+// AI models out of free quota: which model to try next. A model that just returned 429 rests for a
+// while (Google's "retry in ..." time, at most 30 minutes) instead of being asked again at once.
 
-/** model name -> epoch ms when it is worth trying again */
+/** Until when each model rests. */
 const cooldownUntil = new Map<string, number>();
 
-/** Free tier resets daily, but never wait longer than this before re-testing. */
+/** Never rest longer than 30 minutes before trying again. */
 const MAX_COOLDOWN_MS = 30 * 60 * 1000;
+/** Rest 1 minute when Google gave no time. */
 const DEFAULT_COOLDOWN_MS = 60 * 1000;
 
+/** "a, b, c" -> ["a", "b", "c"] (or [fallback] when empty). */
 export function parseModelChain(
   value: string | undefined,
   fallback: string,
@@ -38,13 +22,7 @@ export function parseModelChain(
   return parsed.length > 0 ? parsed : [fallback];
 }
 
-/**
- * The chain minus whatever is cooling down.
- *
- * If everything is cooling down we return the one that recovers soonest rather
- * than an empty list: a 429 the user can see beats a silent nothing, and the
- * cooldown is a guess, not a guarantee.
- */
+/** The models not resting; when all rest, the one that recovers first. */
 export function availableModels(chain: string[]): string[] {
   const now = Date.now();
   const usable = chain.filter((name) => (cooldownUntil.get(name) ?? 0) <= now);
@@ -58,6 +36,7 @@ export function availableModels(chain: string[]): string[] {
   return soonest.slice(0, 1);
 }
 
+/** Lets a model rest for seconds (or 1 minute). */
 export function markRateLimited(model: string, seconds?: number) {
   const waitMs =
     seconds && Number.isFinite(seconds) && seconds > 0
@@ -71,10 +50,7 @@ export function markRateLimited(model: string, seconds?: number) {
   );
 }
 
-/**
- * Google puts the wait in prose — "Please retry in 48.820410908s." — and
- * sometimes in a Retry-After header. Take whichever is there.
- */
+/** The wait time from Google's message ("retry in 48.8s") or the Retry-After header. */
 export function parseRetryAfterSeconds(
   body: string,
   header: string | null,
@@ -91,7 +67,7 @@ export function parseRetryAfterSeconds(
   return undefined;
 }
 
-/** Test seam. Not used by the app. */
+/** Clears all rests (for tests). */
 export function resetCooldowns() {
   cooldownUntil.clear();
 }

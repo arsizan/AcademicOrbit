@@ -1,5 +1,9 @@
 "use client";
 
+// Collaborator recommendations (/recommendations?postId=...): pick one of your research posts and get
+// members who fit it. Scoring runs in the database (recommend_collaborators: matching keywords, skills,
+// same department). Drawn by ./UI.tsx (RecommendationsUI).
+
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
@@ -15,9 +19,7 @@ import RecommendationsUI, {
   type ResearchPost,
 } from "./UI";
 
-// Scoring runs in the database (recommend_collaborators, audit RG-06): before,
-// this page downloaded every profile and scored them here. Same rules; the
-// reasons below keep their old wording.
+/** One row from recommend_collaborators(): a profile, its score and why it matched. */
 type RecommendationRow = Profile & {
   score: number;
   matched_keywords: string[] | null;
@@ -26,6 +28,10 @@ type RecommendationRow = Profile & {
   detailed_bio: boolean;
 };
 
+/**
+ * Turns a database row into a card: reasons list (matching keywords, skills, department) and
+ * whether a request was already sent (existingRequest).
+ */
 function toRecommendation(row: RecommendationRow, existingRequest: ExistingRequest | null): Recommendation {
   const matchedKeywords = row.matched_keywords || [];
   const skillKeywords = row.skill_keywords || [];
@@ -69,9 +75,12 @@ function toRecommendation(row: RecommendationRow, existingRequest: ExistingReque
   };
 }
 
+/** Empty list used before results arrive. */
 const NO_ROWS: RecommendationRow[] = [];
+/** Empty list used before requests arrive. */
 const NO_REQUESTS: ExistingRequest[] = [];
 
+/** Loads your posts, the recommendations for the chosen post and passes them to RecommendationsUI. */
 export default function RecommendationsClient() {
   const router = useRouter();
 
@@ -80,8 +89,6 @@ export default function RecommendationsClient() {
   const [myPosts, setMyPosts] = useState<ResearchPost[]>([]);
   const [selectedPostId, setSelectedPostId] = useState("");
   const [profileCount, setProfileCount] = useState(0);
-  // Results are kept together with the post they belong to, so switching to
-  // another idea never shows (or sends requests from) the previous idea's list.
   const [recommendationState, setRecommendationState] = useState<{
     postId: string;
     rows: RecommendationRow[];
@@ -99,6 +106,7 @@ export default function RecommendationsClient() {
   const findingMatches =
     Boolean(userId && selectedPostId) && recommendationState.postId !== selectedPostId;
 
+  /** Adds a just-sent request to the list so its card shows "Requested". */
   const rememberRequest = (postId: string, request: ExistingRequest) => {
     setRequestState((prev) => {
       if (prev.postId !== postId) return prev;
@@ -107,11 +115,13 @@ export default function RecommendationsClient() {
     });
   };
 
+  /** The post chosen in the post picker (selectedPostId). */
   const selectedPost = useMemo(
     () => myPosts.find((post) => post.id === selectedPostId) || null,
     [myPosts, selectedPostId],
   );
 
+  /** Requests already sent for this post, by receiver id. */
   const existingRequestMap = useMemo(() => {
     const map = new Map<string, ExistingRequest>();
 
@@ -122,6 +132,7 @@ export default function RecommendationsClient() {
     return map;
   }, [existingRequests]);
 
+  /** The cards to show for the selected post. */
   const recommendations = useMemo(
     () =>
       selectedPost
@@ -132,6 +143,7 @@ export default function RecommendationsClient() {
     [recommendationRows, selectedPost, existingRequestMap],
   );
 
+  // On open: checks sign-in, loads your posts (contents) and the number of members.
   useEffect(() => {
   let cancelled = false;
 
@@ -167,7 +179,6 @@ export default function RecommendationsClient() {
       }
 
       const postRows = (postData || []) as Omit<ResearchPost, "content">[];
-      // If the texts cannot be loaded, the titles still show.
       const texts = (await fetchReadableTexts(postRows.map((post) => post.id))) ?? {};
 
       if (cancelled) return;
@@ -186,7 +197,6 @@ export default function RecommendationsClient() {
         setSelectedPostId(matchingPost?.id || safePosts[0].id);
       }
 
-      // Only the number of profiles is needed here; matching happens in the database.
       const { count: otherProfileCount, error: countError } = await supabase
         .from("profiles")
         .select("id", { count: "exact", head: true })
@@ -220,6 +230,7 @@ export default function RecommendationsClient() {
   };
 }, [router]);
 
+  // When a post is chosen: calls recommend_collaborators() for it.
   useEffect(() => {
     if (!userId || !selectedPostId) return;
 
@@ -249,6 +260,7 @@ export default function RecommendationsClient() {
     };
   }, [userId, selectedPostId]);
 
+  // When a post is chosen: loads the requests you already sent for it (research_requests).
   useEffect(() => {
     if (!userId || !selectedPostId) return;
 
@@ -280,6 +292,10 @@ export default function RecommendationsClient() {
     };
   }, [userId, selectedPostId]);
 
+/**
+ * Runs on "Request collaboration" in a card. receiver = that card's profile. Inserts a
+ * research_requests row for the selected post (unless one exists) and notifies the receiver.
+ */
 const handleSendCollaborationRequest = async (receiver: Profile) => {
   if (!selectedPost) {
     notify("Select a research idea first.", "info");

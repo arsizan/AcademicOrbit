@@ -1,13 +1,11 @@
+// Data of the public pages (/scholar/<id>, /post/<id>) and the sitemap, read as a visitor without an
+// account. The database gives out only what may be public (functions public_profile, public_post and
+// public_sitemap).
+
 import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
 
-/*
- * 2 Dec 2026: the public pages (/scholar/[id] and /post/[id]) and the
- * sitemap read their data here, as a visitor without an account. The database
- * hands out only what may be public (public_profile, public_post and
- * public_sitemap in supabase/migrations/20261116000000_public_pages.sql).
- */
-
+/** A post in a public profile's list. */
 export type PublicPostSummary = {
   id: string;
   title: string | null;
@@ -18,6 +16,7 @@ export type PublicPostSummary = {
   created_at: string | null;
 };
 
+/** What a public profile page shows. */
 export type PublicProfile = {
   id: string;
   full_name: string;
@@ -46,13 +45,13 @@ export type PublicProfile = {
   posts: PublicPostSummary[];
 };
 
+/** What a public post page shows. */
 export type PublicPost = {
   id: string;
   title: string | null;
   post_type: string | null;
   content_category: string | null;
   abstract: string | null;
-  /** Null when the post is "abstract only". */
   content: string | null;
   abstract_only: boolean;
   keywords: string | null;
@@ -75,14 +74,18 @@ export type PublicPost = {
   file_count: number;
 };
 
+/** One public page for the sitemap. */
 export type SitemapPage = { kind: "profile" | "post"; id: string; updated_at: string };
 
+/** Shape of an id. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** True for a well-formed id (anything else is "not found" at once). */
 export function isUuid(value: string) {
   return UUID.test(value);
 }
 
+/** A Supabase client with the public key and no session (a visitor). */
 function visitorClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -90,38 +93,36 @@ function visitorClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-// The function does not exist yet: the SQL file has not been run. The pages
-// then answer "not found" instead of failing.
+/** The database function does not exist yet: answer "not found" instead of failing. */
 function missingFunction(error: { code?: string } | null) {
   return error?.code === "PGRST202" || error?.code === "42883";
 }
 
+/** Calls one public database function (fn) with args. */
 async function callPublic<T>(fn: string, args: Record<string, unknown>): Promise<T | null> {
   const client = visitorClient();
   if (!client) return null;
   const { data, error } = await client.rpc(fn, args);
   if (error) {
     if (missingFunction(error)) return null;
-    // A real failure (the database cannot be reached): the error page, not a
-    // "not found" that would make search engines drop the page.
     throw new Error(`${fn} failed: ${error.message}`);
   }
   return (data ?? null) as T | null;
 }
 
-/** A member's public page, or null when it is not public. One call per request. */
+/** A member's public page, or null when it is not public. Once per request (cache). */
 export const getPublicProfile = cache(async (id: string) => {
   if (!isUuid(id)) return null;
   return callPublic<PublicProfile>("public_profile", { p_id: id });
 });
 
-/** One public post, or null when it is not public. One call per request. */
+/** One public post, or null when it is not public. Once per request (cache). */
 export const getPublicPost = cache(async (id: string) => {
   if (!isUuid(id)) return null;
   return callPublic<PublicPost>("public_post", { p_id: id });
 });
 
-/** Every public page, newest first; empty when the list cannot be read. */
+/** Every public page, newest first (up to 5000); empty when the list cannot be read. */
 export async function getSitemapPages(): Promise<SitemapPage[]> {
   try {
     return (await callPublic<SitemapPage[]>("public_sitemap", { p_limit: 5000 })) ?? [];
@@ -139,7 +140,7 @@ export function shorten(text: string | null | undefined, max: number) {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
-/** "AI, ML; NLP" → ["AI", "ML", "NLP"] */
+/** "AI, ML; NLP" -> ["AI", "ML", "NLP"]. */
 export function splitList(text: string | null | undefined) {
   return (text || "")
     .split(/[,;\n]/)
@@ -159,6 +160,7 @@ export function safeLink(url: string | null | undefined) {
   }
 }
 
+/** A date for the public pages. */
 export function formatDay(value: string | null | undefined) {
   if (!value) return "";
   const date = new Date(value);

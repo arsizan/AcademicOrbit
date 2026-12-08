@@ -1,18 +1,18 @@
-/* app/globals.css */
+/*
+ * Global styles of the whole site (loaded once by app/layout.tsx): Tailwind, the colour tokens (light and
+ * dark), the brand colours, fonts and shadows, and the brand pieces of the home and sign-in pages
+ * (night sky, orbit animation, sections that float in, the moving list of disciplines).
+ */
 
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* Colour tokens (light): page, cards, text, navy primary, amber orbit, muted text, borders, focus ring. */
 :root {
   --font-size: 16px;
 
-  /*
-   * 16 Nov 2026: new design ("paper and ink"). A warm paper background, white
-   * sheets for content, navy ink, one royal blue for actions and the amber of
-   * the logo's orbit ring for brand moments. Replaces the indigo/violet theme.
-   */
   --background: #f5f4f0;
   --foreground: #0f1a33;
 
@@ -29,7 +29,7 @@
   --secondary-foreground: #1a3285;
 
   --muted: #f1f0eb;
-  --muted-foreground: #5a6272; /* 5.3:1 or more on every light background (RG-32) */
+  --muted-foreground: #5a6272;
 
   --accent: #eff3fc;
   --accent-foreground: #1d3fa8;
@@ -45,8 +45,6 @@
   --ring: #1d3fa8;
   --radius: 0.5rem;
 
-  /* Brand extras: the dark "night sky" of the sign-in and home pages, and the
-     orbit ring's amber (text needs the darker --orbit-ink on light paper). */
   --ink: #0c1530;
   --ink-soft: #16224a;
   --orbit: #f28a1c;
@@ -57,16 +55,6 @@
   --font-weight-medium: 500;
   --font-weight-normal: 400;
 
-  /*
-   * The --font-newsreader* variables come from next/font in app/layout.tsx
-   * (RG-33). The Latin Extended and Vietnamese parts come first on purpose:
-   * their character ranges leave out a-z, A-Z, digits and punctuation, so
-   * they are only downloaded for text with letters like Ł or ễ.
-   *
-   * 3 Dec 2026: one font for the whole app. --font-sans, --font-serif and
-   * --font-mono are the same Newsreader list, so the Tailwind classes
-   * font-sans, font-serif and font-mono all give the post headline's font.
-   */
   --font-serif: var(--font-newsreader-latin-ext), var(--font-newsreader-vietnamese), var(--font-newsreader), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-serif);
   --font-mono: var(--font-serif);
@@ -87,6 +75,7 @@
   --sidebar-ring: #1d3fa8;
 }
 
+/* The same tokens for dark mode (.dark). */
 .dark {
   --background: #080f22;
   --foreground: #f5f4f0;
@@ -135,14 +124,7 @@
   --sidebar-ring: #9bb0ea;
 }
 
-/*
- * 16 Nov 2026: one blue and one grey for the whole app. The pages were written
- * with Tailwind's indigo, violet, purple and blue, and its slate and gray;
- * here those names all point at the brand blue and at one neutral scale, so
- * every page changes with the theme. Each step is at least as dark as the
- * colour it replaces (text keeps its contrast); the lightest greys are warm
- * like the paper background.
- */
+/* Brand colours as Tailwind colours: the navy scale; indigo / violet / purple / blue use it too, slate is a warm grey; navy-tinted shadows. */
 @theme {
   --color-brand-50: #eff3fc;
   --color-brand-100: #dfe7f9;
@@ -228,7 +210,6 @@
   --color-gray-900: var(--color-slate-900);
   --color-gray-950: var(--color-slate-950);
 
-  /* Flatter, navy-tinted shadows: sheets sit on the paper, menus float. */
   --shadow-2xs: 0 1px rgb(15 26 51 / 0.04);
   --shadow-xs: 0 1px 2px 0 rgb(15 26 51 / 0.04);
   --shadow-sm: 0 1px 2px 0 rgb(15 26 51 / 0.04);
@@ -238,6 +219,7 @@
   --shadow-2xl: 0 30px 70px -18px rgb(15 26 51 / 0.32);
 }
 
+/* Tailwind names for the tokens above (bg-background, text-foreground, bg-card, ...), fonts and radius. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -284,7 +266,6 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* 16 Nov 2026: brand extras (bg-ink, text-orbit, bg-orbit-soft, ...) */
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-orbit: var(--orbit);
@@ -306,6 +287,7 @@
   --font-mono: var(--font-mono);
 }
 
+/* Base styles: page colours and font, serif page titles (h1), amber text selection. */
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -320,16 +302,13 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
-    /* 3 Dec 2026: Newsreader needs no tightening (Inter's -0.006em removed) */
   }
 
-  /* 16 Nov 2026: page titles are set in the serif, like a journal's */
   h1 {
     font-family: var(--font-serif);
     letter-spacing: -0.015em;
   }
 
-  /* 16 Nov 2026: selected text takes the orbit's amber */
   ::selection {
     background: rgb(242 138 28 / 0.28);
   }
@@ -342,9 +321,7 @@
   }
 }
 
-/* ── 16 Nov 2026: brand pieces of the new design ── */
-
-/* The italic accent word in a serif headline ("…finds its orbit"). */
+/* The italic accent word in a serif headline. */
 .serif-italic {
   font-family: var(--font-newsreader-italic), var(--font-serif);
   font-style: italic;
@@ -358,8 +335,7 @@
     radial-gradient(44rem 30rem at -10% 110%, rgb(242 138 28 / 0.16), transparent 62%);
 }
 
-/* The orbit scene (components/OrbitScene.tsx): rings turn slowly, the dots on
-   them stay upright, stars twinkle. Still when the visitor asks for less motion. */
+/* Orbit scene (components/brand/OrbitScene.tsx): rings turn, dots twinkle and float. */
 @keyframes orbit-turn {
   to {
     transform: rotate(360deg);
@@ -408,6 +384,7 @@
   animation: orbit-float var(--orbit-time, 8s) ease-in-out infinite;
 }
 
+/* No orbit motion for people who turned motion off. */
 @media (prefers-reduced-motion: reduce) {
   .orbit-turn,
   .orbit-turn-back,
@@ -417,10 +394,7 @@
   }
 }
 
-/* ── 3 Dec 2026: home page motion ── */
-
-/* Sections float in as they are scrolled to (components/landing/Reveal.tsx),
-   as on the home page before the redesign. */
+/* Home page: sections float in as they are scrolled to (components/landing/Reveal.tsx). */
 .reveal {
   opacity: 0;
   transform: translateY(28px);
@@ -443,9 +417,7 @@
   transform: none;
 }
 
-/* The research disciplines glide from left to right without end: the list
-   is drawn three times, side by side (wide screens never see an end), and
-   moved by exactly one copy's width. */
+/* Home page: the research disciplines glide from left to right without end (they stop on hover / focus). */
 @keyframes marquee-right {
   from {
     transform: translateX(-33.3333%);
@@ -469,8 +441,7 @@
   mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
 }
 
-/* Without JavaScript (some search engines and link-preview bots) the
-   sections are shown at once; with less motion asked for, nothing moves. */
+/* Without JavaScript (search engines, link-preview bots) every section is shown at once. */
 @media (scripting: none) {
   .reveal,
   .reveal-left {
@@ -480,6 +451,7 @@
   }
 }
 
+/* No floating sections and no moving list for people who turned motion off. */
 @media (prefers-reduced-motion: reduce) {
   .reveal,
   .reveal-left {

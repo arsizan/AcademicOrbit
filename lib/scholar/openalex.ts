@@ -1,32 +1,28 @@
-/**
- * OpenAlex adapter.
- *
- * OpenAlex indexes 250M+ scholarly works. It is free, needs no API key, and allows
- * 100,000 credits/day (a search costs 10). Adding a contact email puts us in the
- * "polite pool", which gets more consistent response times.
- *
- * Docs: https://docs.openalex.org
- */
+// OpenAlex adapter (250M+ scholarly works, free, no API key). OPENALEX_MAILTO puts us in the "polite
+// pool" (steadier answers).
 
 import type { JournalMetrics, Paper, PaperAuthor } from "./types";
-// 7 Dec 2026: the Discover tabs (journal articles, conference papers, ...)
 import { categoryFilters, type DiscoverCategory } from "./categories";
 
+/** OpenAlex API address. */
 const BASE = "https://api.openalex.org";
+/** Contact email sent with every request (OPENALEX_MAILTO). */
 const MAILTO = process.env.OPENALEX_MAILTO || "";
 
-/** OpenAlex ids come back as full URLs; we store the short form. */
+/** OpenAlex ids come as full URLs; the short form is kept ("W123"). */
 function shortId(url: string | null | undefined): string | null {
   if (!url) return null;
   const parts = url.split("/");
   return parts[parts.length - 1] || null;
 }
 
+/** Adds the contact email to a request address. */
 function withMailto(url: URL): URL {
   if (MAILTO) url.searchParams.set("mailto", MAILTO);
   return url;
 }
 
+/** An OpenAlex error with its HTTP status. */
 export class OpenAlexError extends Error {
   readonly status: number;
 
@@ -37,16 +33,7 @@ export class OpenAlexError extends Error {
   }
 }
 
-/**
- * OpenAlex's `search` is a relevance query, not a question box.
- *
- * Sending it a whole English sentence is wrong twice over. It returns HTTP 400
- * on some punctuation, and where it does succeed the filler words ("what are the
- * main approaches to") only dilute the relevance score against the words that
- * actually carry the topic. So a question is reduced to its content words before
- * it is sent. The original question still goes to the model, which is the part
- * that has to answer it.
- */
+/** Filler words removed from a question before searching ("what are the main ..."). */
 const SEARCH_STOPWORDS = new Set([
   "a", "about", "all", "also", "am", "an", "and", "any", "are", "as", "at",
   "be", "been", "being", "between", "both", "but", "by", "can", "could", "did",
@@ -61,9 +48,8 @@ const SEARCH_STOPWORDS = new Set([
   "who", "why", "will", "with", "work", "would", "you", "your",
 ]);
 
+/** A question turned into search words (lower case, no punctuation, no filler words). */
 export function toOpenAlexQuery(raw: string): string {
-  // Strip every character OpenAlex might choke on, including the question mark
-  // that ends most of the questions people actually type.
   const cleaned = raw
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
@@ -77,34 +63,19 @@ export function toOpenAlexQuery(raw: string): string {
     .filter((word) => word.length > 1 && !SEARCH_STOPWORDS.has(word))
     .slice(0, 12);
 
-  // A query made entirely of stopwords ("how do you do") is still better sent
-  // than dropped — the caller decides what an empty result means.
   return kept.length > 0 ? kept.join(" ") : cleaned;
 }
 
-/** 429 and 5xx are weather, not a verdict. 400 is a verdict. */
+/** Errors worth one more try (busy / timeout); 400 is not. */
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
+/** Waits ms milliseconds. */
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Timeouts are deliberately short and the retry count deliberately low.
- *
- * This runs inside a Vercel function capped at 60 seconds, behind a routing call
- * and in front of an answer call. Being generous here does not make the request
- * succeed — it makes the platform kill the whole thing and hand the user a raw
- * 504 instead of our error.
- *
- * The budget the whole route has to fit inside 60s:
- *   routing        9s   (lib/ai/intent.ts)
- *   search      16.8s   (8s x 2 attempts + one 0.8s wait, here)
- *   enrichment    10s   (capped as a whole in lib/scholar/index.ts)
- *   answer        20s   (lib/ai/gemini.ts)
- *                 ----
- *                 56s   plus request overhead
- */
+/** At most 2 tries (the whole request must finish within Vercel's time limit). */
 const MAX_ATTEMPTS = 2;
 
+/** GET with a timeout (8 s) and one retry for busy errors. */
 async function getJson(url: URL, timeoutMs = 8000): Promise<unknown> {
   let lastError: unknown;
 
@@ -118,11 +89,9 @@ async function getJson(url: URL, timeoutMs = 8000): Promise<unknown> {
         headers: {
           Accept: "application/json",
           "User-Agent": MAILTO
-            // 9 Nov 2026: AcademicOrbit rename
             ? `AcademicOrbit/1.0 (mailto:${MAILTO})`
             : "AcademicOrbit/1.0",
         },
-        // Papers do not change minute to minute. Let Next cache the upstream call.
         next: { revalidate: 60 * 60 * 24 },
       });
 
@@ -135,8 +104,6 @@ async function getJson(url: URL, timeoutMs = 8000): Promise<unknown> {
         );
       }
 
-      // OpenAlex sends Retry-After when it means it. Cap it: waiting 30 seconds
-      // because a header said so is the same as failing, only slower.
       const retryAfter = Number(response.headers.get("retry-after"));
       const waitMs =
         Number.isFinite(retryAfter) && retryAfter > 0
@@ -170,10 +137,7 @@ async function getJson(url: URL, timeoutMs = 8000): Promise<unknown> {
   );
 }
 
-/**
- * OpenAlex ships abstracts as an inverted index (word -> positions) rather than
- * plaintext, for copyright reasons. Rebuilding it is allowed and expected.
- */
+/** OpenAlex sends abstracts as word -> positions; this rebuilds the text. */
 export function rebuildAbstract(
   invertedIndex: Record<string, number[]> | null | undefined,
 ): string | null {
@@ -194,16 +158,10 @@ export function rebuildAbstract(
   return text.length > 0 ? text : null;
 }
 
-/**
- * Partial shapes for the OpenAlex responses we read. Only the fields this app
- * actually uses are declared — everything else on the payload is ignored, so an
- * upstream addition cannot break us and an upstream removal fails a type check
- * rather than surfacing as undefined at runtime.
- */
+/** A journal reference in a work. */
 type OpenAlexSourceRef = {
   id?: string;
   display_name?: string;
-  /** 7 Dec 2026: journal, conference, repository, ebook platform, ... */
   type?: string | null;
   issn_l?: string | null;
   host_organization_name?: string | null;
@@ -211,17 +169,20 @@ type OpenAlexSourceRef = {
   is_in_doaj?: boolean;
 };
 
+/** Where a work is published / available. */
 type OpenAlexLocation = {
   source?: OpenAlexSourceRef | null;
   pdf_url?: string | null;
   landing_page_url?: string | null;
 };
 
+/** An author of a work. */
 type OpenAlexAuthorship = {
   author?: { id?: string; display_name?: string; orcid?: string | null };
   institutions?: { display_name?: string }[];
 };
 
+/** A work as OpenAlex sends it (only the fields we read). */
 type OpenAlexWork = {
   id?: string;
   doi?: string | null;
@@ -239,6 +200,7 @@ type OpenAlexWork = {
   topics?: { display_name?: string }[];
 };
 
+/** A journal as OpenAlex sends it. */
 type OpenAlexSource = OpenAlexSourceRef & {
   summary_stats?: {
     "2yr_mean_citedness"?: number;
@@ -247,8 +209,10 @@ type OpenAlexSource = OpenAlexSourceRef & {
   };
 };
 
+/** A page of results. */
 type OpenAlexList<T> = { results?: T[]; meta?: { count?: number } };
 
+/** Up to 25 authors of a work in our shape. */
 function normaliseAuthors(work: OpenAlexWork): PaperAuthor[] {
   const authorships = Array.isArray(work.authorships) ? work.authorships : [];
 
@@ -260,6 +224,7 @@ function normaliseAuthors(work: OpenAlexWork): PaperAuthor[] {
   }));
 }
 
+/** One OpenAlex work in our Paper shape (title, authors, year, journal, citations, links, abstract). */
 function normaliseWork(work: OpenAlexWork): Paper {
   const primary: OpenAlexLocation = work.primary_location || {};
   const source: OpenAlexSourceRef = primary.source || {};
@@ -270,11 +235,11 @@ function normaliseWork(work: OpenAlexWork): Paper {
     doi: work.doi ? String(work.doi).replace(/^https?:\/\/doi\.org\//, "") : null,
     title: work.title || work.display_name || "Untitled",
     abstract: rebuildAbstract(work.abstract_inverted_index),
-    tldr: null, // filled in by the Semantic Scholar step
+    tldr: null,
     year: typeof work.publication_year === "number" ? work.publication_year : null,
     publicationDate: work.publication_date || null,
     type: work.type || null,
-    venueType: source.type || null, // 7 Dec 2026
+    venueType: source.type || null,
     authors: normaliseAuthors(work),
     journal: source.display_name
       ? {
@@ -282,7 +247,6 @@ function normaliseWork(work: OpenAlexWork): Paper {
           openalexSourceId: shortId(source.id),
           issnL: source.issn_l || null,
           publisher: source.host_organization_name || null,
-          // Filled in by fetchJournalMetrics — the works endpoint does not carry these.
           twoYearMeanCitedness: null,
           hIndex: null,
           i10Index: null,
@@ -292,7 +256,7 @@ function normaliseWork(work: OpenAlexWork): Paper {
       : null,
     citationCount:
       typeof work.cited_by_count === "number" ? work.cited_by_count : 0,
-    influentialCitationCount: null, // filled in by the Semantic Scholar step
+    influentialCitationCount: null,
     isOpenAccess: Boolean(work.open_access?.is_oa),
     pdfUrl: bestOa.pdf_url || null,
     landingPageUrl:
@@ -308,15 +272,15 @@ function normaliseWork(work: OpenAlexWork): Paper {
   };
 }
 
+/** Results per page, from year, open access only, tab. */
 export type OpenAlexSearchOptions = {
   perPage?: number;
-  /** Inclusive lower bound on publication year. */
   fromYear?: number;
   openAccessOnly?: boolean;
-  /** 7 Dec 2026: one Discover tab (journal articles, conference papers, ...). */
   category?: DiscoverCategory;
 };
 
+/** Searches OpenAlex works for query with the tab's filters. Called by searchPapers. */
 export async function searchWorks(
   query: string,
   options: OpenAlexSearchOptions = {},
@@ -326,8 +290,6 @@ export async function searchWorks(
   const primary = toOpenAlexQuery(query);
   if (!primary) return { papers: [], totalFound: 0 };
 
-  // If the full keyword set is still rejected, the first few words carry most of
-  // the topic. One narrower retry, then give up — this must not become a loop.
   const attempts = [primary];
   const narrowed = primary.split(" ").slice(0, 5).join(" ");
   if (narrowed !== primary) attempts.push(narrowed);
@@ -340,8 +302,6 @@ export async function searchWorks(
     url.searchParams.set("per-page", String(Math.min(perPage, 200)));
     url.searchParams.set("sort", "relevance_score:desc");
 
-    // 7 Dec 2026: the tab's filters (lib/scholar/categories.ts); "All" keeps
-    // the has-an-abstract filter it always had.
     const filters: string[] = categoryFilters(category);
     if (fromYear) filters.push(`from_publication_date:${fromYear}-01-01`);
     if (openAccessOnly) filters.push("is_oa:true");
@@ -358,11 +318,8 @@ export async function searchWorks(
     } catch (error) {
       lastError = error;
 
-      // Only a rejected query is worth retrying. A timeout or an outage will
-      // fail the same way twice and the user waits twice as long for it.
       if (!(error instanceof OpenAlexError) || error.status !== 400) throw error;
 
-      // The search text itself is the user's; it is not written to the server log (RG-28).
       console.warn(`OPENALEX 400 for a search of ${term.length} characters — retrying narrower`);
     }
   }
@@ -371,12 +328,8 @@ export async function searchWorks(
 }
 
 /**
- * Journal-level metrics live on the /sources endpoint, not on works, so this is a
- * second round trip. We batch every distinct journal in the result set into one
- * request using OpenAlex's OR filter syntax (`a|b|c`).
- *
- * If it fails we return an empty map rather than throwing: a missing impact number
- * should never cost the user their search results.
+ * Journal numbers (2-year citedness, h-index, i10, open access, DOAJ) for all journals of the results
+ * in one request; an empty map on failure.
  */
 export async function fetchJournalMetrics(
   sourceIds: string[],
@@ -385,7 +338,6 @@ export async function fetchJournalMetrics(
   const unique = Array.from(new Set(sourceIds.filter(Boolean)));
   if (unique.length === 0) return metrics;
 
-  // OpenAlex caps OR-filters at 50 values per request.
   for (let i = 0; i < unique.length; i += 50) {
     const batch = unique.slice(i, i + 50);
     const url = new URL(`${BASE}/sources`);

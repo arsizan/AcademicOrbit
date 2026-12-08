@@ -1,34 +1,21 @@
-/**
- * Shared shapes for the scholarly search pipeline.
- *
- * Everything here is what OUR app uses. The raw API responses from OpenAlex and
- * Semantic Scholar are normalised into these types at the edge, so if either
- * provider changes a field name, only the adapter file changes.
- */
+// Shapes of the paper search (our own shapes; OpenAlex / Semantic Scholar replies are turned into these).
 
-// 7 Dec 2026: the Discover tabs
 import type { DiscoverCategory } from "./categories";
 
+/** An author of a paper. */
 export type PaperAuthor = {
   name: string;
-  /** OpenAlex author id, when known — lets us link to their other work later. */
   openalexId: string | null;
   orcid: string | null;
   institution: string | null;
 };
 
+/** Journal facts and numbers (publisher, 2-year citedness, h-index, i10, open access). */
 export type JournalMetrics = {
   name: string;
-  /** OpenAlex source id, e.g. "S137773608". Used to batch-fetch journal metrics. */
   openalexSourceId: string | null;
-  /** ISSN-L, the canonical one. Used to join against the Scimago quartile table. */
   issnL: string | null;
   publisher: string | null;
-  /**
-   * OpenAlex `2yr_mean_citedness`. Same formula as Journal Impact Factor, computed
-   * on open data. We label it "journal impact" in the UI, never "Impact Factor" —
-   * JIF is a licensed Clarivate metric and this is not it.
-   */
   twoYearMeanCitedness: number | null;
   hIndex: number | null;
   i10Index: number | null;
@@ -36,42 +23,33 @@ export type JournalMetrics = {
   isInDoaj: boolean;
 };
 
+/** One paper as Discover and the assistant show it. */
 export type Paper = {
-  /** OpenAlex work id, e.g. "W2741809807". Our primary key everywhere. */
   id: string;
   doi: string | null;
   title: string;
   abstract: string | null;
-  /** One-sentence summary from Semantic Scholar, when available. */
   tldr: string | null;
   year: number | null;
   publicationDate: string | null;
   type: string | null;
-  /**
-   * 7 Dec 2026: the kind of place it was published in (OpenAlex source type:
-   * "journal", "conference", "repository", ...), for the result's label and
-   * the tabs (lib/scholar/categories.ts).
-   */
   venueType: string | null;
   authors: PaperAuthor[];
   journal: JournalMetrics | null;
   citationCount: number;
-  /** Semantic Scholar's count of citations that actually build on the work. */
   influentialCitationCount: number | null;
   isOpenAccess: boolean;
-  /** A link the reader can actually open. Free PDF where one exists. */
   pdfUrl: string | null;
   landingPageUrl: string | null;
   topics: string[];
 };
 
+/** A search: the papers, how many exist, and what worked (diagnostics). */
 export type SearchResult = {
   query: string;
-  /** 7 Dec 2026: the tab the results are for ("all" when not given). */
   category?: DiscoverCategory;
   totalFound: number;
   papers: Paper[];
-  /** Which enrichment steps succeeded, so the UI can degrade honestly. */
   diagnostics: {
     openAlexOk: boolean;
     journalMetricsOk: boolean;

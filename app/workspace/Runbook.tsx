@@ -1,23 +1,9 @@
 "use client";
 
-/*
- * 7 Dec 2026: the workspace's Research Runbook tab.
- *
- * Three parts, for the whole team:
- *   - the research brief: the question, the hypothesis and what the work is
- *     for (thesis, course project, conference or journal paper);
- *   - seed papers: the papers the work starts from (added here or from a
- *     Discover result's "Add to workspace"), each with a note on why;
- *   - the experiment log: what was tried, on which data, with which setup,
- *     the result, whether it worked, failed or partly worked, and why.
- *
- * Nothing here is public. "Share as post" on one's own experiment opens the
- * Feed's post editor with a draft made from it (a Negative Results post when
- * it failed); the member edits it there and publishes it, or closes it.
- * "Handover summary" opens a page with all of it, to print or save as PDF.
- *
- * Database: supabase/migrations/20261207000000_research_runbook.sql.
- */
+// Workspace > Runbook tab (Research Runbook): the research brief (question, hypothesis, target), the
+// seed papers (reading list) and the experiment log (what worked, what failed and why). Tables:
+// workspace_seed_papers and workspace_experiments; the brief is saved with update_workspace_brief.
+// Shared helpers and limits: lib/runbook.ts. Rendered by app/workspace/UI.tsx.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -65,6 +51,7 @@ import {
 } from "@/lib/runbook";
 import type { Workspace, WorkspaceMember } from "./UI";
 
+/** Props from WorkspaceUI: the workspace, the member, whether they own it, the team, onBriefSaved. */
 type RunbookPanelProps = {
   workspace: Workspace;
   userId: string;
@@ -73,6 +60,7 @@ type RunbookPanelProps = {
   onBriefSaved: (brief: ResearchBrief) => void;
 };
 
+/** Fields of the experiment form. */
 type ExperimentForm = {
   title: string;
   method: string;
@@ -84,6 +72,7 @@ type ExperimentForm = {
   link: string;
 };
 
+/** An empty experiment form. */
 const EMPTY_FORM: ExperimentForm = {
   title: "",
   method: "",
@@ -95,21 +84,28 @@ const EMPTY_FORM: ExperimentForm = {
   link: "",
 };
 
+/** Shared style of the Runbook's cards. */
 const CARD = "bg-card rounded-2xl border border-border shadow-sm";
+/** Shared style of the Runbook's fields. */
 const INPUT =
   "w-full px-3 py-2.5 text-sm bg-muted rounded-xl border border-border focus:border-primary focus:bg-white focus:outline-none transition-all";
+/** Shared style of the Runbook's labels. */
 const LABEL = "text-[10px] font-bold text-muted-foreground uppercase tracking-widest block mb-1";
+/** Shared style of the main buttons. */
 const PRIMARY_BUTTON =
   "flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+/** Shared style of the small buttons. */
 const QUIET_BUTTON =
   "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
+/** Colour of an outcome: worked green, failed red, partly worked amber. */
 function outcomeStyle(outcome: string) {
   if (outcome === "worked") return "bg-emerald-50 text-emerald-700 border-emerald-200";
   if (outcome === "failed") return "bg-red-50 text-red-700 border-red-200";
   return "bg-amber-50 text-amber-800 border-amber-200";
 }
 
+/** Date as "Dec 7, 2026". */
 function formatDay(dateString: string | null | undefined) {
   if (!dateString) return "";
   try {
@@ -121,6 +117,7 @@ function formatDay(dateString: string | null | undefined) {
   }
 }
 
+/** Small loading circle. */
 function Spinner({ light = false }: { light?: boolean }) {
   return (
     <span
@@ -132,6 +129,7 @@ function Spinner({ light = false }: { light?: boolean }) {
   );
 }
 
+/** Worked / Failed / Partly worked label of an experiment. */
 export function OutcomeBadge({ outcome }: { outcome: string }) {
   return (
     <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${outcomeStyle(outcome)}`}>
@@ -140,16 +138,20 @@ export function OutcomeBadge({ outcome }: { outcome: string }) {
   );
 }
 
+/**
+ * The Runbook tab. workspace / userId / isOwner / members come from WorkspaceUI;
+ * onBriefSaved = WorkspaceClient.handleBriefSaved (shows the new brief everywhere at once).
+ */
 export default function RunbookPanel({ workspace, userId, isOwner, members, onBriefSaved }: RunbookPanelProps) {
   const router = useRouter();
 
-  // ── Loading ──────────────────────────────────────────────────────────────
   const [loading, setLoading] = useState(true);
   const [loadProblem, setLoadProblem] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
   const [papers, setPapers] = useState<SeedPaper[]>([]);
   const [experiments, setExperiments] = useState<Experiment[]>([]);
 
+  // On open (or another workspace / Try again): loads the seed papers and the experiments.
   useEffect(() => {
     let cancelled = false;
 
@@ -190,12 +192,14 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     };
   }, [workspace.id, reloadCount]);
 
+  /** Runs on "Try again" after a loading problem. */
   const retry = () => {
     setLoading(true);
     setLoadProblem("");
     setReloadCount((count) => count + 1);
   };
 
+  /** "You", the member's name, "Workspace owner" or "Former member" for a person id. */
   const personName = (personId: string | null) => {
     if (personId && personId === userId) return "You";
     const member = personId ? members.find((item) => item.user_id === personId) : null;
@@ -204,7 +208,6 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     return "Former member";
   };
 
-  // ── The research brief ───────────────────────────────────────────────────
   const [editingBrief, setEditingBrief] = useState(false);
   const [questionDraft, setQuestionDraft] = useState("");
   const [hypothesisDraft, setHypothesisDraft] = useState("");
@@ -214,6 +217,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
 
   const hasBrief = Boolean(workspace.research_question || workspace.hypothesis || workspace.target_track);
 
+  /** Runs on "Edit brief" / "Write the brief": opens the brief form with the saved values. */
   const startBrief = () => {
     setQuestionDraft(workspace.research_question || "");
     setHypothesisDraft(workspace.hypothesis || "");
@@ -222,6 +226,10 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     window.setTimeout(() => questionRef.current?.focus(), 0);
   };
 
+  /**
+   * Runs on "Save brief": saves question, hypothesis and target with the database function
+   * update_workspace_brief, then onBriefSaved.
+   */
   const saveBrief = async () => {
     if (savingBrief) return;
     setSavingBrief(true);
@@ -250,7 +258,6 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     }
   };
 
-  // ── Seed papers ──────────────────────────────────────────────────────────
   const [paperFormOpen, setPaperFormOpen] = useState(false);
   const [paperTitle, setPaperTitle] = useState("");
   const [paperLink, setPaperLink] = useState("");
@@ -260,8 +267,13 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
   const [savingNote, setSavingNote] = useState(false);
   const [removingPaperId, setRemovingPaperId] = useState("");
 
+  /** The owner or the person who added a paper can change / remove it. */
   const canChangePaper = (paper: SeedPaper) => isOwner || (paper.added_by !== null && paper.added_by === userId);
 
+  /**
+   * Runs on "Add paper": checks the DOI / link (lib/runbook paperLinkFrom) and inserts the paper into
+   * workspace_seed_papers. (Discover adds papers with app/discover/AddToWorkspace.tsx.)
+   */
   const addPaper = async () => {
     const title = paperTitle.trim();
     if (!title) {
@@ -304,6 +316,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     }
   };
 
+  /** Runs on "Save note": saves a paper's note (why it matters). */
   const saveNote = async () => {
     if (!noteEdit || savingNote) return;
     setSavingNote(true);
@@ -326,6 +339,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     }
   };
 
+  /** Runs on "Remove" (after a confirm box): deletes the paper from workspace_seed_papers. */
   const removePaper = async (paper: SeedPaper) => {
     const confirmed = await confirmAction({
       title: "Remove this paper?",
@@ -350,7 +364,6 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     }
   };
 
-  // ── The experiment log ───────────────────────────────────────────────────
   const [filter, setFilter] = useState<"all" | ExperimentOutcome>("all");
   const [form, setForm] = useState<ExperimentForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -359,6 +372,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
   const formRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
 
+  /** How many experiments worked, failed and partly worked (filter buttons). */
   const counts = useMemo(() => {
     const result = { worked: 0, failed: 0, partial: 0 };
     experiments.forEach((experiment) => {
@@ -369,16 +383,18 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
 
   const shownExperiments = filter === "all" ? experiments : experiments.filter((item) => item.outcome === filter);
 
+  /** Changes one field of the experiment form. */
   const setField = (key: keyof ExperimentForm, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
-  // The form: next to the log on a wide screen, under it on a phone.
+  /** Scrolls to the experiment form (next to the log on a wide screen, under it on a phone). */
   const goToForm = () => {
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     window.setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 0);
   };
 
+  /** Runs on "Edit" on my own experiment: fills the form with it. */
   const startEdit = (experiment: Experiment) => {
     setEditingId(experiment.id);
     setForm({
@@ -394,11 +410,16 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     goToForm();
   };
 
+  /** Runs on "Cancel": empties the form. */
   const cancelEdit = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
   };
 
+  /**
+   * Runs on "Log experiment" / "Save changes": checks title, outcome and link, then updates the
+   * experiment (editing) or inserts a new one into workspace_experiments.
+   */
   const saveExperiment = async () => {
     if (savingExperiment) return;
     const title = form.title.trim();
@@ -467,6 +488,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     }
   };
 
+  /** Runs on "Delete" (author or owner, after a confirm box): deletes the experiment for the whole team. */
   const deleteExperiment = async (experiment: Experiment) => {
     const confirmed = await confirmAction({
       title: "Delete this experiment?",
@@ -491,7 +513,10 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     }
   };
 
-  // Opens the Feed's post editor with a draft; the member decides there.
+  /**
+   * Runs on "Share as post": keeps a post draft made from the experiment (lib/runbook) and opens the
+   * Feed's post editor (/feed?compose=experiment). The member decides there.
+   */
   const shareExperiment = (experiment: Experiment) => {
     const draft = experimentPostDraft(experiment, userId, workspace.research_area);
     if (!saveExperimentPostDraft(draft)) {
@@ -505,7 +530,6 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
     ? `/discover?q=${encodeURIComponent(workspace.research_area)}`
     : "/discover";
 
-  // ── Screens ──────────────────────────────────────────────────────────────
   if (loading) {
     return (
       <div className={`${CARD} p-10 text-center`} role="status">
@@ -529,7 +553,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
 
   return (
     <div className="space-y-4">
-      {/* What the Runbook is, and the handover summary */}
+      {/* Runbook header and the Handover summary link (/workspace/handover) */}
       <div className={`${CARD} p-5 flex flex-wrap items-start justify-between gap-4`}>
         <div className="min-w-0 max-w-2xl">
           <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
@@ -545,7 +569,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
         </Link>
       </div>
 
-      {/* ── Research brief ─────────────────────────────────────────────── */}
+      {/* Research brief: question, hypothesis, target */}
       <section aria-labelledby="runbook-brief-heading" className={`${CARD} p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 id="runbook-brief-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -642,7 +666,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
         )}
       </section>
 
-      {/* ── Seed papers ────────────────────────────────────────────────── */}
+      {/* Seed papers: the reading list (from Discover's "Add to workspace" or added by hand) */}
       <section aria-labelledby="runbook-papers-heading" className={`${CARD} p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 id="runbook-papers-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -670,6 +694,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
         </p>
 
         {paperFormOpen && (
+          // Add a paper by hand: title, DOI or link, why it matters
           <div id="runbook-paper-form" className="mt-4 grid gap-3 rounded-xl border border-border bg-muted/30 p-4 md:grid-cols-2">
             <div className="md:col-span-2">
               <label htmlFor="runbook-paper-title" className={LABEL}>Title</label>
@@ -724,6 +749,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
               const details = [paper.authors, paper.year ? String(paper.year) : null, paper.venue].filter(Boolean).join(" · ");
               const editingThis = noteEdit?.id === paper.id;
               return (
+                // One seed paper: title (link), details, who added it, note, Edit note / Remove
                 <li key={paper.id} className="py-3 flex items-start gap-3">
                   <div className="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0" aria-hidden="true">
                     <FileText className="w-4 h-4 text-red-500" />
@@ -804,8 +830,8 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
         )}
       </section>
 
-      {/* ── Experiment log ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
+        {/* Experiment log: filter by outcome, then each experiment */}
         <section aria-labelledby="runbook-log-heading" className="space-y-3 min-w-0">
           <div className={`${CARD} p-5`}>
             <h3 id="runbook-log-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -873,6 +899,7 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
                 ].filter((fact) => fact.value);
                 return (
                   <li key={experiment.id}>
+                    {/* One experiment: outcome, title, author, method / data / setup / result, why, link, Share / Edit / Delete */}
                     <article className={`${CARD} p-5`} aria-labelledby={`experiment-${experiment.id}`}>
                       <div className="flex flex-wrap items-center gap-2">
                         <OutcomeBadge outcome={experiment.outcome} />
@@ -961,8 +988,8 @@ export default function RunbookPanel({ workspace, userId, isOwner, members, onBr
           )}
         </section>
 
-        {/* The form: on the right on a wide screen, under the log on a phone */}
         <div ref={formRef} className="scroll-mt-24">
+          {/* Experiment form: what was tried, outcome, method, data, setup, result, why, link */}
           <section
             aria-labelledby="runbook-form-heading"
             className={`${CARD} p-5 space-y-3 xl:sticky xl:top-[76px]`}

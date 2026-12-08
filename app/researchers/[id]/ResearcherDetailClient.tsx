@@ -1,5 +1,8 @@
 "use client";
 
+// One researcher's profile for members (/researchers/<id>): profile, recent posts and "Connect".
+// Drawn by ./UI.tsx (ResearcherDetailUI).
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +16,7 @@ import ResearcherDetailUI, {
   type ResearchPost,
 } from "./UI";
 
+/** Reads the id from the address, loads the profile and passes it to ResearcherDetailUI. */
 export default function ResearcherDetailClient() {
   const router = useRouter();
   const params = useParams();
@@ -27,6 +31,10 @@ export default function ResearcherDetailClient() {
     useState<ConnectionStatus>("none");
   const [connecting, setConnecting] = useState(false);
 
+  /**
+   * Works out the Connect button: self, connected (user_connections) or pending (profile_requests).
+   * currentUserId = the signed-in member, targetUserId = the profile being viewed.
+   */
   const loadConnectionStatus = async (
     currentUserId: string,
     targetUserId: string,
@@ -72,6 +80,8 @@ export default function ResearcherDetailClient() {
     setConnectionStatus("none");
   };
 
+  // On open (or another id): checks sign-in, loads the profile, the connection status and the
+  // person's recent posts (contents).
   useEffect(() => {
     let cancelled = false;
 
@@ -107,7 +117,6 @@ export default function ResearcherDetailClient() {
 
         setProfile(profileData as ResearcherProfile);
 
-        // The full text comes only for posts this reader may see (RG-07).
         const { data: postData, error: postError } = await supabase
           .from("contents")
           .select("id, title, abstract, post_type, created_at")
@@ -122,7 +131,6 @@ export default function ResearcherDetailClient() {
         }
 
         const rows = (postData || []) as Omit<ResearchPost, "content">[];
-        // If the texts cannot be loaded, the titles and abstracts still show.
         const texts = (await fetchReadableTexts(rows.map((row) => row.id))) ?? {};
 
         if (!cancelled) {
@@ -149,6 +157,7 @@ export default function ResearcherDetailClient() {
     };
   }, [researcherId, router]);
 
+  /** Runs on "Connect": inserts a profile_requests row (connection, pending) to this person. */
   const handleSendConnectionRequest = async () => {
     if (!currentUserId || !profile) return;
 
@@ -163,7 +172,6 @@ export default function ResearcherDetailClient() {
       requester_id: currentUserId,
       receiver_id: profile.id,
       request_type: "connection",
-      // 9 Nov 2026: AcademicOrbit rename
       message: "I would like to connect with you on AcademicOrbit.",
       status: "pending",
     });

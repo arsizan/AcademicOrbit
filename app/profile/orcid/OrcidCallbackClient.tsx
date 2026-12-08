@@ -1,5 +1,7 @@
 "use client";
 
+// ORCID return page (/profile/orcid?code=...&state=...): finishes "Verify with ORCID".
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,18 +12,15 @@ import { friendlyError, notify } from "@/lib/feedback";
 import { logDev } from "@/lib/log";
 import { orcidRedirectUri, takeOrcidState } from "../orcid";
 
-/*
- * ORCID sends the browser back here with ?code=…&state=… after sign-in. The
- * code goes to the database (verify_orcid), which confirms it with ORCID and
- * saves the iD as verified.
- */
+/** Shows "Verifying..." or the error. Rendered by app/profile/orcid/page.tsx. */
 export default function OrcidCallbackClient() {
   const router = useRouter();
   const [problem, setProblem] = useState("");
   const startedRef = useRef(false);
 
+  // On open: checks the state matches, sends the code to the database function verify_orcid()
+  // (which confirms it with ORCID and saves the iD as verified), then returns to the profile.
   useEffect(() => {
-    // The code works once; React's development double-run must not use it twice.
     if (startedRef.current) return;
     startedRef.current = true;
 
@@ -31,7 +30,6 @@ export default function OrcidCallbackClient() {
     const orcidError = params.get("error");
     const expectedState = takeOrcidState();
 
-    // Take the one-time code out of the address bar.
     window.history.replaceState(window.history.state, "", window.location.pathname);
 
     const verify = async () => {
@@ -66,7 +64,6 @@ export default function OrcidCallbackClient() {
         return;
       }
 
-      // Once ORCID was asked, the database reports a failure as `problem`.
       const result = ((data || []) as { orcid_id: string | null; problem: string | null }[])[0];
       if (!result?.orcid_id) {
         setProblem(result?.problem || "Your ORCID iD could not be verified. Try again.");
@@ -74,7 +71,6 @@ export default function OrcidCallbackClient() {
       }
 
       notify(`ORCID iD ${result.orcid_id} verified.`, "success");
-      // 3 Dec 2026: the Research tab, where the ORCID iD and the numbers are
       router.replace("/profile?tab=research");
     };
 
@@ -90,7 +86,6 @@ export default function OrcidCallbackClient() {
             <h1 className="mt-4 text-xl font-bold text-foreground">ORCID iD not verified</h1>
             <p role="alert" className="mt-2 text-sm text-muted-foreground">{problem}</p>
             <Link
-              // 3 Dec 2026: the Research tab, where the ORCID iD is
               href="/profile?tab=research"
               className="mt-6 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90"
             >

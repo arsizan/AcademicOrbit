@@ -1,29 +1,23 @@
+// The orbit animation (SVG + CSS only): researchers and papers circling the AcademicOrbit "A".
+// Used on the landing page and the sign-in pages.
+
 import { useId, type CSSProperties } from "react";
 
-/*
- * 16 Nov 2026: new design. The picture on the sign-in pages and the home
- * page: researchers and their work circling the AcademicOrbit "A". Drawn in
- * SVG and moved with CSS only (no animation library, about 3 KB): the rings
- * turn slowly, what rides on them stays upright, the stars twinkle. It stands
- * still for people who ask their device for less motion (globals.css).
- *
- * How a ring works: a circle is tilted and flattened into an ellipse by its
- * outer group; inside, a group turns (class orbit-turn) and each rider turns
- * back by the same amount (orbit-turn-back) and undoes the flattening, so it
- * travels along the ellipse without being squashed or tipped over.
- */
-
+/** Angle of the orbit rings (degrees). */
 const TILT = -18;
+/** How flat the rings look (1 = a circle). */
 const FLAT = 0.36;
-// Undoes the ring's flattening and tilt for whatever rides on it.
+/** Keeps the icons riding on a ring upright while the ring turns. */
 const UPRIGHT = `scale(1 ${(1 / FLAT).toFixed(4)}) rotate(${-TILT})`;
 
+/** One thing on a ring: a dot, a person or a paper. */
 type Rider =
   | { kind: "person"; at: number; initials: string; fill: string }
   | { kind: "paper"; at: number }
   | { kind: "data"; at: number }
   | { kind: "dot"; at: number; fill: string; size: number };
 
+/** The rings: size, turning speed, direction, colour and what rides on them. */
 const RINGS: { radius: number; seconds: number; back: boolean; stroke: string; riders: Rider[] }[] = [
   {
     radius: 112,
@@ -55,7 +49,7 @@ const RINGS: { radius: number; seconds: number; back: boolean; stroke: string; r
   },
 ];
 
-// Fixed positions (no randomness: the server and the browser draw the same).
+/** Fixed star positions of the night sky. */
 const STARS = [
   [48, 70, 1.6, 0], [130, 30, 1.2, 1.2], [226, 84, 1.4, 2.1], [340, 40, 1.1, 0.6], [452, 66, 1.7, 1.7],
   [548, 120, 1.2, 2.6], [572, 262, 1.5, 0.3], [540, 420, 1.1, 1.4], [470, 540, 1.6, 2.2], [360, 572, 1.2, 0.9],
@@ -63,6 +57,7 @@ const STARS = [
   [500, 200, 1.0, 1.1], [412, 470, 1.0, 0.2], [176, 430, 1.0, 2.0],
 ];
 
+/** Draws one rider (dot / person / paper). rider comes from RINGS, inside OrbitScene. */
 function RiderShape({ rider }: { rider: Rider }) {
   if (rider.kind === "dot") {
     return <circle r={rider.size} fill={rider.fill} />;
@@ -102,9 +97,8 @@ function RiderShape({ rider }: { rider: Rider }) {
   );
 }
 
+/** The whole animation. className comes from the page that places it (app/page.tsx, AuthShell). */
 export default function OrbitScene({ className = "" }: { className?: string }) {
-  // Two scenes can be on one page (a phone and a desktop version): each gets
-  // its own ids for the gradients and the mask.
   const id = useId();
   const glow = `${id}glow`;
   const core = `${id}core`;
@@ -140,8 +134,6 @@ export default function OrbitScene({ className = "" }: { className?: string }) {
         />
       ))}
 
-      {/* The far half of each ring is drawn first, then the core over it, then
-          the near half and the riders: the rings pass behind the core. */}
       <g transform={`translate(300 300) rotate(${TILT}) scale(1 ${FLAT})`}>
         {RINGS.map((ring) => (
           <path
@@ -180,7 +172,6 @@ export default function OrbitScene({ className = "" }: { className?: string }) {
           const time = { "--orbit-time": `${ring.seconds}s` } as CSSProperties;
           return (
             <g key={`riders-${ring.radius}`} className={turn} style={time}>
-              {/* Keeps the turning group's centre on the ring's centre. */}
               <rect x="-300" y="-300" width="600" height="600" />
               {ring.riders.map((rider, index) => (
                 <g key={index} transform={`rotate(${rider.at}) translate(${ring.radius} 0) rotate(${-rider.at})`}>

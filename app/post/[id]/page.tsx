@@ -1,3 +1,7 @@
+// Public post page (/post/<id>): one public post readable without an account (SEO).
+// Data comes from the database function public_post() through lib/publicPages.ts:
+// "abstract only" posts show the title and abstract; private posts are never shown.
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,18 +12,13 @@ import { isPaperType, postTypeLabel } from "@/lib/posts/postTypes";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { formatDay, getPublicPost, shorten, splitList } from "@/lib/publicPages";
 
-/*
- * 2 Dec 2026: one public post, readable without an account and listed in
- * /sitemap.xml. "Abstract only" posts show the title and abstract; the full
- * text, files and comments stay with members. Only what the database's
- * public_post() hands out is shown. Rendered for every request, so a post
- * made private disappears at once.
- */
-
+/** Rendered on every request, so a post that becomes private disappears at once. */
 export const dynamic = "force-dynamic";
 
+/** Next.js passes the post id from the address (/post/<id>). */
 type Props = { params: Promise<{ id: string }> };
 
+/** Tab title, description and link preview for this post. params.id comes from the address. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const post = await getPublicPost(id);
@@ -50,6 +49,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * The page: title, authors, abstract, topics and a Join box. params.id comes from the address;
+ * the post is loaded with getPublicPost(id).
+ */
 export default async function PublicPostPage({ params }: Props) {
   const { id } = await params;
   const post = await getPublicPost(id);
@@ -73,7 +76,6 @@ export default async function PublicPostPage({ params }: Props) {
     post.comment_count > 0 ? `${post.comment_count} ${post.comment_count === 1 ? "comment" : "comments"}` : null,
   ].filter(Boolean);
 
-  // schema.org: a paper is a ScholarlyArticle; anything else an Article.
   const structuredData = JSON.stringify({
     "@context": "https://schema.org",
     "@type": isPaperType(post.post_type) ? "ScholarlyArticle" : "Article",
@@ -110,10 +112,10 @@ export default async function PublicPostPage({ params }: Props) {
 
         <div className="mt-6">
           <TypeBadge postType={post.post_type} />
+          {/* Post title */}
           <h1 className="mt-2 text-[2rem] font-semibold leading-[1.15] text-foreground sm:text-[2.6rem]">{title}</h1>
         </div>
 
-        {/* Author */}
         <div className="mt-6 flex items-center gap-3">
           <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-white">
             {post.author.profile_pic_url ? (
@@ -171,6 +173,7 @@ export default async function PublicPostPage({ params }: Props) {
 
         <div className="mt-8 rounded-2xl border border-border bg-card px-5 py-6 sm:px-8 sm:py-8">
           {post.abstract && (
+            // Abstract
             <section aria-labelledby="abstract-heading" className="border-l-2 border-orbit pl-4">
               <h2 id="abstract-heading" className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Abstract</h2>
               <p className="mt-2 whitespace-pre-line text-[17px] leading-relaxed text-foreground">{post.abstract}</p>
@@ -191,6 +194,7 @@ export default async function PublicPostPage({ params }: Props) {
           )}
 
           {topics.length > 0 && (
+            // Topics of the post
             <ul aria-label="Topics" className="mt-6 flex flex-wrap gap-x-3 gap-y-1">
               {topics.map((topic) => (
                 <li key={topic} className="text-sm font-medium text-primary">#{topic}</li>

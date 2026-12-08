@@ -1,12 +1,14 @@
 "use client";
 
+// Password field with an eye button to show or hide what was typed.
+
 import { useState, type ChangeEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AUTH_INPUT } from "./AuthShell";
 
-/*
- * 16 Nov 2026: new design. A password field with a button to show or hide
- * what was typed (the sign-in pages).
+/**
+ * Used by the login, sign-up and reset-password pages. All props come from that page's form state
+ * (value/onChange) plus field id, autocomplete hint and error state.
  */
 export default function PasswordInput({
   id,
@@ -43,6 +45,7 @@ export default function PasswordInput({
         aria-describedby={describedBy}
         disabled={disabled}
       />
+      {/* Eye button: show / hide the password */}
       <button
         type="button"
         onClick={() => setShown((current) => !current)}

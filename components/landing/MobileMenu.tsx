@@ -1,19 +1,18 @@
 "use client";
 
+// Landing page menu on phones: one button that opens the section links and the Log in / Sign up buttons.
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 
-/*
- * 16 Nov 2026: new design. The home page's menu on phones: the section links
- * and the two sign-in buttons behind one button. It closes with Escape, with
- * a press outside it and when a link is chosen.
- */
+/** links = SECTION_LINKS from app/page.tsx (the landing page sections). */
 export default function MobileMenu({ links }: { links: { label: string; href: string }[] }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
+  // While the menu is open: Escape or a click outside closes it.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -36,6 +35,7 @@ export default function MobileMenu({ links }: { links: { label: string; href: st
 
   return (
     <div className="md:hidden">
+      {/* Menu button (opens / closes the list) */}
       <button
         ref={buttonRef}
         type="button"

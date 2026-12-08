@@ -1,22 +1,24 @@
+// Privacy Policy page (/privacy): what is collected, why, who sees it, how long, members' rights.
+// The text is in the sections list below; the layout is components/legal/LegalDocument.tsx.
+
 import type { Metadata } from "next";
 import LegalDocument, { ContactLine, type LegalSection } from "@/components/legal/LegalDocument";
 import { MINIMUM_AGE, OPERATOR_DETAILS, OPERATOR_NAME } from "@/lib/legal";
 
-// Public and indexable: people read it before they sign up.
+/** Tab title and description (the page is public and listed for search engines). */
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  // 9 Nov 2026: AcademicOrbit rename
   description: "What AcademicOrbit collects, why, who can see it, where it is stored, and your choices.",
-  // 12 Nov 2026: SEO (this page's own address, not the home page's)
   alternates: { canonical: "/privacy" },
 };
 
+/** Style of the bullet lists inside the policy. */
 const list = "list-disc space-y-1.5 pl-5";
 
+/** The policy text, one entry per section (id, title, body). */
 const sections: LegalSection[] = [
   {
     id: "who",
-    // 9 Nov 2026: AcademicOrbit rename
     title: "Who runs AcademicOrbit",
     body: (
       <p>
@@ -42,7 +44,6 @@ const sections: LegalSection[] = [
             iD, we store the iD and your research numbers (publications, citations, h-index) from OpenAlex.
           </li>
           <li>
-            {/* 7 Dec 2026: the workspace's Research Runbook */}
             <strong>What you share and do:</strong> posts, papers and other files, comments, saved and hidden posts,
             reports, requests (collaboration, connection, paper access), connections, workspace content (tasks,
             milestones, updates, files, meetings, recordings, and the Runbook: the research brief, seed papers and the
@@ -73,7 +74,6 @@ const sections: LegalSection[] = [
     body: (
       <>
         <ul className={list}>
-          {/* 9 Nov 2026: AcademicOrbit rename */}
           <li>To run AcademicOrbit: your account, your profile and posts for the people you choose, messages, notifications and workspaces.</li>
           <li>To suggest researchers and collaborators, from your profile, your posts and your recent searches.</li>
           <li>To keep AcademicOrbit safe: the bot check at sign-up and login, limits on repeated actions, reports and moderation, and a record of admin actions.</li>
@@ -99,7 +99,6 @@ const sections: LegalSection[] = [
           only by you and, when a request is required, by the people whose request you approve. Private posts are
           visible only to you.
         </li>
-        {/* 2 Dec 2026: the public page. 3 Dec 2026: its switch is in Settings now */}
         <li>
           <strong>Everyone, also without an account (your public page):</strong> your name, photo, cover image,
           department, position, institution, research area, bio, skills, interests, research links (Google Scholar,
@@ -120,7 +119,6 @@ const sections: LegalSection[] = [
           <strong>Chats and workspaces:</strong> messages and files in a chat are visible to the people in that chat;
           workspace content to the workspace members.
         </li>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         <li>
           <strong>Admins</strong> see reported posts, the record of admin actions and the error reports in the admin
           console, which does not show messages. To review reports, admins can open the files of any post, restricted
@@ -145,7 +143,6 @@ const sections: LegalSection[] = [
         <ul className={list}>
           <li><strong>Cloudflare Turnstile:</strong> the bot check on sign-up, login and password reset. It receives information about your browser and device.</li>
           <li>
-            {/* 2 Dec 2026: the assistant also answers questions about using AcademicOrbit; what it sends */}
             <strong>Google (Gemini):</strong> when you use the assistant, your question, the name of the AcademicOrbit
             page you are on, for a follow-up question your last few questions and answers in the same conversation, and
             public information about matching papers are sent to Google&rsquo;s AI model to write the answer. Nothing
@@ -162,7 +159,6 @@ const sections: LegalSection[] = [
           <li><strong>Jitsi Meet (meet.jit.si):</strong> video meetings in workspaces. When you join one, your audio and video pass through Jitsi&rsquo;s servers.</li>
         </ul>
         <p>
-          {/* 9 Nov 2026: AcademicOrbit rename */}
           Some of these providers are outside Bangladesh, in India, the United States and other countries. Until 31
           October 2026, a copy of the data made before AcademicOrbit moved to Mumbai is also kept at Supabase in Sydney,
           Australia; it is then deleted.
@@ -180,7 +176,6 @@ const sections: LegalSection[] = [
           yet be deleted one by one; write to us and we will remove one for you.
         </li>
         <li>
-          {/* 7 Dec 2026: seed papers and experiment entries stay in the team's workspace too */}
           <strong>When you delete your account,</strong> your profile, posts, comments, the messages you sent, your
           chats, workspaces you own, requests and connections are deleted at once, and your files are removed from
           storage. Where you were listed as a co-author on someone else&rsquo;s post, your name stays there without a
@@ -206,13 +201,11 @@ const sections: LegalSection[] = [
     body: (
       <>
         <ul className={list}>
-          {/* 3 Dec 2026: Download my data and Delete my account are in Settings now */}
           <li>
             <strong>See and copy your data:</strong> Settings → Download my data gives you your account details and what
             you added or did here, in one file, with a list of your stored files. Write to us for anything else.
           </li>
           <li><strong>Correct it:</strong> edit your profile at any time.</li>
-          {/* 2 Dec 2026: the public page. 3 Dec 2026: its switch is in Settings now */}
           <li>
             <strong>Hide your public page:</strong> switch it off in Settings. It disappears at once; search
             engines drop it from their results over the following days or weeks.
@@ -236,7 +229,6 @@ const sections: LegalSection[] = [
     title: "Cookies and browser storage",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         We use only what AcademicOrbit needs to work: cookies that keep you signed in, and browser storage that keeps
         your current research assistant conversation (until you close the tab) and remembers an ORCID sign-in in
         progress. Cloudflare&rsquo;s bot check may store information in your browser to tell people from bots, Vercel&rsquo;s
@@ -263,7 +255,6 @@ const sections: LegalSection[] = [
     title: "Age",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         AcademicOrbit is for people aged {MINIMUM_AGE} or older. If we learn that someone under {MINIMUM_AGE} has an
         account, we delete it.
       </p>
@@ -274,7 +265,6 @@ const sections: LegalSection[] = [
     title: "Changes to this policy",
     body: (
       <p>
-        {/* 9 Nov 2026: AcademicOrbit rename */}
         If we change this policy in a way that matters, we change the date at the top and ask you to accept the new
         version the next time you use AcademicOrbit.
       </p>
@@ -291,13 +281,13 @@ const sections: LegalSection[] = [
   },
 ];
 
+/** Shows the policy with LegalDocument. */
 export default function PrivacyPage() {
   return (
     <LegalDocument
       title="Privacy Policy"
       intro={
         <p>
-          {/* 9 Nov 2026: AcademicOrbit rename */}
           AcademicOrbit is an academic network where researchers share their work, find collaborators and talk to each
           other. This policy explains what we collect, why, who can see it, and the choices you have.
         </p>

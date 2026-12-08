@@ -1,8 +1,10 @@
 "use client";
 
+// My Network page (draws only): search box, grid / list switch and one card per connection.
+// All data and handlers come from NetworkClient.tsx.
+
 import { useState } from "react";
 import AppNav from "@/components/AppNav";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import {
   ArrowRight,
@@ -19,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 
+/** The profile fields a connection card shows. */
 export type Profile = {
   id: string;
   full_name: string | null;
@@ -30,6 +33,7 @@ export type Profile = {
   profile_pic_url: string | null;
 };
 
+/** One row of user_connections (who connected with whom, since when). */
 export type UserConnection = {
   id: string;
   user_one_id: string;
@@ -37,11 +41,13 @@ export type UserConnection = {
   created_at: string | null;
 };
 
+/** A connection plus the other person's profile (what one card shows). */
 export type NetworkPerson = {
   connection: UserConnection;
   profile: Profile | null;
 };
 
+/** Props from NetworkClient: connections, search text and the handlers. */
 type NetworkUIProps = {
   loading: boolean;
   connections: NetworkPerson[];
@@ -55,8 +61,10 @@ type NetworkUIProps = {
   handleGoToProfile: (profileId: string) => void;
 };
 
+/** Grid or list view. */
 type ViewMode = "grid" | "compact";
 
+/** "a, b, c" -> ["a","b","c"] for the skill and interest pills. */
 function splitTags(value: string | null) {
   if (!value) return [];
 
@@ -67,6 +75,7 @@ function splitTags(value: string | null) {
     .slice(0, 6);
 }
 
+/** Date for "Connected since ...". */
 function formatTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
 
@@ -81,23 +90,23 @@ function formatTime(dateString: string | null) {
   }
 }
 
+/** Name to show: full name, else the part of the email before @. */
 function getProfileName(profile: Profile | null) {
   return (
-    // 9 Nov 2026: AcademicOrbit rename
     profile?.full_name || profile?.email?.split("@")[0] || "AcademicOrbit User"
   );
 }
 
+/** Two initials for a profile without a photo. */
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/);
 
-  // 9 Nov 2026: AcademicOrbit rename
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "AO";
 }
 
+/** Picks a stable colour from a name, for the initials circle. */
 function colorFromString(value: string) {
   const palette = [
-    // 2 Dec 2026: new design (the brand's avatar colours)
     "#1d3fa8",
     "#16224a",
     "#0e7490",
@@ -115,6 +124,7 @@ function colorFromString(value: string) {
   return palette[Math.abs(hash) % palette.length];
 }
 
+/** Profile photo, or initials on a coloured circle. profile comes from NetworkCard. */
 function Avatar({
   profile,
   size = "lg",
@@ -130,8 +140,6 @@ function Avatar({
       <div
         className={`${sizeClass} shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-4 ring-white`}
       >
-        {/* Avatar from Supabase Storage: a plain <img> so it does not use
-            Vercel's image-optimization quota. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={profile.profile_pic_url}
@@ -154,6 +162,7 @@ function Avatar({
   );
 }
 
+/** One small skill / interest label. */
 function TagPill({
   children,
   tone = "indigo",
@@ -175,6 +184,7 @@ function TagPill({
   );
 }
 
+/** Shown when there are no connections (or none match the search), with a link to Researchers. */
 function EmptyState({
   hasConnections,
   searchQuery,
@@ -214,6 +224,10 @@ function EmptyState({
   );
 }
 
+/**
+ * One connection: photo, name, role, skills, interests, Message and View profile buttons.
+ * item comes from NetworkUI's list; the handlers come from NetworkClient.
+ */
 function NetworkCard({
   item,
   startingConversationId,
@@ -288,7 +302,7 @@ function NetworkCard({
 
   return (
     <article className="group overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-      <div /* 2 Dec 2026: new design */ className="h-20 bg-ink bg-[url(/images/default-cover.svg)] bg-cover bg-center" />
+      <div className="h-20 bg-ink bg-[url(/images/default-cover.svg)] bg-cover bg-center" />
 
       <div className="-mt-9 px-5 pb-5">
         <div className="flex items-start justify-between gap-3">
@@ -403,6 +417,7 @@ function NetworkCard({
   );
 }
 
+/** Draws the page from the props it gets from NetworkClient. */
 export default function NetworkUI({
   loading,
   connections,
@@ -417,7 +432,6 @@ export default function NetworkUI({
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
 
   if (loading) {
-    // 9 Nov 2026: AcademicOrbit rename
     return <AppSkeleton activePage="network" variant="network" />;
   }
 
@@ -427,9 +441,10 @@ export default function NetworkUI({
     <main className="min-h-screen bg-slate-50">
       <AppNav activePage="network" />
 
+      {/* Header: title, count and search box */}
       <section className="mx-auto max-w-7xl px-4 py-6 pb-24 lg:px-6 lg:pb-8">
         <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-          <div /* 2 Dec 2026: new design */ className="night-sky relative p-6 text-white sm:p-8">
+          <div className="night-sky relative p-6 text-white sm:p-8">
             <div className="absolute -right-8 top-4 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
             <div className="absolute bottom-0 left-1/2 h-24 w-24 rounded-full bg-white/10 blur-xl" />
 
@@ -461,36 +476,11 @@ export default function NetworkUI({
             </div>
           </div>
 
-          {/* <div className="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3">
-            <StatCard
-              label="Connections"
-              value={stats.total}
-              helper="Accepted researchers"
-              Icon={Users}
-              tone="indigo"
-            />
-
-            <StatCard
-              label="Departments"
-              value={stats.departments}
-              helper="Across your network"
-              Icon={Briefcase}
-              tone="emerald"
-            />
-
-            <StatCard
-              label="With Skills"
-              value={stats.withSkills}
-              helper="Profiles with research data"
-              Icon={Sparkles}
-              tone="amber"
-            />
-          </div> */}
-
           <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative w-full lg:max-w-xl">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
+              {/* Search your network */}
               <input
                 aria-label="Search your network"
                 value={searchQuery}

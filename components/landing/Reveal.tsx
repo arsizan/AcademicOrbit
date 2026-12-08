@@ -1,12 +1,12 @@
 "use client";
 
+// Scroll animation of the landing page: a section fades in when it scrolls into view.
+
 import { useEffect, useRef, type ReactNode } from "react";
 
-/*
- * 3 Dec 2026: the home page's sections float in as they are scrolled to, as
- * they did before the redesign (the same IntersectionObserver and the same
- * .reveal classes in globals.css). Without JavaScript, or for people who ask
- * their device for less motion, everything is simply shown (globals.css).
+/**
+ * Wraps landing page sections (app/page.tsx). children = the section; delay = small wait in ms for
+ * a staggered effect; direction = slide up or from the left; as = which HTML tag to render.
  */
 export default function Reveal({
   children,
@@ -16,7 +16,6 @@ export default function Reveal({
   as: Tag = "div",
 }: {
   children: ReactNode;
-  /** Milliseconds, to let items of one row arrive one after another. */
   delay?: number;
   className?: string;
   direction?: "up" | "left";
@@ -24,14 +23,12 @@ export default function Reveal({
 }) {
   const ref = useRef<HTMLDivElement & HTMLLIElement>(null);
 
-  // The class is added to the element itself: nothing else on the page needs
-  // to know, so nothing re-renders.
+  // Watches the element with IntersectionObserver and adds the "is-visible" class (globals.css) when it is seen.
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     const show = () => node.classList.add("is-visible");
 
-    // Very old browsers: show at once rather than never.
     if (typeof IntersectionObserver === "undefined") {
       show();
       return;

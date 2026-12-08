@@ -1,8 +1,12 @@
 "use client";
 
+// Notifications page (draws only): filter (all / unread), the list and Load more.
+// All data and handlers come from NotificationsClient.tsx.
+
 import AppNav from "@/components/AppNav";
 
 
+/** One row of the notifications table, as shown in the list. */
 export type NotificationRow = {
   id: string;
   recipient_id: string;
@@ -19,6 +23,7 @@ export type NotificationRow = {
   read_at: string | null;
 };
 
+/** Props from NotificationsClient: the list, counts, filter and the handlers. */
 type NotificationsUIProps = {
   loading: boolean;
   filter: "all" | "unread";
@@ -28,7 +33,6 @@ type NotificationsUIProps = {
   handleMarkAllRead: () => void;
   handleOpenNotification: (notification: NotificationRow) => void;
 
-  // Totals from the database and "Load more" (audit RG-17).
   totalCount?: number;
   unreadTotal?: number;
   hasMore?: boolean;
@@ -36,6 +40,7 @@ type NotificationsUIProps = {
   handleLoadMore?: () => void;
 };
 
+/** Date and time of a notification, in the visitor's language. */
 function formatTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
 
@@ -53,6 +58,7 @@ function formatTime(dateString: string | null) {
   }
 }
 
+/** Small emoji for each notification type (request, message, comment...). */
 function typeEmoji(type: string) {
   switch (type) {
     case "collaboration_request":
@@ -76,10 +82,12 @@ function typeEmoji(type: string) {
   }
 }
 
+/** Notification type as words ("collaboration_request" -> "collaboration request"). */
 function formatType(type: string) {
   return type.replaceAll("_", " ");
 }
 
+/** Draws the page from the props it gets from NotificationsClient. */
 export default function NotificationsUI({
   loading,
   filter,
@@ -114,6 +122,7 @@ export default function NotificationsUI({
     <main className="min-h-screen bg-gray-100">
       <AppNav activePage="notifications" />
 
+      {/* Header: title, unread count, filter and Mark all as read */}
       <section className="mx-auto max-w-4xl px-4 py-8">
         <div className="rounded-3xl bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -211,6 +220,7 @@ export default function NotificationsUI({
                       )}
                     </div>
 
+                    {/* Notification list */}
                     <h2 className="mt-3 text-lg font-bold text-gray-950">
                       {notification.title}
                     </h2>

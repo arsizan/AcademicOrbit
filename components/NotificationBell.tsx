@@ -1,5 +1,8 @@
 "use client";
 
+// The bell in the top bar: unread count, and a panel with my latest 15 notifications (table notifications).
+// Opening one marks it read and goes to its page. The full list is the Notifications page.
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
@@ -17,6 +20,7 @@ import {
 } from "lucide-react";
 import { logDev } from "@/lib/log";
 
+/** A notifications row. */
 type NotificationRow = {
   id: string;
   recipient_id: string;
@@ -32,6 +36,7 @@ type NotificationRow = {
   created_at: string | null;
 };
 
+/** "5m ago", "2h ago" or the date. */
 function formatTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
   try {
@@ -54,6 +59,7 @@ function formatTime(dateString: string | null) {
   }
 }
 
+/** Icon and colour of a notification type (requests, accepted / declined, comment...). */
 function notificationStyle(type: string) {
   switch (type) {
     case "collaboration_request":
@@ -75,6 +81,7 @@ function notificationStyle(type: string) {
   }
 }
 
+/** The bell and its panel. Rendered by AppNav. */
 export default function NotificationBell() {
   const router = useRouter();
 
@@ -87,6 +94,7 @@ export default function NotificationBell() {
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  /** Counts my unread notifications. currentUserId = me. */
   const loadUnreadCount = useCallback(async (currentUserId: string) => {
     if (!currentUserId) {
       setUnreadCount(0);
@@ -105,6 +113,7 @@ export default function NotificationBell() {
     setUnreadCount(count || 0);
   }, []);
 
+  /** Loads my latest 15 notifications for the panel. */
   const loadLatestNotifications = useCallback(async (currentUserId: string) => {
     if (!currentUserId) return;
     setLoadingList(true);
@@ -125,6 +134,7 @@ export default function NotificationBell() {
     setLoadingList(false);
   }, []);
 
+  /** Reloads the count (and the list while the panel is open). */
   const refreshNotificationData = useCallback(
     async (currentUserId: string) => {
       await loadUnreadCount(currentUserId);
@@ -133,6 +143,7 @@ export default function NotificationBell() {
     [loadUnreadCount, loadLatestNotifications, open],
   );
 
+  // On open: checks sign-in and loads the unread count.
   useEffect(() => {
     const loadUser = async () => {
       try {
@@ -159,6 +170,7 @@ export default function NotificationBell() {
     loadUser();
   }, [loadUnreadCount]);
 
+  // Live: Supabase Realtime on my notifications reloads the count / list.
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
@@ -181,7 +193,7 @@ export default function NotificationBell() {
     };
   }, [userId, refreshNotificationData]);
 
-  // Escape closes the panel and puts focus back on the bell (RG-32).
+  // Escape closes the panel and puts focus back on the bell.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -193,12 +205,14 @@ export default function NotificationBell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  /** Bell clicked: opens / closes the panel (and loads the list). */
   const toggleOpen = () => {
     const next = !open;
     setOpen(next);
     if (next && userId) loadLatestNotifications(userId);
   };
 
+  /** Marks one notification as read (is_read, read_at). */
   const markOneRead = async (notificationId: string) => {
     if (!userId || updating) return;
     setUpdating(true);
@@ -227,6 +241,7 @@ export default function NotificationBell() {
     setUpdating(false);
   };
 
+  /** "Mark all read": marks all my unread notifications as read. */
   const markAllRead = async () => {
     if (!userId || updating) return;
     setUpdating(true);
@@ -252,6 +267,10 @@ export default function NotificationBell() {
     setUpdating(false);
   };
 
+  /**
+   * A notification clicked: marks it read and opens its link (only links inside the site,
+   * lib/safePath), else /notifications.
+   */
   const handleOpenNotification = async (notification: NotificationRow) => {
     if (!notification.is_read) await markOneRead(notification.id);
     setOpen(false);
@@ -263,6 +282,7 @@ export default function NotificationBell() {
   return (
     <>
       <div className="relative">
+        {/* The bell with the unread count */}
         <button
           ref={bellButtonRef}
           type="button"
@@ -281,12 +301,12 @@ export default function NotificationBell() {
         </button>
 
         {open && (
+          // The panel: Mark all read, the latest notifications, View all notifications
           <div
             role="dialog"
             aria-label="Notifications"
             className="absolute right-0 top-full mt-2 w-[360px] bg-card border border-border rounded-2xl shadow-xl z-50 overflow-hidden"
           >
-            {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <div>
                 <p className="text-sm font-bold text-foreground">
@@ -308,7 +328,6 @@ export default function NotificationBell() {
               )}
             </div>
 
-            {/* List */}
             <div className="max-h-[420px] overflow-y-auto divide-y divide-border">
               {loadingList ? (
                 <div className="p-8 text-center text-sm text-muted-foreground">
@@ -365,7 +384,6 @@ export default function NotificationBell() {
               )}
             </div>
 
-            {/* Footer */}
             <button
               type="button"
               onClick={() => {
@@ -380,7 +398,6 @@ export default function NotificationBell() {
         )}
       </div>
 
-      {/* Click-outside overlay for the mouse; keyboard users press Escape. */}
       {open && (
         <div aria-hidden="true" className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
       )}

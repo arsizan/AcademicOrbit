@@ -1,5 +1,9 @@
 "use client";
 
+// Global search page (/search?q=...): finds researchers and posts on AcademicOrbit.
+// Matching and ranking run in the database (search_researchers, search_posts, suggest_researchers).
+// Drawn by ./UI.tsx (SearchUI).
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,15 +15,11 @@ import SearchUI, {
   type SuggestedResearcher,
 } from "./UI";
 
-/*
- * Matching and ranking run in the database (search_researchers, search_posts,
- * suggest_researchers; audit RG-06). Before, this page downloaded 300 profiles
- * and 300 posts and filtered them here. The rules are the same.
- */
-
+/** Profile columns loaded for the researcher results. */
 const PROFILE_SELECT =
   "id, full_name, email, department, profile_pic_url, bio, skills, interests, user_role, academic_level, batch, session, graduation_year, current_position, company_or_institution, research_area, expertise, mentorship_available, profile_completion_score";
 
+/** One row from suggest_researchers() (a suggested person and why). */
 type SuggestionRow = ProfileSearchResult & {
   suggestion_score: number;
   shared_interest_count: number;
@@ -27,9 +27,10 @@ type SuggestionRow = ProfileSearchResult & {
   same_department: boolean;
 };
 
+/** One row from search_posts(). */
 type PostResultRow = Omit<ContentSearchResult, "owner">;
 
-// Same wording as before the move to the database.
+/** Turns a suggestion row into a short reason ("Same department", "Shared skills ..."). */
 function suggestionReason(row: SuggestionRow) {
   const reasons: string[] = [];
 
@@ -52,6 +53,7 @@ function suggestionReason(row: SuggestionRow) {
   return reasons.slice(0, 3).join(" · ");
 }
 
+/** Reads ?q= from the address, runs the search and passes the results to SearchUI. */
 export default function SearchClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -60,7 +62,6 @@ export default function SearchClient() {
 
   const [userId, setUserId] = useState("");
   const [query, setQuery] = useState(urlQuery);
-  // The search box follows the address when it changes (back/forward, new search).
   const [queryFromUrl, setQueryFromUrl] = useState(urlQuery);
   if (queryFromUrl !== urlQuery) {
     setQueryFromUrl(urlQuery);
@@ -71,12 +72,16 @@ export default function SearchClient() {
   const [contents, setContents] = useState<ContentSearchResult[]>([]);
   const [suggestions, setSuggestions] = useState<SuggestedResearcher[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  // Results shown are for this query; loading until it matches the address.
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const loading = loadedQuery !== urlQuery;
 
+  /** The search box text without spaces at the ends. */
   const trimmedQuery = useMemo(() => query.trim(), [query]);
 
+  /**
+   * currentQuery = ?q= from the address. Checks sign-in, loads recent searches and suggestions,
+   * saves the search in search_events, then calls search_researchers() and search_posts().
+   */
   const loadSearch = useCallback(
     async (currentQuery: string, isCancelled: () => boolean) => {
       try {
@@ -92,7 +97,6 @@ export default function SearchClient() {
         const currentUserId = authUser.id;
         setUserId(currentUserId);
 
-        // Suggestions use the searches made before this one, as before.
         const [recentSearchResult, suggestionResult] = await Promise.all([
           supabase
             .from("search_events")
@@ -207,6 +211,7 @@ export default function SearchClient() {
     [router],
   );
 
+  // Runs the search when ?q= changes.
   useEffect(() => {
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an async load: its state changes come after its first await, which this rule does not follow
@@ -216,6 +221,7 @@ export default function SearchClient() {
     };
   }, [urlQuery, loadSearch]);
 
+  /** Runs when the search form is sent: puts the text into the address (/search?q=...). */
   const handleSearchSubmit = () => {
     const nextQuery = trimmedQuery;
 
@@ -227,6 +233,7 @@ export default function SearchClient() {
     router.push(`/search?q=${encodeURIComponent(nextQuery)}`);
   };
 
+  /** Opens a researcher (profileId from the clicked card) and records the profile view. */
   const handleOpenProfile = async (profileId: string, source = "search") => {
     if (userId && profileId !== userId) {
       await supabase.from("profile_view_events").insert({
@@ -239,6 +246,7 @@ export default function SearchClient() {
     router.push(`/researchers/${profileId}`);
   };
 
+  /** Opens a post in the Feed (/feed?post=<id>). postId comes from the clicked result. */
   const handleOpenPost = (postId: string) => {
     router.push(`/feed?post=${postId}`);
   };

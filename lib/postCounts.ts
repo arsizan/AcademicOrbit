@@ -1,20 +1,17 @@
+// Save and collaboration-request totals of posts. The database function post_engagement_counts counts
+// them (a member can only read their own saved_posts and research_requests rows).
+
 import { supabase } from "@/lib/supabase";
 import { logDev } from "@/lib/log";
 
+/** One row of post_engagement_counts. */
 type PostCountRow = {
   content_id: string;
   save_count: number | string;
   request_count: number | string;
 };
 
-/**
- * Save and collaboration-request totals for the given posts.
- *
- * Row level security lets a user read only their own saved_posts and
- * research_requests rows, so the totals can no longer be counted in the
- * browser. The post_engagement_counts database function counts them without
- * revealing who saved or who asked, and skips posts the viewer cannot see.
- */
+/** Totals for the given posts: { saves, requests } by post id. Called by lib/posts/loadPosts.ts. */
 export async function fetchPostCounts(contentIds: string[]) {
   const saves: Record<string, number> = {};
   const requests: Record<string, number> = {};

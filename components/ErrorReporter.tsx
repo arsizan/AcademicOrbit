@@ -1,14 +1,14 @@
 "use client";
 
+// Sends errors nothing else caught (a failed click handler, a promise nobody waited for) to the error
+// log (lib/errorReport.ts). Mounted once in app/layout.tsx. Errors while a page draws go to app/error.tsx.
+
 import { useEffect } from "react";
 import { reportError } from "@/lib/errorReport";
 
-/*
- * Sends errors nothing else caught (a failed event handler, a promise nobody
- * waited for) to the error log (Phase 5). Mounted once in the root layout.
- * Errors while a page renders are reported by app/error.tsx instead.
- */
+/** Draws nothing; only listens. */
 export default function ErrorReporter() {
+  // Listens to the browser's error and unhandledrejection events and reports them (reportError).
   useEffect(() => {
     const onError = (event: ErrorEvent) => reportError(event.error ?? event.message);
     const onRejection = (event: PromiseRejectionEvent) => reportError(event.reason);

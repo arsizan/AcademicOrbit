@@ -1,6 +1,10 @@
 "use client";
 
+// Researchers directory (draws only): search box and researcher cards with Connect / View profile.
+// All data and handlers come from ResearchersClient.tsx.
+
 import AppNav from "@/components/AppNav";
+/** Profile fields of a researcher card. */
 export type ResearcherProfile = {
   id: string;
   email: string | null;
@@ -12,6 +16,7 @@ export type ResearcherProfile = {
   profile_pic_url: string | null;
 };
 
+/** none, pending, connected or self (decides the card's button). */
 export type ConnectionStatus =
   | "self"
   | "connected"
@@ -19,6 +24,7 @@ export type ConnectionStatus =
   | "received"
   | "none";
 
+/** Props from ResearchersClient. */
 type ResearchersUIProps = {
   loading: boolean;
   currentUserId: string;
@@ -26,7 +32,6 @@ type ResearchersUIProps = {
   filteredProfiles: ResearcherProfile[];
   connectionStatusMap: Record<string, ConnectionStatus>;
   connectingId: string | null;
-  /** "Load more" (audit RG-06): the list comes 30 at a time. */
   hasMore?: boolean;
   loadingMore?: boolean;
   handleLoadMore?: () => void;
@@ -37,6 +42,7 @@ type ResearchersUIProps = {
   handleGoToResearcher: (profileId: string) => void;
 };
 
+/** "a, b" -> ["a","b"] for the skill and interest pills. */
 function splitTags(value: string | null) {
   if (!value) return [];
 
@@ -47,6 +53,7 @@ function splitTags(value: string | null) {
     .slice(0, 6);
 }
 
+/** Draws the page from the props it gets from ResearchersClient. */
 export default function ResearchersUI({
   loading,
   currentUserId,
@@ -74,6 +81,7 @@ export default function ResearchersUI({
     <main className="min-h-screen bg-gray-100">
       <AppNav activePage="researchers" />
 
+      {/* Header and search box */}
       <section className="mx-auto max-w-7xl px-4 py-8">
         <div className="rounded-3xl bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-5 border-b border-gray-100 pb-6 lg:flex-row lg:items-center lg:justify-between">
@@ -129,9 +137,8 @@ export default function ResearchersUI({
                     className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                   >
                     <div className="flex items-start gap-4">
-                      <div /* 2 Dec 2026: new design */ className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
+                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-accent">
                         {profile.profile_pic_url ? (
-                          // Profile photos are user uploads from Supabase Storage.
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={profile.profile_pic_url}
@@ -151,7 +158,6 @@ export default function ResearchersUI({
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <h2 className="truncate text-lg font-bold text-gray-950">
-                              {/* 9 Nov 2026: AcademicOrbit rename */}
                               {profile.full_name || "AcademicOrbit User"}
                             </h2>
 

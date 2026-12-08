@@ -1,12 +1,14 @@
 "use client";
 
+// Messages: records a voice message with the microphone (MediaRecorder). Nothing leaves the browser
+// until the message is sent (MessagesClient.handleSendMessage uploads it).
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Longest voice message, in seconds. */
+/** Longest voice message: 120 seconds (recording stops by itself). */
 export const MAX_VOICE_SECONDS = 120;
 
-// What browsers can record, best first: Chrome/Edge/Firefox record WebM or
-// Ogg with Opus, Safari records MP4/AAC. The chat bucket accepts all of them.
+/** Formats to record, best first: Chrome / Edge / Firefox record WebM or Ogg (Opus), Safari MP4. */
 const VOICE_TYPES = [
   "audio/webm;codecs=opus",
   "audio/webm",
@@ -14,31 +16,30 @@ const VOICE_TYPES = [
   "audio/mp4",
 ];
 
+/** First format this browser can record. */
 function pickMimeType() {
   if (typeof MediaRecorder === "undefined") return "";
   return VOICE_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) || "";
 }
 
+/** A finished recording: the audio, its type, length and a local link to listen to it. */
 export type VoiceNote = {
   blob: Blob;
-  /** Without codec details, e.g. "audio/webm". */
   mimeType: string;
   seconds: number;
-  /** A local link for listening before sending. */
   url: string;
 };
 
 /**
- * Records a voice message with the microphone. Nothing leaves the browser
- * until the message is sent; the recording can be listened to or discarded.
+ * Recording state and controls for the message box. onError shows a problem to the member
+ * (MessagesClient.reportVoiceProblem). Returns recording, starting, seconds, note, limitReached and
+ * start / stop / cancel / discard.
  */
 export function useVoiceRecorder(onError: (message: string) => void) {
   const [recording, setRecording] = useState(false);
-  // Waiting for the browser's microphone permission.
   const [starting, setStarting] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [note, setNote] = useState<VoiceNote | null>(null);
-  // The last recording was stopped by the 2-minute limit, not by the person.
   const [limitReached, setLimitReached] = useState(false);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -50,17 +51,16 @@ export function useVoiceRecorder(onError: (message: string) => void) {
   const noteUrlRef = useRef("");
   const startingRef = useRef(false);
   const mountedRef = useRef(true);
-  // Counts start attempts. cancel() and leaving the page move it on, so a
-  // start() still waiting for the microphone gives the microphone back
-  // instead of recording in a chat (or page) the person has left.
   const attemptRef = useRef(0);
 
+  /** Sets or clears the finished recording (frees the old local link). */
   const replaceNote = useCallback((next: VoiceNote | null) => {
     if (noteUrlRef.current) URL.revokeObjectURL(noteUrlRef.current);
     noteUrlRef.current = next?.url || "";
     setNote(next);
   }, []);
 
+  /** Stops the timer and the microphone. */
   const stopEverything = useCallback(() => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
     timerRef.current = null;
@@ -68,7 +68,10 @@ export function useVoiceRecorder(onError: (message: string) => void) {
     streamRef.current = null;
   }, []);
 
-  /** Starts recording. True once the microphone is actually recording. */
+  /**
+   * Starts recording: asks for the microphone, starts MediaRecorder and a timer that stops at 120 s.
+   * True once it is really recording. Called by MessagesClient.handleStartVoice.
+   */
   const start = useCallback(async (): Promise<boolean> => {
     if (recorderRef.current || startingRef.current) return false;
 
@@ -98,7 +101,6 @@ export function useVoiceRecorder(onError: (message: string) => void) {
       return giveUp();
     }
 
-    // Cancelled, or the chat or page was left, while the browser was asking.
     if (attempt !== attemptRef.current || !mountedRef.current) return giveUp(stream);
 
     const mimeType = pickMimeType();
@@ -168,12 +170,12 @@ export function useVoiceRecorder(onError: (message: string) => void) {
     return true;
   }, [onError, replaceNote, stopEverything]);
 
-  /** Stops and keeps the recording for sending. */
+  /** Stop button: stops and keeps the recording for sending. */
   const stop = useCallback(() => {
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }, []);
 
-  /** Stops and throws the recording away; also stops a start that is still waiting. */
+  /** Cancel button: stops and throws the recording away (also a start that is still waiting). */
   const cancel = useCallback(() => {
     attemptRef.current += 1;
     cancelledRef.current = true;
@@ -184,7 +186,7 @@ export function useVoiceRecorder(onError: (message: string) => void) {
   /** Forgets a finished recording (after sending, or when removed). */
   const discard = useCallback(() => replaceNote(null), [replaceNote]);
 
-  // Leaving the page stops the microphone, including a start still waiting.
+  // Leaving the page stops the microphone.
   useEffect(() => {
     mountedRef.current = true;
     return () => {

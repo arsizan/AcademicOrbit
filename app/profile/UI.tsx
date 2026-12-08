@@ -1,11 +1,13 @@
 "use client";
 
+// My profile page (draws only): cover, photo, name, completeness, tabs (Posts / Research), the
+// Research tab's cards (academic info, skills, interests, contact, bio, research metrics, external
+// profiles, mentorship). All data and handlers come from ProfileClient.tsx.
+
 import { useCallback, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
-// 3 Dec 2026: the Posts tab
 import ProfilePosts from "./ProfilePosts";
 import type { ProfileTab } from "./ProfileClient";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import AppNav from "@/components/AppNav";
 import {
@@ -31,11 +33,11 @@ import {
   Link2,
   RefreshCcw,
   ShieldCheck,
-  // 3 Dec 2026: Settings button and the completeness card
   Settings,
   UserRoundPen,
 } from "lucide-react";
 
+/** Props from ProfileClient: profile fields, their setters, edit mode and the handlers. */
 type ProfileUIProps = {
   loading: boolean;
   saving: boolean;
@@ -58,12 +60,9 @@ externalCitationCount: number;
 externalHIndex: number;
 externalMetricsSyncedAt: string;
 syncingMetrics: boolean;
-  /** When the ORCID iD was proven with ORCID sign-in ("" = not verified). */
   orcidVerifiedAt?: string;
   orcidSignInAvailable?: boolean;
   handleVerifyOrcid?: () => void;
-  // 3 Dec 2026: the public page switch and the Account card moved to
-  // Settings. New: the tabs, the person's posts and the completeness.
   userId: string;
   tab: ProfileTab;
   setTab: (tab: ProfileTab) => void;
@@ -93,15 +92,14 @@ handleSyncExternalMetrics: () => void;
   handleCoverPhotoSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleUploadProfilePic: () => void;
   handleUploadCover: () => void;
-  // 10 Nov 2026: Cancel next to Save Cover (drops the chosen cover photo)
   handleCancelCover: () => void;
   handleSave: () => void;
 };
 
-// 3 Dec 2026: what the profile page itself can fill in (the rest is in the
-// profile setup form).
+/** Missing fields that can be filled in on this page (the rest are in the setup form). */
 const EDITABLE_HERE = new Set(["Full name", "Department", "Skills", "Research interests", "Bio"]);
 
+/** "a, b" -> ["a","b"] for the skill and interest pills. */
 function splitCommaItems(value: string) {
   return value
     .split(",")
@@ -109,11 +107,13 @@ function splitCommaItems(value: string) {
     .filter(Boolean);
 }
 
+/** Initials for a profile without a photo. */
 function getInitials(name: string, email: string) {
   const source = (name || email.split("@")[0] || "U").trim();
   const parts = source.split(/\s+/);
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "U";
 }
+/** Adds https:// to a link that has no scheme. */
 function normalizeUrl(url: string) {
   const clean = url.trim();
 
@@ -126,6 +126,7 @@ function normalizeUrl(url: string) {
   return `https://${clean}`;
 }
 
+/** "Last sync" date of the research metrics. */
 function formatSyncTime(value: string) {
   if (!value) return "Not synced yet";
 
@@ -140,10 +141,10 @@ function formatSyncTime(value: string) {
   }
 }
 
-// Self-hosted default cover (an abstract network), so profiles without a cover
-// make no request to another site.
+/** Cover picture used when the member has none. */
 const DEFAULT_COVER = "/images/default-cover.svg";
 
+/** Draws the page from the props it gets from ProfileClient. */
 export default function ProfileUI({
   loading,
   saving,
@@ -167,7 +168,6 @@ syncingMetrics,
 orcidVerifiedAt = "",
 orcidSignInAvailable = false,
 handleVerifyOrcid,
-// 3 Dec 2026
 userId,
 tab,
 setTab,
@@ -193,41 +193,35 @@ handleProfilePicSelect,
   handleCoverPhotoSelect,
   handleUploadProfilePic,
   handleUploadCover,
-  // 10 Nov 2026: Cancel next to Save Cover
   handleCancelCover,
   handleSave,
 }: ProfileUIProps) {
   const profileFileInputRef = useRef<HTMLInputElement>(null);
   const coverFileInputRef = useRef<HTMLInputElement>(null);
 
-  // With ORCID sign-in set up, numbers are only fetched for a verified iD.
   const syncNeedsVerification = orcidSignInAvailable && !orcidVerifiedAt;
 
   const initials = getInitials(name, email);
+  /** Skills as a list. */
   const skillsList = useMemo(() => splitCommaItems(skills), [skills]);
+  /** Interests as a list. */
   const interestsList = useMemo(() => splitCommaItems(interests), [interests]);
 
-  // 3 Dec 2026: completeness from lib/profileCompletion.ts (the same as the
-  // Feed's reminder and the setup form); the card is gone at 100%.
   const completionScore = completion.score;
   const missingHere = completion.missing.filter((item) => EDITABLE_HERE.has(item));
   const onlyPhotoMissing = completion.missing.length === 1 && completion.missing[0] === "Profile photo";
   const allEditableHere = completion.missing.length > 0 && completion.missing.length === missingHere.length;
 
-  // 3 Dec 2026: Edit Profile opens the Research tab, where the bio and the
-  // research profiles are.
+  /** Runs on "Edit profile": opens the Research tab in edit mode. */
   const startEditing = () => {
     setEditMode(true);
     setTab("research");
   };
 
-  // 3 Dec 2026: the left column stays in view while the page scrolls (from
-  // 1024 px, where it is a column). When it is taller than the window, it
-  // scrolls with the page until its end is in view and stays there, as
-  // Facebook's columns do, so nothing in it is ever out of reach.
+  /** Keeps the left column in view while the page scrolls (wide screens). */
   const stickyColumn = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
-    const TOP = 76; // under the 60 px top bar
+    const TOP = 76;
     const place = () => {
       const room = window.innerHeight - TOP - 16;
       node.style.top = node.offsetHeight > room ? `${window.innerHeight - node.offsetHeight - 16}px` : `${TOP}px`;
@@ -242,11 +236,11 @@ handleProfilePicSelect,
     };
   }, []);
 
-  // 3 Dec 2026: the tabs. Left and Right (and Home, End) move between them.
   const TABS: { id: ProfileTab; label: string }[] = [
     { id: "posts", label: "Posts" },
     { id: "research", label: "Research" },
   ];
+  /** Left / Right arrow keys move between the Posts and Research tabs. */
   const moveBetweenTabs = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const index = TABS.findIndex((item) => item.id === tab);
     let next = -1;
@@ -264,18 +258,13 @@ handleProfilePicSelect,
   const displayProfile = previewProfileUrl || profilePicUrl;
 
  if (loading) {
-  // 9 Nov 2026: AcademicOrbit rename
   return <AppSkeleton activePage="profile" variant="profile" />;
 }
   return (
     <main className="min-h-screen bg-background pb-24 lg:pb-12">
       <AppNav activePage="profile" />
 
-      {/* ── Cover ────────────────────────────────────────────────────────── */}
-      <div /* 2 Dec 2026: new design */ className="relative h-52 lg:h-60 overflow-hidden bg-ink group">
-        {/* Cover photo from Supabase Storage (or the default picture): a plain
-            <img> so it does not use Vercel's image-optimization quota. If it
-            cannot load, the gradient behind it shows instead of a broken image. */}
+      <div className="relative h-52 lg:h-60 overflow-hidden bg-ink group">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={displayCover}
@@ -286,15 +275,8 @@ handleProfilePicSelect,
           }}
           className="w-full h-full object-cover"
         />
-        <div /* 2 Dec 2026: new design */ className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/15 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/15 to-transparent pointer-events-none" />
 
-        {/* Cover photo controls */}
-        {/* 10 Nov 2026: cover buttons moved out from under the profile card.
-            The card covers the bottom 40 px of the cover, so Save Cover used
-            to slide behind it. On phones the buttons sit at the top of the
-            cover; from 640 px wide, just above the card, lined up with its
-            right edge. A chosen photo shows Cancel and Save Cover until it is
-            saved (like Facebook). */}
         <div className="absolute inset-x-0 top-3 sm:top-auto sm:bottom-14">
           <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-end gap-2 px-4 lg:px-6">
             {previewCoverUrl && coverPhotoFile ? (
@@ -335,7 +317,6 @@ handleProfilePicSelect,
               type="file"
               accept="image/*"
               className="hidden"
-              // 10 Nov 2026: emptied after each choice, so the same photo can be chosen again after Cancel
               onChange={(event) => {
                 handleCoverPhotoSelect(event);
                 event.target.value = "";
@@ -346,15 +327,12 @@ handleProfilePicSelect,
       </div>
 
       <div className="max-w-[1100px] mx-auto px-4 lg:px-6">
-        {/* ── Profile header card ──────────────────────────────────────────── */}
         <div className="bg-card rounded-2xl border border-border shadow-md -mt-10 relative z-10 p-5 lg:p-6 mb-5">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-start gap-4 lg:gap-5">
-              {/* Avatar */}
               <div className="-mt-20 flex-shrink-0 relative group">
                 <div
                   className="w-24 h-24 lg:w-28 lg:h-28 rounded-2xl border-[5px] border-white shadow-lg overflow-hidden flex items-center justify-center text-white text-2xl font-extrabold"
-                  // 2 Dec 2026: new design (brand blue)
                   style={{ backgroundColor: "#1d3fa8" }}
                 >
                   {displayProfile ? (
@@ -369,7 +347,6 @@ handleProfilePicSelect,
                   )}
                 </div>
 
-                {/* Avatar overlay control */}
                 <button
                   onClick={() => profileFileInputRef.current?.click()}
                   className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-primary text-white border-2 border-white shadow-md flex items-center justify-center hover:bg-primary/90 transition-colors"
@@ -422,7 +399,6 @@ handleProfilePicSelect,
               </div>
             </div>
 
-            {/* Right buttons */}
             <div className="flex flex-wrap gap-2 pt-1 flex-shrink-0">
               {editMode ? (
                 <>
@@ -447,15 +423,12 @@ handleProfilePicSelect,
                 </>
               ) : (
                 <>
-                  {/* 3 Dec 2026: opens the Research tab too */}
                   <button
                     onClick={startEditing}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors"
                   >
                     <Edit3 className="w-4 h-4" /> Edit Profile
                   </button>
-                  {/* 3 Dec 2026: Settings (public page, password, your data,
-                      log out) instead of the Logout button */}
                   <Link
                     href="/settings"
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
@@ -467,7 +440,6 @@ handleProfilePicSelect,
             </div>
           </div>
 
-          {/* Pending profile pic upload banner */}
           {previewProfileUrl && profilePicFile && (
             <div className="mt-4 p-3 rounded-xl bg-accent border border-primary/20 flex items-center gap-3 flex-wrap">
               <ImageIcon className="w-4 h-4 text-primary flex-shrink-0" />
@@ -490,8 +462,6 @@ handleProfilePicSelect,
             </div>
           )}
 
-          {/* Completion bar. 3 Dec 2026: the shared measure, what is still
-              missing and where to add it; gone once the profile is complete. */}
           {completionScore < 100 && (
             <div className="mt-5 pt-4 border-t border-border">
               <div className="flex items-center justify-between mb-1.5">
@@ -514,7 +484,6 @@ handleProfilePicSelect,
                   className="h-full rounded-full transition-all duration-700"
                   style={{
                     width: `${completionScore}%`,
-                    // 2 Dec 2026: new design (brand blue)
                     background: "#1d3fa8",
                   }}
                 />
@@ -554,7 +523,7 @@ handleProfilePicSelect,
             </div>
           )}
 
-          {/* 3 Dec 2026: the tabs, like Facebook's (Posts first) */}
+          {/* Tabs: Posts / Research */}
           <div
             role="tablist"
             aria-label="Profile sections"
@@ -588,14 +557,10 @@ handleProfilePicSelect,
           </div>
         </div>
 
-        {/* ── Content grid ─────────────────────────────────────────────────── */}
-        {/* 3 Dec 2026: the left column stays in view while the posts scroll,
-            as on the Feed (stickyColumn below) */}
         <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5">
-          {/* ── Left column ─────────────────────────────────────────────── */}
           <div ref={stickyColumn} className="space-y-4 lg:sticky lg:top-[76px] lg:self-start">
-            {/* Academic info */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
+              {/* Academic information */}
               <h2 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-primary" /> Academic
                 Information
@@ -635,8 +600,8 @@ handleProfilePicSelect,
               </dl>
             </div>
 
-            {/* Skills */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
+              {/* Skills & expertise */}
               <h2 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-primary" /> Skills & Expertise
               </h2>
@@ -673,8 +638,8 @@ handleProfilePicSelect,
               )}
             </div>
 
-            {/* Research interests */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
+              {/* Research interests */}
               <h2 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-primary" /> Research
                 Interests
@@ -712,8 +677,8 @@ handleProfilePicSelect,
               )}
             </div>
 
-            {/* Contact */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
+              {/* Contact */}
               <h2 className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
                 <Mail className="w-4 h-4 text-primary" /> Contact
               </h2>
@@ -728,10 +693,6 @@ handleProfilePicSelect,
             </div>
           </div>
 
-          {/* ── Right column ────────────────────────────────────────────── */}
-          {/* 3 Dec 2026: the tabs' panels. Posts: everything the person
-              posted, newest first. Research: the cards that were here. Both
-              stay on the page, so switching back does not load again. */}
           <div className="min-w-0">
           <div
             id="profile-panel-posts"
@@ -748,9 +709,9 @@ handleProfilePicSelect,
             hidden={tab !== "research"}
             className="space-y-4"
           >
-            {/* About / Bio */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
               <div className="flex items-center justify-between mb-3">
+                {/* About / Bio */}
                 <h2 className="text-sm font-bold text-foreground">
                   About / Bio
                 </h2>
@@ -783,10 +744,9 @@ handleProfilePicSelect,
               )}
             </div>
 
-            {/* Research metrics — placeholders (data not in DB yet) */}
-            {/* Research metrics */}
 <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
   <div className="flex items-center justify-between gap-3 mb-4">
+  {/* Research metrics (OpenAlex via ORCID): publications, citations, h-index */}
   <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
     <BarChart2 className="w-4 h-4 text-primary" /> Research Metrics
   </h2>
@@ -906,9 +866,9 @@ handleProfilePicSelect,
 
 
 
-{/* External research profiles */}
 <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
   <div className="flex items-center justify-between mb-4">
+    {/* External research profiles (ORCID, Google Scholar, ResearchGate, website) */}
     <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
       <Globe className="w-4 h-4 text-primary" /> External Research Profiles
     </h2>
@@ -1048,15 +1008,14 @@ handleProfilePicSelect,
 
 
 
-            {/* Mentorship — soft promo card */}
             <div
               className="rounded-2xl border border-indigo-100 p-5"
               style={{
-                // 2 Dec 2026: new design
                 background: "#eff3fc",
               }}
             >
               <div className="flex items-center justify-between mb-3">
+                {/* Mentorship */}
                 <h2 className="text-sm font-bold text-indigo-900 flex items-center gap-2">
                   <Star className="w-4 h-4 text-indigo-600" /> Mentorship
                 </h2>
@@ -1073,7 +1032,6 @@ handleProfilePicSelect,
               </a>
             </div>
 
-            {/* 3 Dec 2026: the Public page and Account cards are in Settings now */}
           </div>
           </div>
         </div>

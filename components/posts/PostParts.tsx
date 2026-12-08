@@ -1,6 +1,8 @@
 "use client";
 
-// 3 Dec 2026: ClampedText and NoAccountName (below)
+// Small parts of a post card shared by the Feed, Profile, Topic and public post pages:
+// type badge, avatar, file preview, Show more text, preview pictures, time and size formats.
+
 import { useEffect, useId, useRef, useState } from "react";
 import {
   BarChart2,
@@ -12,20 +14,14 @@ import {
   Image as ImageIcon,
   Lock,
   Presentation,
-  // 16 Nov 2026: new design (post type badge)
   MessageSquareText,
   ScrollText,
 } from "lucide-react";
 import type { ViewerFile } from "@/components/FileViewerModal";
-// 3 Dec 2026: PostPreview (preview pictures, at the end)
 import type { Attachment, ContentAuthor, PostPreview } from "@/lib/posts/types";
-// 16 Nov 2026: the list of post types
 import { postTypeInfo, postTypeLabel, type PostTypeTone } from "@/lib/posts/postTypes";
 
-// Small pieces of a post card shared by the Feed and Topic pages (audit RG-24).
-
-// 16 Nov 2026: new design. The badge on a post: a small coloured label with
-// an icon, one colour per kind of post (lib/posts/postTypes.ts).
+/** Colour of the type badge for each group of post types (paper, output, talk, community). */
 const TONE_STYLE: Record<PostTypeTone, string> = {
   paper: "text-brand-700",
   output: "text-emerald-700",
@@ -33,6 +29,7 @@ const TONE_STYLE: Record<PostTypeTone, string> = {
   community: "text-slate-600",
 };
 
+/** Icon of a post type group. */
 function TypeIcon({ tone, className }: { tone: PostTypeTone; className: string }) {
   switch (tone) {
     case "paper":
@@ -46,6 +43,7 @@ function TypeIcon({ tone, className }: { tone: PostTypeTone; className: string }
   }
 }
 
+/** "5m ago", "2h ago", or the date. */
 export function formatPostTime(dateString: string | null) {
   if (!dateString) return "Unknown time";
   try {
@@ -64,6 +62,7 @@ export function formatPostTime(dateString: string | null) {
   }
 }
 
+/** File size as KB / MB. */
 export function formatFileSize(bytes: number | null) {
   if (!bytes || bytes <= 0) return "Unknown size";
   const kb = bytes / 1024;
@@ -71,10 +70,12 @@ export function formatFileSize(bytes: number | null) {
   return `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/** "research_paper" -> "research paper". */
 export function formatLabel(value: string | null | undefined) {
   return (value || "general_post").replaceAll("_", " ");
 }
 
+/** Name to show for a co-author (profile name, typed name or email name). */
 export function getAuthorName(author: ContentAuthor) {
   return (
     author.profile?.full_name ||
@@ -84,6 +85,7 @@ export function getAuthorName(author: ContentAuthor) {
   );
 }
 
+/** Turns a post file into the shape FileViewerModal shows. */
 export function attachmentToViewerFile(att: Attachment): ViewerFile {
   return {
     id: att.id,
@@ -96,21 +98,22 @@ export function attachmentToViewerFile(att: Attachment): ViewerFile {
   };
 }
 
+/** Stable colour from a name, for an initials avatar. */
 function colorFromString(s: string) {
-  // 16 Nov 2026: new design (navy, blue, teal, green, plum, amber-brown; white
-  // initials read at 5:1 or more on each)
   const palette = ["#1d3fa8", "#16224a", "#0e7490", "#047857", "#8a3566", "#a64b08"];
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return palette[Math.abs(hash) % palette.length];
 }
 
+/** Two initials from a name. */
 function getInitials(name: string | null | undefined) {
   if (!name) return "U";
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "U";
 }
 
+/** Profile photo, or initials on a coloured circle. name / picUrl come from the post or comment. */
 export function Avatar({
   name,
   picUrl,
@@ -118,7 +121,6 @@ export function Avatar({
 }: {
   name: string;
   picUrl?: string | null;
-  // 3 Dec 2026: "card", the author's photo on a post
   size?: "xs" | "sm" | "md" | "card" | "lg";
 }) {
   const s = {
@@ -136,8 +138,6 @@ export function Avatar({
       style={{ backgroundColor: color }}
     >
       {picUrl ? (
-        // User photos come from Supabase Storage at any size; next/image would
-        // send every one through Vercel's optimiser, so a plain lazy img is used.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={picUrl} alt={name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
       ) : (
@@ -147,6 +147,7 @@ export function Avatar({
   );
 }
 
+/** The coloured post-type label (lib/posts/postTypes.ts). postType comes from the post. */
 export function TypeBadge({ postType }: { postType: string | null }) {
   const info = postTypeInfo(postType);
   return (
@@ -159,6 +160,7 @@ export function TypeBadge({ postType }: { postType: string | null }) {
   );
 }
 
+/** Icon for a file kind (pdf, slides, sheet, code...). */
 function AttachmentTypeIcon({ type, className }: { type: string; className: string }) {
   switch (type) {
     case "presentation":
@@ -176,6 +178,7 @@ function AttachmentTypeIcon({ type, className }: { type: string; className: stri
   }
 }
 
+/** One attached file: icon, name, size, lock for restricted papers. onOpen opens the viewer (PostList). */
 export function AttachmentPreview({ att, onOpen }: { att: Attachment; onOpen: () => void }) {
   const publicUrl = att.file_url;
   const isRestricted = att.access_level === "restricted";
@@ -209,7 +212,6 @@ export function AttachmentPreview({ att, onOpen }: { att: Attachment; onOpen: ()
         onClick={onOpen}
         className="block w-full overflow-hidden rounded-xl border border-border bg-card text-left hover:shadow-md transition-shadow"
       >
-        {/* Uploaded images come from Supabase Storage; see Avatar. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={publicUrl}
@@ -242,8 +244,6 @@ export function AttachmentPreview({ att, onOpen }: { att: Attachment; onOpen: ()
       ? "bg-red-100 text-red-600"
       : "bg-slate-200 text-slate-600";
 
-  // 3 Dec 2026: a larger file card: a small drawing of a page with the file
-  // type, the name on up to two lines, and an "Open" button.
   return (
     <button
       type="button"
@@ -291,12 +291,7 @@ export function AttachmentPreview({ att, onOpen }: { att: Attachment; onOpen: ()
   );
 }
 
-/*
- * 3 Dec 2026: text cut to a few lines with "Show more" under it, like a
- * Facebook post (the abstract shows 2 lines, the post text 6). The button is
- * only there when the text really is longer, measured in the browser, so it
- * is right on a phone and on a wide screen alike.
- */
+/** Text cut to 2 or 6 lines with "Show more" when it is longer (abstract / post text). */
 export function ClampedText({
   text,
   lines,
@@ -310,10 +305,10 @@ export function ClampedText({
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
 
+  // Measures whether the text really is longer than the shown lines (ResizeObserver).
   useEffect(() => {
     const node = ref.current;
     if (!node || open || typeof ResizeObserver === "undefined") return;
-    // Called once at the start and whenever the width changes.
     const observer = new ResizeObserver(() => setCut(node.scrollHeight > node.clientHeight + 1));
     observer.observe(node);
     return () => observer.disconnect();
@@ -340,18 +335,13 @@ export function ClampedText({
   );
 }
 
-/*
- * 3 Dec 2026: a co-author who is not on AcademicOrbit (typed in by name).
- * Their name can be pressed like the others; it says so instead of opening
- * a profile.
- */
+/** A co-author without an account: pressing the name says so instead of opening a profile. */
 export function NoAccountName({ name }: { name: string }) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
   const wrapperRef = useRef<HTMLSpanElement>(null);
 
-  // Closes with Escape and with a press anywhere else (phones do not always
-  // move the focus away from a button, so blur alone is not enough).
+  // While its note is open: Escape or a click elsewhere closes it.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -393,18 +383,14 @@ export function NoAccountName({ name }: { name: string }) {
   );
 }
 
-/*
- * 3 Dec 2026: the preview pictures of a post, made from its files (a PDF's
- * first pages, the pictures inside a Word or PowerPoint file, the first lines
- * of code), like the page previews on ResearchGate. One picture is shown wide;
- * two to four side by side. A click opens them large.
- */
+/** Text for a preview picture ("Page 1 of paper.pdf"). */
 export function previewName(preview: PostPreview, attachments: Attachment[], index: number) {
   const file = attachments.find((att) => att.id === preview.attachment_id)?.original_name;
   if (preview.page_number) return file ? `Page ${preview.page_number} of ${file}` : `Page ${preview.page_number}`;
   return file ? `Picture ${index + 1} from ${file}` : `Preview picture ${index + 1}`;
 }
 
+/** Turns a preview picture into the shape FileViewerModal shows. */
 export function previewToViewerFile(preview: PostPreview, attachments: Attachment[], index: number): ViewerFile {
   const ext = /\.jpe?g$/i.test(preview.image_url) ? "jpg" : "webp";
   return {
@@ -418,6 +404,10 @@ export function previewToViewerFile(preview: PostPreview, attachments: Attachmen
   };
 }
 
+/**
+ * The post's preview pictures (made from its PDF / Word / slides / code files): one wide or 2-4 side
+ * by side. previews / attachments come from the post; onOpen opens the viewer.
+ */
 export function PostPreviews({
   previews,
   attachments,

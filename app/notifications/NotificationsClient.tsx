@@ -1,44 +1,41 @@
 "use client";
 
+// Notifications page (/notifications): data and actions. Loads the member's notifications (15 at a time),
+// listens for new ones live, marks them read and opens their link. Drawn by ./UI.tsx (NotificationsUI).
+
 import { useEffect, useRef, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { safeInternalPath } from "@/lib/notifications";
 import NotificationsUI, { type NotificationRow } from "./UI";
-// 13 Nov 2026: a clear message when the notifications cannot be loaded
 import LoadError from "@/components/LoadError";
 import { logDev } from "@/lib/log";
-// 13 Nov 2026: the toast import (notify) went; the page shows LoadError instead
 
-// The page shows the newest 15 and grows by 15 with "Load more" (audit RG-17).
+/** How many notifications are loaded at first and with each "Load more". */
 const NOTIFICATION_PAGE_SIZE = 15;
 
+/** Holds the list and handlers and passes them to NotificationsUI. Rendered by app/notifications/page.tsx. */
 export default function NotificationsClient() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
-  // 13 Nov 2026: the first load failed (no connection)
   const [loadError, setLoadError] = useState(false);
   const [userId, setUserId] = useState("");
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
-  // Totals come from the database, not from the rows on screen.
   const [totalCount, setTotalCount] = useState(0);
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  // How many of the newest notifications every reload fetches, so the ones
-  // loaded with "Load more" stay on screen.
   const notificationLimitRef = useRef(NOTIFICATION_PAGE_SIZE);
   const loadingMoreRef = useRef(false);
-  // Reloads can finish out of order. A result is shown only if no newer
-  // reload has been shown already.
   const requestCounterRef = useRef(0);
   const shownRequestRef = useRef(0);
 
-  // The full-page loading screen is only for the first load. Reloads (new
-  // notification, mark read, load more) update the list in place, so the
-  // page does not flash or jump back to the top.
+  /**
+   * Loads the newest notifications of currentUserId (the signed-in member) plus the total and unread counts.
+   * Called on open, on "Load more" and when a live change arrives.
+   */
   const loadNotifications = async (currentUserId: string) => {
     const requestId = ++requestCounterRef.current;
     const limit = notificationLimitRef.current;
@@ -63,9 +60,7 @@ export default function NotificationsClient() {
     if (requestId <= shownRequestRef.current) return;
 
     if (listResult.error) {
-      // Keep what is on screen.
       logDev("LOAD NOTIFICATIONS PAGE ERROR:", listResult.error);
-      // 13 Nov 2026: with nothing on screen yet, this is not "no notifications"
       if (shownRequestRef.current === 0) setLoadError(true);
       setLoading(false);
       return;
@@ -87,6 +82,7 @@ export default function NotificationsClient() {
     setLoading(false);
   };
 
+  /** Runs on "Load more": loads 15 more. */
   const handleLoadMore = async () => {
     if (!userId || loadingMoreRef.current) return;
 
@@ -102,6 +98,7 @@ export default function NotificationsClient() {
     }
   };
 
+  // On open: checks sign-in (else /auth/login), then loads the notifications.
   useEffect(() => {
     let cancelled = false;
 
@@ -123,10 +120,8 @@ export default function NotificationsClient() {
           isAuthLockError(error) ? "NOTIFICATIONS AUTH LOCK ERROR:" : "NOTIFICATIONS LOAD ERROR:",
           error,
         );
-        // 13 Nov 2026: the page itself says so now (was a toast over an empty list)
         if (!cancelled) setLoadError(true);
       } finally {
-        // The loading screen never stays up after a failed check (audit RG-37).
         if (!cancelled) setLoading(false);
       }
     };
@@ -138,6 +133,7 @@ export default function NotificationsClient() {
     };
   }, [router]);
 
+  // Live updates: listens to the notifications table (Supabase Realtime) for this member and reloads.
   useEffect(() => {
     if (!userId) return;
 
@@ -162,6 +158,7 @@ export default function NotificationsClient() {
     };
   }, [userId]);
 
+  /** Marks one notification read. notificationId comes from the clicked notification in NotificationsUI. */
   const handleMarkRead = async (notificationId: string) => {
     if (!userId) return;
 
@@ -182,6 +179,7 @@ export default function NotificationsClient() {
     await loadNotifications(userId);
   };
 
+  /** Runs on "Mark all as read": marks every unread notification of the member read. */
   const handleMarkAllRead = async () => {
     if (!userId) return;
 
@@ -202,6 +200,7 @@ export default function NotificationsClient() {
     await loadNotifications(userId);
   };
 
+  /** Runs when a notification is clicked: marks it read and opens its link (only pages on this site). */
   const handleOpenNotification = async (notification: NotificationRow) => {
     if (!notification.is_read) {
       await handleMarkRead(notification.id);
@@ -210,7 +209,6 @@ export default function NotificationsClient() {
     router.push(safeInternalPath(notification.link_url, "/feed"));
   };
 
-  // 13 Nov 2026: say the notifications could not be loaded instead of an empty list
   if (loadError) return <LoadError activePage="notifications" />;
 
   return (

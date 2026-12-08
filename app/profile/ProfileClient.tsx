@@ -1,12 +1,14 @@
 "use client";
 
+// My profile page (/profile): data and actions. Loads the member's profile, edits and saves it, uploads
+// the photo and cover, syncs research numbers (publications, citations, h-index) from OpenAlex for the
+// ORCID iD, and starts "Verify with ORCID". Drawn by ./UI.tsx (ProfileUI); the Posts tab is ./ProfilePosts.tsx.
+
 import { useEffect, useState } from "react";
 import { getCurrentUserSafe, isAuthLockError } from "@/lib/authSafe";
-// 3 Dec 2026: useSearchParams (the open tab, ?tab=research)
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { friendlyError, notify } from "@/lib/feedback";
-// 3 Dec 2026: one completeness measure for the profile, the Feed and the setup form
 import { profileCompletion, type CompletionFields } from "@/lib/profileCompletion";
 import { logDev } from "@/lib/log";
 import { uploadProblem } from "@/lib/uploadRules";
@@ -14,19 +16,18 @@ import { AVATAR_MAX_SIDE, COVER_MAX_SIDE, shrinkImage } from "@/lib/imageResize"
 import ProfileUI from "./UI";
 import { ORCID_SIGN_IN_AVAILABLE, startOrcidSignIn } from "./orcid";
 
+/** Storage bucket for profile photos and covers. */
 const PROFILE_BUCKET = "profile-avatars";
 
-// 3 Dec 2026: downloading the data and deleting the account moved to
-// Settings (app/settings/SettingsClient.tsx).
-
+/** The two tabs of the profile: posts or research. */
 export type ProfileTab = "posts" | "research";
 
+/** Holds the profile state and handlers and passes them to ProfileUI. Rendered by app/profile/page.tsx. */
 export default function ProfileClient() {
   const router = useRouter();
-  // 3 Dec 2026: the profile's tabs (Posts first, like Facebook). The open tab
-  // is in the address, so Back, a reload and the ORCID return keep it.
   const searchParams = useSearchParams();
   const [tab, setTabState] = useState<ProfileTab>(searchParams.get("tab") === "research" ? "research" : "posts");
+  /** Switches the tab and updates the address (/profile or /profile?tab=research). */
   const setTab = (next: ProfileTab) => {
     setTabState(next);
     window.history.replaceState(window.history.state, "", next === "research" ? "/profile?tab=research" : "/profile");
@@ -56,9 +57,6 @@ const [externalMetricsSyncedAt, setExternalMetricsSyncedAt] = useState("");
 const [syncingMetrics, setSyncingMetrics] = useState(false);
   const [orcidVerifiedAt, setOrcidVerifiedAt] = useState("");
 
-  // 3 Dec 2026: the public page switch, the admin link, downloading the data
-  // and deleting the account are in Settings now.
-  // The saved profile, for the completeness measure (role, level, ...).
   const [savedProfile, setSavedProfile] = useState<CompletionFields | null>(null);
 
   const [profilePicUrl, setProfilePicUrl] = useState("");
@@ -69,6 +67,7 @@ const [syncingMetrics, setSyncingMetrics] = useState(false);
   const [profilePicFile, setProfilePicFile] = useState<File | null>(null);
   const [coverPhotoFile, setCoverPhotoFile] = useState<File | null>(null);
 
+/** Keeps only the 16-digit iD from what was typed (drops https://orcid.org/ and spaces). */
 function cleanOrcidId(value: string) {
   return value
     .trim()
@@ -76,6 +75,7 @@ function cleanOrcidId(value: string) {
     .replace("http://orcid.org/", "");
 }
 
+/** True for an empty field or a well-formed ORCID iD (0000-0000-0000-000X). */
 function isValidOrcidId(value: string) {
   if (!value.trim()) return true;
 
@@ -84,6 +84,7 @@ function isValidOrcidId(value: string) {
 
 
 
+ // On open: checks sign-in and loads the member's profiles row into the form.
  useEffect(() => {
   let cancelled = false;
 
@@ -123,7 +124,6 @@ if (profileData) {
   setBio(profileData.bio ?? "");
   setProfilePicUrl(profileData.profile_pic_url ?? "");
   setCoverPhotoUrl(profileData.cover_photo_url ?? "");
-  // 3 Dec 2026: for the completeness measure
   setSavedProfile(profileData as CompletionFields);
 
   setOrcidId(profileData.orcid_id ?? "");
@@ -137,7 +137,6 @@ if (profileData) {
   setExternalMetricsSyncedAt(profileData.external_metrics_synced_at ?? "");
   setOrcidVerifiedAt(profileData.orcid_verified_at ?? "");
 }
-      // 3 Dec 2026: the admin link moved to Settings (no is_admin call here)
 
     } catch (error) {
       if (isAuthLockError(error)) {
@@ -160,8 +159,10 @@ if (profileData) {
   };
 }, [router]);
 
-  // 3 Dec 2026: how complete the profile is, with what is typed now (the
-  // same measure as the Feed's reminder and the setup form).
+  /**
+   * How complete the profile is with the current fields (lib/profileCompletion.ts). changes = values
+   * about to be saved (e.g. a new photo).
+   */
   const completionFor = (changes: Partial<CompletionFields> = {}) =>
     profileCompletion({
       ...(savedProfile ?? {}),
@@ -175,6 +176,7 @@ if (profileData) {
     });
   const completion = completionFor();
 
+  /** Runs when a photo is chosen in the file picker: keeps the file and shows a preview. */
   const handleProfilePicSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
 
@@ -191,6 +193,7 @@ if (profileData) {
     reader.readAsDataURL(file);
   };
 
+  /** Runs when a cover is chosen: keeps the file and shows a preview. */
   const handleCoverPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
 
@@ -207,15 +210,17 @@ if (profileData) {
     reader.readAsDataURL(file);
   };
 
-  // 10 Nov 2026: Cancel next to Save Cover: the chosen photo is dropped and
-  // the saved cover shows again (nothing was uploaded yet).
+  /** Runs on "Cancel" next to Save Cover: drops the chosen cover. */
   const handleCancelCover = () => {
     setCoverPhotoFile(null);
     setPreviewCoverUrl("");
   };
 
-  // Returns null when the file is not allowed (the reason is shown to the user).
-  // Pictures are made smaller first (Phase 5), so a large phone photo fits.
+  /**
+   * Makes a picture smaller (shrinkImage, maxSide pixels), checks it (lib/uploadRules), uploads it to
+   * profile-avatars/<folder>/<fileName> and returns its public URL (or null).
+   * Called by handleUploadProfilePic and handleUploadCover.
+   */
   const uploadFile = async (original: File, folder: string, fileName: string, maxSide: number) => {
     const file = await shrinkImage(original, maxSide);
     const problem = uploadProblem(file, { imagesOnly: true });
@@ -245,6 +250,7 @@ if (profileData) {
     return data.publicUrl;
   };
 
+  /** Runs on "Save photo": uploads the photo and saves its URL (and the new completion score) in profiles. */
   const handleUploadProfilePic = async () => {
     if (!profilePicFile || !userId) return;
 
@@ -268,7 +274,6 @@ if (profileData) {
         .from("profiles")
         .update({
           profile_pic_url: url,
-          // 3 Dec 2026: the photo counts towards completeness
           profile_completion_score: completionFor({ profile_pic_url: url }).score,
         })
         .eq("id", userId);
@@ -284,6 +289,7 @@ if (profileData) {
     }
   };
 
+  /** Runs on "Save cover": uploads the cover and saves its URL in profiles. */
   const handleUploadCover = async () => {
     if (!coverPhotoFile || !userId) return;
 
@@ -321,6 +327,10 @@ if (profileData) {
     }
   };
 
+  /**
+   * Runs on "Save" in edit mode: checks the ORCID iD, then upserts name, department, skills,
+   * interests, bio, ORCID and profile links into the profiles row.
+   */
   const handleSave = async () => {
     if (!userId) {
       notify("Log in to save your profile.", "error");
@@ -346,7 +356,6 @@ if (profileData) {
   google_scholar_url: googleScholarUrl.trim() || null,
   researchgate_url: researchGateUrl.trim() || null,
   personal_website_url: personalWebsiteUrl.trim() || null,
-  // 3 Dec 2026: kept up to date (mentor and researcher suggestions use it)
   profile_completion_score: completion.score,
   updated_at: new Date().toISOString(),
 });
@@ -355,7 +364,6 @@ if (profileData) {
 
       notify("Profile saved!", "success");
       setEditMode(false);
-      // 3 Dec 2026: the measure now counts what was saved
       setSavedProfile((saved) => ({ ...(saved ?? {}), full_name: name, department: dept, skills, interests, bio }));
       await refreshOrcidVerification();
     } catch (error) {
@@ -365,6 +373,10 @@ if (profileData) {
       setSaving(false);
     }
   };
+  /**
+   * Runs on "Sync" in Research Metrics: the database function sync_my_research_metrics() asks
+   * OpenAlex for the ORCID iD's publications, citations and h-index and saves them.
+   */
   const handleSyncExternalMetrics = async () => {
     if (!userId) {
       notify("Log in to sync research metrics.", "error");
@@ -386,8 +398,6 @@ if (profileData) {
     setSyncingMetrics(true);
 
     try {
-      // The database asks OpenAlex and saves the numbers itself, so nobody can
-      // type in their own citation count or h-index (audit RG-09).
       const { data, error } = await supabase.rpc("sync_my_research_metrics", {
         orcid: cleanId,
       });
@@ -406,7 +416,6 @@ if (profileData) {
         synced_at: string | null;
       }[])[0];
 
-      // No row: OpenAlex has no author profile for this iD, or did not answer.
       if (!synced) {
         notify(
           "Could not sync: OpenAlex has no author profile for this ORCID iD, or did not answer. Try again in a minute.",
@@ -431,8 +440,7 @@ if (profileData) {
     }
   };
 
-  // Changing the iD (in the form or by syncing another one) removes the
-  // verification in the database; show what is stored now.
+  /** Reloads whether the ORCID iD is verified (changing the iD removes the verification). */
   const refreshOrcidVerification = async () => {
     if (!userId) return;
     const { data } = await supabase
@@ -443,14 +451,11 @@ if (profileData) {
     setOrcidVerifiedAt((data?.orcid_verified_at as string | null) ?? "");
   };
 
-  // ORCID sign-in proves the iD is yours; the database checks it with ORCID.
+  /** Runs on "Verify with ORCID": opens ORCID sign-in (startOrcidSignIn in ./orcid.ts). */
   const handleVerifyOrcid = () => {
     if (!ORCID_SIGN_IN_AVAILABLE) return;
     startOrcidSignIn();
   };
-
-  // 3 Dec 2026: the public page switch, downloading the data, deleting the
-  // account and logging out are in Settings (app/settings/SettingsClient.tsx).
 
   return (
     <ProfileUI
@@ -476,7 +481,6 @@ syncingMetrics={syncingMetrics}
 orcidVerifiedAt={orcidVerifiedAt}
 orcidSignInAvailable={ORCID_SIGN_IN_AVAILABLE}
 handleVerifyOrcid={handleVerifyOrcid}
-// 3 Dec 2026: the tabs, the posts and the completeness (the account part is in Settings)
 userId={userId}
 tab={tab}
 setTab={setTab}
@@ -502,10 +506,8 @@ setPersonalWebsiteUrl={setPersonalWebsiteUrl}
       handleCoverPhotoSelect={handleCoverPhotoSelect}
       handleUploadProfilePic={handleUploadProfilePic}
       handleUploadCover={handleUploadCover}
-      // 10 Nov 2026: Cancel next to Save Cover
       handleCancelCover={handleCancelCover}
       handleSave={handleSave}
-      // 3 Dec 2026: Log out is in Settings and the account menu
     />
   );
 }

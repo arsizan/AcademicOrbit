@@ -1,11 +1,13 @@
 "use client";
 
+// Workspace page (draws only): my workspaces (left) and the open workspace with its tabs: Overview,
+// Runbook, Tasks, Milestones, Files, Members, Meetings, Recordings, Updates. All data and handlers come
+// from WorkspaceClient.tsx; the Runbook tab is ./Runbook.tsx, meeting recording is ./LocalRecorder.tsx.
+
 import { useMemo, useRef, useState } from "react";
-// 9 Nov 2026: AcademicOrbit rename
 import AppSkeleton from "@/components/AppSkeleton";
 import AppNav from "@/components/AppNav";
 import LocalRecorder from "./LocalRecorder";
-// 7 Dec 2026: Research Runbook (brief, seed papers, experiment log)
 import RunbookPanel from "./Runbook";
 import { targetTrackLabel, type ResearchBrief } from "@/lib/runbook";
 import {
@@ -39,18 +41,16 @@ import {
   Sparkles,
   Hash,
   Layers,
-  // 7 Dec 2026: Research Runbook
   NotebookPen,
   Target,
 } from "lucide-react";
 
-// ─── Types (preserved verbatim) ──────────────────────────────────────────────
-
+/** personal (only me) or shared (a team). */
 export type WorkspaceType = "personal" | "shared";
 
+/** The tabs of a workspace. */
 export type WorkspaceTab =
   | "overview"
-  // 7 Dec 2026: Research Runbook
   | "runbook"
   | "tasks"
   | "milestones"
@@ -60,6 +60,7 @@ export type WorkspaceTab =
   | "recordings"
   | "updates";
 
+/** A workspaces row (title, type, area, deadline, research brief...). */
 export type Workspace = {
   id: string;
   owner_id: string;
@@ -71,13 +72,12 @@ export type Workspace = {
   due_date: string | null;
   created_at: string | null;
   updated_at: string | null;
-  // 7 Dec 2026: Research Runbook: the research brief (absent until the
-  // database update 20261207000000_research_runbook.sql is run)
   research_question?: string | null;
   hypothesis?: string | null;
   target_track?: string | null;
 };
 
+/** A workspace_tasks row. */
 export type WorkspaceTask = {
   id: string;
   workspace_id: string;
@@ -92,6 +92,7 @@ export type WorkspaceTask = {
   updated_at: string | null;
 };
 
+/** A workspace_files row (file_url = a signed link added when loaded). */
 export type WorkspaceFile = {
   id: string;
   workspace_id: string;
@@ -106,6 +107,7 @@ export type WorkspaceFile = {
   created_at: string | null;
 };
 
+/** A workspace_milestones row. */
 export type WorkspaceMilestone = {
   id: string;
   workspace_id: string;
@@ -118,6 +120,7 @@ export type WorkspaceMilestone = {
   updated_at: string | null;
 };
 
+/** A workspace_meetings row (Jitsi room and link). */
 export type WorkspaceMeeting = {
   id: string;
   workspace_id: string;
@@ -130,6 +133,7 @@ export type WorkspaceMeeting = {
   created_at: string | null;
 };
 
+/** A workspace_recordings row (details of a local recording). */
 export type WorkspaceRecording = {
   id: string;
   workspace_id: string;
@@ -143,6 +147,7 @@ export type WorkspaceRecording = {
   created_at: string | null;
 };
 
+/** A workspace_updates row (a team update). */
 export type WorkspaceUpdate = {
   id: string;
   workspace_id: string;
@@ -152,6 +157,7 @@ export type WorkspaceUpdate = {
   created_at: string | null;
 };
 
+/** Profile fields shown for members and collaborators. */
 export type Profile = {
   id: string;
   email: string | null;
@@ -162,6 +168,7 @@ export type Profile = {
   interests: string | null;
 };
 
+/** A workspace_members row with the person's profile. */
 export type WorkspaceMember = {
   id: string;
   workspace_id: string;
@@ -171,6 +178,7 @@ export type WorkspaceMember = {
   profile: Profile | null;
 };
 
+/** How many tasks are in each status. */
 type StatusCounts = {
   todo: number;
   in_progress: number;
@@ -178,6 +186,7 @@ type StatusCounts = {
   completed: number;
 };
 
+/** Props from WorkspaceClient: workspace data, form fields and setters, and every handler. */
 type WorkspaceUIProps = {
   loading: boolean;
   userId: string;
@@ -271,15 +280,12 @@ type WorkspaceUIProps = {
   handleCreateMeeting: () => void;
   handleAddUpdate: () => void;
   handleReloadCurrentWorkspace: () => void;
-  // 7 Dec 2026: Research Runbook: the brief was saved
   handleBriefSaved: (workspaceId: string, brief: ResearchBrief) => void;
 };
 
-// ─── Constants (preserved verbatim) ──────────────────────────────────────────
-
+/** The workspace tabs, in order. */
 const TABS: { value: WorkspaceTab; label: string; icon: typeof CheckSquare }[] = [
   { value: "overview",   label: "Overview",   icon: Layers },
-  // 7 Dec 2026: Research Runbook
   { value: "runbook",    label: "Runbook",    icon: NotebookPen },
   { value: "tasks",      label: "Tasks",      icon: CheckSquare },
   { value: "milestones", label: "Milestones", icon: Flag },
@@ -290,6 +296,7 @@ const TABS: { value: WorkspaceTab; label: string; icon: typeof CheckSquare }[] =
   { value: "updates",    label: "Updates",    icon: Activity },
 ];
 
+/** Task statuses: To Do, In Progress, Review, Completed. */
 const TASK_STATUS = [
   { value: "todo",        label: "To Do" },
   { value: "in_progress", label: "In Progress" },
@@ -297,20 +304,21 @@ const TASK_STATUS = [
   { value: "completed",   label: "Completed" },
 ];
 
+/** Milestone statuses: Planned, In Progress, Completed. */
 const MILESTONE_STATUS = [
   { value: "planned",     label: "Planned" },
   { value: "in_progress", label: "In Progress" },
   { value: "completed",   label: "Completed" },
 ];
 
+/** Task priorities: Low, Medium, High. */
 const PRIORITY_OPTIONS = [
   { value: "low",    label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high",   label: "High" },
 ];
 
-// ─── Helpers (preserved + extended) ──────────────────────────────────────────
-
+/** A date (deadline, due date). */
 function formatDate(dateString: string | null) {
   if (!dateString) return "No deadline";
   try {
@@ -322,6 +330,7 @@ function formatDate(dateString: string | null) {
   }
 }
 
+/** Date and time (or "Instant meeting" when a meeting has no start time). */
 function formatDateTime(dateString: string | null) {
   if (!dateString) return "Instant meeting";
   try {
@@ -334,6 +343,7 @@ function formatDateTime(dateString: string | null) {
   }
 }
 
+/** File size as KB / MB. */
 function formatFileSize(bytes: number | null) {
   if (!bytes || bytes <= 0) return "Unknown size";
   const kb = bytes / 1024;
@@ -341,6 +351,7 @@ function formatFileSize(bytes: number | null) {
   return `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/** Recording length as minutes and seconds. */
 function formatDuration(seconds: number | null) {
   if (!seconds) return "Unknown duration";
   const m = Math.floor(seconds / 60);
@@ -351,6 +362,7 @@ function formatDuration(seconds: number | null) {
   return `${m}m ${s}s`;
 }
 
+/** Colour of a task / milestone status. */
 function statusStyle(status: string) {
   if (status === "completed")   return "bg-emerald-50 text-emerald-700 border-emerald-200";
   if (status === "in_progress") return "bg-blue-50 text-blue-700 border-blue-200";
@@ -359,12 +371,14 @@ function statusStyle(status: string) {
   return "bg-slate-50 text-slate-600 border-slate-200";
 }
 
+/** Colour of a task priority. */
 function priorityStyle(priority: string) {
   if (priority === "high")   return "bg-red-50 text-red-700 border-red-200";
   if (priority === "medium") return "bg-amber-50 text-amber-700 border-amber-200";
   return "bg-emerald-50 text-emerald-700 border-emerald-200";
 }
 
+/** Name of the member a task is assigned to (or "Unassigned"). */
 function getMemberName(memberId: string | null, members: WorkspaceMember[]) {
   if (!memberId) return "Unassigned";
   const member = members.find((item) => item.user_id === memberId);
@@ -375,23 +389,26 @@ function getMemberName(memberId: string | null, members: WorkspaceMember[]) {
   );
 }
 
+/** Name to show for a profile. */
 function getProfileName(profile: Profile | null) {
   return profile?.full_name || profile?.email?.split("@")[0] || "Researcher";
 }
 
+/** Two initials from a name. */
 function getInitials(name: string) {
   const parts = (name || "").trim().split(/\s+/);
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
 }
 
+/** Stable colour from a name (workspace tiles, avatars). */
 function colorFromString(s: string) {
-  // 2 Dec 2026: new design (the brand's avatar colours; white initials read at 5:1 or more)
   const palette = ["#1d3fa8", "#16224a", "#0e7490", "#047857", "#8a3566", "#a64b08"];
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
   return palette[Math.abs(hash) % palette.length];
 }
 
+/** Icon and colour of a file category (image, paper, dataset, code...). */
 function fileIcon(category: string) {
   if (category === "image")   return { Icon: ImageIcon, color: "text-blue-500",     bg: "bg-blue-50"     };
   if (category === "paper")   return { Icon: FileText,  color: "text-red-500",      bg: "bg-red-50"      };
@@ -400,8 +417,7 @@ function fileIcon(category: string) {
   return { Icon: Paperclip, color: "text-muted-foreground", bg: "bg-muted" };
 }
 
-// ─── Small sub-components ────────────────────────────────────────────────────
-
+/** "Nothing here yet" box of a tab. */
 function EmptyState({ icon: Icon, title, message }: { icon: typeof CheckSquare; title: string; message: string }) {
   return (
     <div className="bg-muted/40 rounded-2xl border border-dashed border-border p-10 text-center">
@@ -412,6 +428,7 @@ function EmptyState({ icon: Icon, title, message }: { icon: typeof CheckSquare; 
   );
 }
 
+/** Personal / Shared label. */
 function WorkspaceTypeBadge({ type }: { type: WorkspaceType | null }) {
   const safe = type || "personal";
   return (
@@ -428,6 +445,7 @@ function WorkspaceTypeBadge({ type }: { type: WorkspaceType | null }) {
   );
 }
 
+/** Profile photo or initials. */
 function Avatar({ name, picUrl, size = "md" }: { name: string; picUrl?: string | null; size?: "sm" | "md" | "lg" }) {
   const s = { sm: "w-8 h-8 text-xs", md: "w-10 h-10 text-sm", lg: "w-12 h-12 text-base" }[size];
   const color = colorFromString(name || "?");
@@ -446,8 +464,7 @@ function Avatar({ name, picUrl, size = "md" }: { name: string; picUrl?: string |
   );
 }
 
-// ─── Main UI ─────────────────────────────────────────────────────────────────
-
+/** Draws the page from the props it gets from WorkspaceClient. */
 export default function WorkspaceUI({
   loading, userId,
   activeTab, setActiveTab,
@@ -480,15 +497,12 @@ export default function WorkspaceUI({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const filesInputRef = useRef<HTMLInputElement>(null);
 
-  // 7 Dec 2026: the Runbook loads when its tab is first opened, then stays
-  // (hidden) while other tabs are open, so a half-written entry is not lost.
-  // Another workspace starts closed again.
   const [runbookWorkspaceId, setRunbookWorkspaceId] = useState("");
   if (activeTab === "runbook" && selectedWorkspace && runbookWorkspaceId !== selectedWorkspace.id) {
     setRunbookWorkspaceId(selectedWorkspace.id);
   }
 
-  // Sort + group tasks by status for cleaner view
+  /** Tasks grouped by status (Tasks tab). */
   const tasksByStatus = useMemo(() => {
     const groups: Record<string, WorkspaceTask[]> = {
       todo: [], in_progress: [], review: [], completed: [],
@@ -500,28 +514,26 @@ export default function WorkspaceUI({
     return groups;
   }, [tasks]);
 
-  // Sort milestones by status order
+  /** Milestones in order: in progress, planned, completed. */
   const milestonesSorted = useMemo(() => {
     const order: Record<string, number> = { in_progress: 0, planned: 1, completed: 2 };
     return [...milestones].sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
   }, [milestones]);
 
 if (loading) {
-  // 9 Nov 2026: AcademicOrbit rename
   return <AppSkeleton activePage="workspace" variant="workspace" />;
 }
 
   return (
+    // Page: my workspaces on the left, the open workspace on the right
     <main className="min-h-screen bg-background pb-24 lg:pb-12">
       <AppNav activePage="workspace" />
-      {/* Page title for screen readers; the design has no visible one (RG-32). */}
       <h1 className="sr-only">Workspace</h1>
 
       <div className="max-w-[1440px] mx-auto px-4 lg:px-6 py-6">
         <div className="flex flex-col lg:flex-row gap-5">
-          {/* ────────────────── LEFT SIDEBAR ───────────────────────────── */}
+          {/* Left column: create a workspace (personal / shared) and my workspaces */}
           <section aria-label="Your workspaces" className="lg:w-72 flex-shrink-0 space-y-4">
-            {/* Create buttons */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-4 space-y-2">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
@@ -555,8 +567,8 @@ if (loading) {
                   </button>
                 </>
               ) : (
+                // New workspace form: type, title, research area, description, deadline, Create (handleCreateWorkspace)
                 <div className="space-y-3">
-                  {/* Type toggle */}
                   <div className="grid grid-cols-2 gap-2">
                     {(["personal", "shared"] as WorkspaceType[]).map((t) => (
                       <button
@@ -623,7 +635,7 @@ if (loading) {
               )}
             </div>
 
-            {/* Workspaces list */}
+            {/* My workspaces (click one to open it) */}
             <div className="bg-card rounded-2xl border border-border shadow-sm p-4">
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3">
                 My Workspaces ({workspaces.length})
@@ -670,19 +682,16 @@ if (loading) {
               </div>
             </div>
 
-            {/* Tip card */}
-            <div /* 2 Dec 2026: new design */ className="bg-accent rounded-2xl border border-indigo-100 p-4">
+            <div className="bg-accent rounded-2xl border border-indigo-100 p-4">
               <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-widest mb-2 flex items-center gap-1">
                 <Sparkles className="w-3 h-3" /> Workspace Tip
               </p>
               <p className="text-xs text-indigo-700 leading-relaxed">
-                {/* 9 Nov 2026: AcademicOrbit rename */}
                 Start personal for early drafts, then convert to shared when collaborators join. Local recordings are downloaded to your computer only — metadata stays on AcademicOrbit.
               </p>
             </div>
           </section>
 
-          {/* ────────────────── MAIN AREA ──────────────────────────────── */}
           <div className="flex-1 min-w-0 space-y-4">
             {!selectedWorkspace ? (
               <div className="bg-card rounded-2xl border border-border shadow-sm p-16 text-center">
@@ -696,7 +705,7 @@ if (loading) {
               </div>
             ) : (
               <>
-                {/* Workspace header */}
+                {/* Workspace header: title, type, owner / member, area, deadline, members, Start / Join Meeting, progress */}
                 <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div className="flex items-start gap-4">
@@ -748,7 +757,6 @@ if (loading) {
                     </div>
                   </div>
 
-                  {/* Progress */}
                   <div className="mt-4 pt-4 border-t border-border">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
@@ -759,7 +767,6 @@ if (loading) {
                     <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-700"
-                        // 2 Dec 2026: new design (brand blue)
                         style={{ width: `${progress}%`, background: "#1d3fa8" }}
                       />
                     </div>
@@ -787,10 +794,9 @@ if (loading) {
                   </div>
                 </div>
 
-                {/* ── OVERVIEW ─────────────────────────────────────────── */}
                 {activeTab === "overview" && (
+                  // Overview tab: research brief, task counts, totals, recent activity
                   <div className="space-y-4">
-                    {/* 7 Dec 2026: Research Runbook: the research brief first */}
                     <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
                       <div className="flex items-center justify-between gap-3 flex-wrap">
                         <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -830,7 +836,6 @@ if (loading) {
                       )}
                     </div>
 
-                    {/* Status grid */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       {[
                         { label: "To Do",       value: statusCounts.todo,        icon: CheckSquare, color: "text-slate-600 bg-slate-100"   },
@@ -854,7 +859,6 @@ if (loading) {
                       ))}
                     </div>
 
-                    {/* Quick action cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       {[
                         { label: "Members",    value: members.length,    icon: Users,       color: "text-indigo-600 bg-indigo-50", tab: "members" as const   },
@@ -883,7 +887,6 @@ if (loading) {
                       ))}
                     </div>
 
-                    {/* Recent updates preview */}
                     <div className="bg-card rounded-2xl border border-border shadow-sm p-5">
                       <div className="flex items-center justify-between mb-4">
                         <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -921,8 +924,8 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── RUNBOOK (7 Dec 2026) ─────────────────────────────── */}
                 {runbookWorkspaceId === selectedWorkspace.id && (
+                  // Runbook tab (./Runbook.tsx). Stays loaded after the first visit, only hidden on other tabs
                   <div hidden={activeTab !== "runbook"}>
                     <RunbookPanel
                       key={selectedWorkspace.id}
@@ -935,10 +938,9 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── TASKS ─────────────────────────────────────────────── */}
                 {activeTab === "tasks" && (
+                  // Tasks tab: tasks by status (the status can be changed here) and the Add Task form
                   <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
-                    {/* Task list */}
                     <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
                       <div className="flex items-center justify-between p-5 border-b border-border">
                         <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1040,7 +1042,7 @@ if (loading) {
                       )}
                     </div>
 
-                    {/* Add task form */}
+                    {/* Add Task form (handleAddTask) */}
                     <div className="bg-card rounded-2xl border border-border shadow-sm p-5 h-fit space-y-3 lg:sticky lg:top-[76px]">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                         <Plus className="w-4 h-4 text-primary" /> Add Task
@@ -1114,10 +1116,9 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── MILESTONES ────────────────────────────────────────── */}
                 {activeTab === "milestones" && (
+                  // Milestones tab: milestones (the status can be changed here) and the Add Milestone form
                   <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
-                    {/* Timeline */}
                     <div className="space-y-3">
                       {milestonesSorted.length === 0 ? (
                         <EmptyState
@@ -1185,7 +1186,7 @@ if (loading) {
                       )}
                     </div>
 
-                    {/* Add milestone */}
+                    {/* Add Milestone form (handleAddMilestone) */}
                     <div className="bg-card rounded-2xl border border-border shadow-sm p-5 h-fit space-y-3 lg:sticky lg:top-[76px]">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                         <Plus className="w-4 h-4 text-primary" /> Add Milestone
@@ -1228,8 +1229,8 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── FILES ─────────────────────────────────────────────── */}
                 {activeTab === "files" && (
+                  // Files tab: pick or drop files, Upload All Files (handleUploadFiles), the file list (opens with a signed link)
                   <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
                     <div className="flex items-center justify-between p-5 border-b border-border">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1250,7 +1251,6 @@ if (loading) {
                       />
                     </div>
 
-                    {/* Drop zone */}
                     <div
                       role="button"
                       tabIndex={0}
@@ -1276,7 +1276,6 @@ if (loading) {
                       </p>
                     </div>
 
-                    {/* Selected files queue */}
                     {selectedFiles.length > 0 && (
                       <div className="mx-5 mb-4 p-3 rounded-xl bg-accent/40 border border-primary/15">
                         <p className="text-xs font-bold text-primary uppercase tracking-widest mb-2">
@@ -1308,7 +1307,6 @@ if (loading) {
                       </div>
                     )}
 
-                    {/* File list */}
                     {workspaceFiles.length === 0 ? (
                       <div className="px-5 pb-5">
                         <EmptyState
@@ -1349,8 +1347,8 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── MEMBERS ───────────────────────────────────────────── */}
                 {activeTab === "members" && (
+                  // Members tab: Convert to Shared (personal workspace), invite a collaborator (Add Member), member list, remove
                   <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
                     <div className="p-5 border-b border-border">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1362,7 +1360,7 @@ if (loading) {
                     </div>
 
                     {isPersonal ? (
-                      <div /* 2 Dec 2026: new design */ className="m-5 p-5 rounded-2xl border border-indigo-100 bg-accent">
+                      <div className="m-5 p-5 rounded-2xl border border-indigo-100 bg-accent">
                         <div className="flex items-start gap-3">
                           <Lock className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
                           <div className="flex-1">
@@ -1429,7 +1427,6 @@ if (loading) {
                       </div>
                     )}
 
-                    {/* Member list */}
                     <div className="divide-y divide-border">
                       {members.length === 0 ? (
                         <div className="p-5">
@@ -1480,10 +1477,9 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── MEETINGS ──────────────────────────────────────────── */}
                 {activeTab === "meetings" && (
+                  // Meetings tab: the open meeting, the meeting list and Create Video Meeting
                   <div className="space-y-4">
-                    {/* Active meeting */}
                     {activeMeeting && (
                       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
                         <div className="flex items-center justify-between p-5 border-b border-border">
@@ -1503,6 +1499,7 @@ if (loading) {
                             <X className="w-3.5 h-3.5" /> Close Meeting
                           </button>
                         </div>
+                        {/* The Jitsi meeting inside the page (camera, microphone, screen share) */}
                         <iframe
                           src={activeMeeting.meeting_url}
                           title={activeMeeting.title}
@@ -1511,6 +1508,7 @@ if (loading) {
                           style={{ height: 600 }}
                         />
                         <div className="p-5 bg-muted/30">
+                          {/* Local recording of the open meeting (./LocalRecorder.tsx) */}
                           <LocalRecorder
                             workspaceId={selectedWorkspaceId}
                             meeting={activeMeeting}
@@ -1521,15 +1519,12 @@ if (loading) {
                       </div>
                     )}
 
-                    {/* Create + list */}
                     <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
-                      {/* Meeting list */}
                       <div className="space-y-3">
                         {meetings.length === 0 ? (
                           <EmptyState
                             icon={Video}
                             title="No meetings created yet"
-                            // 9 Nov 2026: AcademicOrbit rename
                             message="Create a Jitsi video room. Anyone in the workspace can join from inside AcademicOrbit or in a new tab."
                           />
                         ) : (
@@ -1573,13 +1568,12 @@ if (loading) {
                         )}
                       </div>
 
-                      {/* Create meeting */}
+                      {/* Create Video Meeting form (Create Video Room = handleCreateMeeting) */}
                       <div className="bg-card rounded-2xl border border-border shadow-sm p-5 h-fit space-y-3 lg:sticky lg:top-[76px]">
                         <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                           <Plus className="w-4 h-4 text-primary" /> Create Video Meeting
                         </h3>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          {/* 9 Nov 2026: AcademicOrbit rename */}
                           Creates a Jitsi room link. Recording downloads locally to the recorder&apos;s computer; only metadata stays on AcademicOrbit.
                         </p>
                         <input
@@ -1618,15 +1612,14 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── RECORDINGS ────────────────────────────────────────── */}
                 {activeTab === "recordings" && (
+                  // Recordings tab: details of local recordings (the videos stay on the recorder's computer)
                   <div className="space-y-4">
                     <div className="bg-amber-50/60 rounded-2xl border border-amber-200 p-4 flex items-start gap-3">
                       <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                       <div>
                         <p className="text-sm font-bold text-amber-900">Local-only recording</p>
                         <p className="text-xs text-amber-700 mt-1 leading-relaxed">
-                          {/* 9 Nov 2026: AcademicOrbit rename */}
                           Actual video files download to the recorder&apos;s local computer. AcademicOrbit stores only metadata — file name, duration, recorder ID, and meeting reference.
                         </p>
                       </div>
@@ -1680,10 +1673,9 @@ if (loading) {
                   </div>
                 )}
 
-                {/* ── UPDATES ───────────────────────────────────────────── */}
                 {activeTab === "updates" && (
+                  // Updates tab: team updates and the Post Update form
                   <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
-                    {/* Updates timeline */}
                     <div className="space-y-3">
                       {updates.length === 0 ? (
                         <EmptyState
@@ -1728,7 +1720,7 @@ if (loading) {
                       )}
                     </div>
 
-                    {/* Post update form */}
+                    {/* Post Update form (handleAddUpdate) */}
                     <div className="bg-card rounded-2xl border border-border shadow-sm p-5 h-fit space-y-3 lg:sticky lg:top-[76px]">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                         <Plus className="w-4 h-4 text-primary" /> Post Update

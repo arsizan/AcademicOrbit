@@ -1,14 +1,11 @@
+// Next.js settings: build folder and the security headers sent with every page
+// (Content-Security-Policy, HSTS, frame and permission rules).
+
 import type { NextConfig } from "next";
 
-/*
- * Security headers for every page (Phase 4).
- *
- * The Content-Security-Policy only lets the browser load scripts from this
- * site, talk to this site and the project's Supabase (HTTPS and the realtime
- * websocket), and embed Supabase file previews and Jitsi meetings. Inline
- * scripts stay allowed because Next.js needs them for static pages.
- * Cloudflare Turnstile (the bot check on the sign-in pages, Phase 5) loads a
- * script and a frame from challenges.cloudflare.com.
+/**
+ * Builds the Supabase addresses (https and the realtime wss) from NEXT_PUBLIC_SUPABASE_URL,
+ * so the security policy allows the browser to talk to our database and nothing else.
  */
 function supabaseOrigins() {
   try {
@@ -20,23 +17,23 @@ function supabaseOrigins() {
   }
 }
 
-// The Privacy Policy and Terms must name a contact address (Phase 5). A
-// production deployment on Vercel stops here without one, and the live site
-// keeps the previous deployment, instead of publishing a policy nobody answers.
 if (process.env.VERCEL_ENV === "production" && !(process.env.NEXT_PUBLIC_CONTACT_EMAIL || "").trim()) {
   throw new Error(
     "Set NEXT_PUBLIC_CONTACT_EMAIL in Vercel (Settings > Environment Variables): the Privacy Policy and Terms need a contact address.",
   );
 }
 
+/** True on `npm run dev`; dev mode needs 'unsafe-eval' for hot reload. */
 const isDev = process.env.NODE_ENV !== "production";
 const supabase = supabaseOrigins();
+/** Video meetings (Workspace > Meetings) are embedded from Jitsi. */
 const JITSI = "https://meet.jit.si";
+/** Cloudflare Turnstile, the bot check on sign-up and login. */
 const TURNSTILE = "https://challenges.cloudflare.com";
 
+/** Which places the browser may load scripts, images, media and frames from. */
 const contentSecurityPolicy = [
   "default-src 'self'",
-  // 'unsafe-eval' only for the development server's hot reload.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${TURNSTILE}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
@@ -54,8 +51,7 @@ const contentSecurityPolicy = [
   .map((directive) => directive.replace(/\s+/g, " ").trim())
   .join("; ");
 
-// Camera, microphone and screen sharing: this site (voice messages, meeting
-// recordings) and the embedded Jitsi meeting only.
+/** Camera, microphone and screen sharing: only this site (voice messages, recordings) and Jitsi. */
 const permissionsPolicy = [
   `camera=(self "${JITSI}")`,
   `microphone=(self "${JITSI}")`,
@@ -66,6 +62,7 @@ const permissionsPolicy = [
   "usb=()",
 ].join(", ");
 
+/** All security headers, added to every response by nextConfig.headers() below. */
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
@@ -76,8 +73,8 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
+/** The Next.js config: build folder (tests use .next-e2e), no X-Powered-By header, security headers on every path. */
 const nextConfig: NextConfig = {
-  // The browser tests build into their own folder (tests/e2e/serve.mjs).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   async headers() {

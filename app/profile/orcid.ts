@@ -1,38 +1,34 @@
-/*
- * "Verify with ORCID" (ORCID sign-in). It proves that an ORCID iD belongs to
- * the person, so nobody can show someone else's publications as their own.
- *
- * Shown only when NEXT_PUBLIC_ORCID_CLIENT_ID is set. The client secret is never
- * in the app: it is stored in Supabase Vault and only the database uses it
- * (verify_orcid). NEXT_PUBLIC_ORCID_BASE_URL is https://sandbox.orcid.org while
- * testing with an ORCID sandbox app, and must match orcid_base_url in Vault.
- */
+// "Verify with ORCID" helpers (ORCID sign-in). Proves an ORCID iD belongs to the member.
+// The client secret is never in the app: it is in Supabase Vault and only the database uses it (verify_orcid).
+
 import { newId } from "@/lib/ids";
 
+/** Public ORCID app id (NEXT_PUBLIC_ORCID_CLIENT_ID). */
 export const ORCID_CLIENT_ID = process.env.NEXT_PUBLIC_ORCID_CLIENT_ID || "";
 
+/** orcid.org (or the ORCID sandbox while testing). */
 export const ORCID_BASE_URL = (
   process.env.NEXT_PUBLIC_ORCID_BASE_URL || "https://orcid.org"
 ).replace(/\/+$/, "");
 
+/** The Verify button is shown only when an ORCID app id is set. */
 export const ORCID_SIGN_IN_AVAILABLE = Boolean(ORCID_CLIENT_ID);
 
-// Protects the return trip: ORCID sends back the value we sent, and only a
-// sign-in this tab started is accepted.
-// 9 Nov 2026: AcademicOrbit rename
+/** Browser key of the random state that protects the return from ORCID. */
 const STATE_KEY = "academicorbit-orcid-state";
 
+/** Where ORCID sends the browser back: /profile/orcid. */
 export function orcidRedirectUri() {
   return `${window.location.origin}/profile/orcid`;
 }
 
+/** Saves a random state and opens ORCID's sign-in page. Called by ProfileClient.handleVerifyOrcid. */
 export function startOrcidSignIn() {
   const state = newId();
 
   try {
     window.sessionStorage.setItem(STATE_KEY, state);
   } catch {
-    // Without storage the return trip is refused; the person sees why.
   }
 
   const url = new URL(`${ORCID_BASE_URL}/oauth/authorize`);
@@ -45,7 +41,7 @@ export function startOrcidSignIn() {
   window.location.assign(url.toString());
 }
 
-/** The state this tab sent to ORCID (read once). */
+/** Reads (once) the state this tab sent to ORCID. Called by OrcidCallbackClient. */
 export function takeOrcidState() {
   try {
     const state = window.sessionStorage.getItem(STATE_KEY) || "";

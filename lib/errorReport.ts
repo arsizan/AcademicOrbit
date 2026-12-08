@@ -1,24 +1,17 @@
+// The site's own error log: errors in the browser go to the database function report_error(); admins
+// read them in /admin. Production only, at most 10 per page load, and nothing personal is sent (tokens,
+// emails, ids and ?query parts are blanked out).
+
 import { supabase } from "@/lib/supabase";
 
-/*
- * 9 Nov 2026: AcademicOrbit rename.
- * AcademicOrbit's own error log (Phase 5). Errors in the browser go to
- * public.report_error(); admins see them in /admin. Only what helps fixing the
- * problem is sent: the error message, a short stack trace, the page path
- * without the part after "?", and the browser. Never page content. Ids, email
- * addresses, sign-in tokens and the part of a web address after "?" are
- * blanked out here, and again by the database.
- *
- * Only production builds report (the development server would fill the log
- * with half-written code). Never throws.
- */
-
+/** At most this many reports per page load. */
 const MAX_REPORTS_PER_PAGE_LOAD = 10;
+/** Reports sent in this page load. */
 let sent = 0;
+/** Errors already sent (the same error on the same page is sent once). */
 const seen = new Set<string>();
 
-// 9 Nov 2026: AcademicOrbit rename
-// Messages that say nothing about AcademicOrbit itself.
+/** Messages that say nothing about our code (browser noise, cancelled requests, page changes). */
 const IGNORED = [
   /ResizeObserver loop/i,
   /^Script error\.?$/i,
@@ -29,11 +22,13 @@ const IGNORED = [
   /ChunkLoadError|Loading chunk [\w-]+ failed/i,
 ];
 
+/** Errors from browser extensions are ignored. */
 const EXTENSION_CODE = /(chrome|moz|safari(-web)?)-extension:\/\//;
 
+/** Ids in paths and messages are replaced by :id. */
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-/** Blanks out what could identify someone (the database does the same). */
+/** Blanks out tokens, emails, ids and ?query parts. */
 function redact(text: string): string {
   return text
     .replace(/eyJ[\w-]+\.[\w-]+(\.[\w-]*)?/g, "[token]")
@@ -42,6 +37,7 @@ function redact(text: string): string {
     .replace(/\?[^\s)'":#]+/g, "");
 }
 
+/** Message and stack of anything that was thrown. */
 function describe(error: unknown): { message: string; stack: string } {
   if (error instanceof Error) {
     return { message: `${error.name}: ${error.message}`, stack: error.stack || "" };
@@ -50,10 +46,13 @@ function describe(error: unknown): { message: string; stack: string } {
   if (error && typeof error === "object" && "message" in error) {
     return { message: String((error as { message: unknown }).message), stack: "" };
   }
-  // Never the object itself: it could hold someone's data.
   return { message: `Non-error value thrown: ${Object.prototype.toString.call(error)}`, stack: "" };
 }
 
+/**
+ * Sends one error (message, short stack, page path, browser). Called by components/ErrorReporter.tsx,
+ * app/error.tsx and app/global-error.tsx (options.digest = Next.js's error id).
+ */
 export function reportError(error: unknown, options: { digest?: string } = {}) {
   try {
     if (typeof window === "undefined" || process.env.NODE_ENV !== "production") return;
@@ -62,7 +61,6 @@ export function reportError(error: unknown, options: { digest?: string } = {}) {
     const text = redact(described.message.slice(0, 2000)).trim();
     const stack = redact(described.stack.slice(0, 6000));
     if (!text || IGNORED.some((pattern) => pattern.test(text))) return;
-    // Errors thrown by browser extensions are not ours to fix.
     if (EXTENSION_CODE.test(stack)) return;
 
     const path = window.location.pathname.replace(ID, ":id");
@@ -85,6 +83,5 @@ export function reportError(error: unknown, options: { digest?: string } = {}) {
         () => undefined,
       );
   } catch {
-    // An error report must never cause a second error.
   }
 }

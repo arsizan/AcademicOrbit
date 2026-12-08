@@ -1,18 +1,15 @@
-/**
- * GET /api/research/suggest?q=...
- *
- * 7 Dec 2026: suggestions while typing in Discover (lib/scholar/suggest.ts).
- * Signed-in members only, like /api/research. It has its own, larger hourly
- * budget, since every few letters typed ask once; it never uses up the
- * searches themselves. A problem only means an empty list.
- */
+// API: GET /api/research/suggest?q=... — Google-like suggestions while typing in Discover.
+// Called by app/discover/DiscoverClient.tsx. Signed-in members only; a problem just means no suggestions.
 
 import { suggestSearches } from "@/lib/scholar/suggest";
 import { checkRateLimit, getUserFromRequest } from "@/lib/serverAuth";
 
+/** Runs on Node.js. */
 export const runtime = "nodejs";
+/** Never cached. */
 export const dynamic = "force-dynamic";
 
+/** Helper: a JSON Response that browsers must not cache. */
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -20,9 +17,12 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
+/**
+ * q = the text typed in the Discover search box (from DiscoverClient). Needs 2+ letters and a signed-in
+ * member (getUserFromRequest), then returns suggestSearches(q) from lib/scholar/suggest.ts.
+ */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  // Not trimmed at the end: a typed space means "the next word".
   const query = (url.searchParams.get("q") || "").replace(/^\s+/, "").slice(0, 100);
 
   if (query.trim().length < 2) return json({ suggestions: [] });

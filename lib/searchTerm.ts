@@ -1,11 +1,7 @@
-/**
- * Makes typed text safe to place inside a PostgREST or() filter (audit RG-16).
- *
- * In `full_name.ilike.%TEXT%,email.ilike.%TEXT%` a comma, parenthesis, quote or
- * backslash in TEXT can close the condition and add new ones; % _ * are wildcards.
- * All of them become spaces. Letters, digits, spaces, dots, @ and - stay, which is
- * everything a name, department or email search needs.
- */
+// Makes typed search text safe inside a PostgREST or() filter: , ( ) quotes \ % _ * : ; become spaces
+// (they could add new conditions or act as wildcards).
+
+/** Safe search text, at most maxLength characters. Used by the Feed's co-author search. */
 export function safeFilterTerm(input: string, maxLength = 60) {
   return input
     .replace(/[,()"'\\%_*:;]/g, " ")

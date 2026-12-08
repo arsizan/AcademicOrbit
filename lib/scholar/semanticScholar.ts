@@ -1,29 +1,17 @@
-/**
- * Semantic Scholar adapter — enrichment only.
- *
- * Two things OpenAlex does not have:
- *   - `tldr`: a one-sentence summary of the paper, already written. This is the
- *     "short overview" requirement, at zero token cost.
- *   - `influentialCitationCount`: citations where the citing paper actually builds
- *     on this one, rather than mentioning it in passing. A better signal than raw
- *     citation count for ranking.
- *
- * This step is strictly optional. Every failure path returns the papers unchanged,
- * because a missing summary must never cost the user their search results.
- *
- * Docs: https://api.semanticscholar.org/api-docs/graph
- */
+// Semantic Scholar adapter, only to add to OpenAlex results: a one-sentence summary (tldr), influential
+// citations and an open PDF link, looked up by DOI. If it fails, the results are shown without them.
 
 import type { Paper } from "./types";
 
+/** Semantic Scholar batch lookup address. */
 const BATCH_URL = "https://api.semanticscholar.org/graph/v1/paper/batch";
+/** Fields asked for. */
 const FIELDS = "externalIds,tldr,influentialCitationCount,openAccessPdf";
 
-/** Without a key you share one rate limit with every other anonymous caller. */
+/** Optional key (SEMANTIC_SCHOLAR_API_KEY, server only); without it the shared public limit applies. */
 const API_KEY = process.env.SEMANTIC_SCHOLAR_API_KEY || "";
 
-/** Only the fields we request in FIELDS. Every one is optional: the batch endpoint
- *  returns null for ids it cannot match, and omits fields it has no data for. */
+/** One answer of the batch lookup. */
 type S2Paper = {
   externalIds?: { DOI?: string | null } | null;
   tldr?: { text?: string | null } | null;
@@ -31,21 +19,10 @@ type S2Paper = {
   openAccessPdf?: { url?: string | null } | null;
 };
 
-/** Never wait longer than this between attempts, whatever Retry-After says. */
+/** Never wait longer than 2 seconds between tries. */
 const MAX_BACKOFF_MS = 2000;
 
-/**
- * Semantic Scholar allows one request per second. On a 429 we wait and try again,
- * doubling the delay each time, instead of hammering them or silently dropping the
- * summaries for that search. Their Retry-After header wins when they send one —
- * up to a cap.
- *
- * The cap matters more than it looks. This whole request lives inside a 60-second
- * serverless function, and `Retry-After: 60` on an OPTIONAL enrichment step would
- * spend the entire budget waiting for a summary nobody needs. An AbortSignal does
- * not help either: it interrupts `fetch`, not a `setTimeout`, so the sleep has to
- * bound itself and has to notice when the signal fires.
- */
+/** On 429 (too many requests) waits and tries again: 1 s, then 2 s (or Retry-After, at most 2 s), up to 3 tries. */
 async function fetchWithBackoff(
   url: string,
   init: RequestInit,
@@ -89,10 +66,10 @@ function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
   });
 }
 
+/** Adds summaries and numbers to the papers that have a DOI. Called by searchPapers. */
 export async function enrichWithSemanticScholar(
   papers: Paper[],
 ): Promise<{ papers: Paper[]; ok: boolean; note?: string }> {
-  // The batch endpoint keys off identifiers; DOI is the one we reliably have.
   const withDoi = papers.filter((paper) => paper.doi);
   if (withDoi.length === 0) {
     return { papers, ok: true, note: "no DOIs to enrich" };
@@ -101,8 +78,6 @@ export async function enrichWithSemanticScholar(
   const ids = withDoi.slice(0, 100).map((paper) => `DOI:${paper.doi}`);
 
   const controller = new AbortController();
-  // Enrichment is optional and shares a 60-second budget with two model calls
-  // and the search itself. Three attempts plus two capped waits fit in this.
   const timer = setTimeout(() => controller.abort(), 9000);
 
   try {
@@ -129,7 +104,6 @@ export async function enrichWithSemanticScholar(
       };
     }
 
-    // The response is positional: one slot per requested id, null where unmatched.
     const results = (await response.json()) as (S2Paper | null)[];
     if (!Array.isArray(results)) {
       return { papers, ok: false, note: "unexpected Semantic Scholar response" };
